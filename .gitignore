@@ -1,0 +1,6 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# 환경변수 및 API 키
+.env
