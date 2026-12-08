@@ -1,54 +1,102 @@
 
+from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field, field_validator
 from google.genai import errors
 
 from tarot_ai import generate_tarot_reading, TarotResult
+from tarot_cards import TAROT_CARDS, normalize_card
 
 
 app = FastAPI(
     title="AI Tarot API",
     description="Team 07 Gemini 타로카드 해석 API",
-    version="1.0.0"
+    version="1.1.0"
 )
 
 
+# 타로카드 입력 데이터
 class TarotCard(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
+
+    name: str = Field(
+        min_length=1,
+        max_length=100
+    )
+
     direction: Literal["정방향", "역방향"]
 
+    @field_validator("name")
+    @classmethod
+    def validate_card_name(cls, value):
+        return normalize_card(value)
 
+
+# 사용자 요청 데이터
 class TarotRequest(BaseModel):
+
     cards: list[TarotCard] = Field(
         min_length=1,
         max_length=10
     )
+
     category: str = Field(
         default="종합운",
         max_length=30
     )
+
     question: str = Field(
         default="오늘의 운세가 궁금합니다.",
         max_length=1000
     )
 
+    @field_validator("cards")
+    @classmethod
+    def validate_duplicate_cards(cls, cards):
 
+        names = [card.name for card in cards]
+
+        if len(names) != len(set(names)):
+            raise ValueError(
+                "동일한 카드를 중복 선택할 수 없습니다."
+            )
+
+        return cards
+
+
+# 서버 기본 정보
 @app.get("/")
 def home():
+
     return {
         "service": "Team 07 AI Tarot API",
         "status": "running",
-        "version": "1.0.0"
+        "version": "1.1.0"
     }
 
 
+# 서버 상태 확인
 @app.get("/health")
 def health_check():
-    return {"status": "ok"}
+
+    return {
+        "status": "ok"
+    }
 
 
+# 전체 타로카드 목록
+@app.get("/api/tarot/cards")
+def get_tarot_cards():
+
+    return {
+        "total": len(TAROT_CARDS),
+        "cards": TAROT_CARDS
+    }
+
+
+# AI 타로 해석
 @app.post(
     "/api/tarot/reading",
     response_model=TarotResult
@@ -56,6 +104,7 @@ def health_check():
 def tarot_reading(request: TarotRequest):
 
     try:
+
         result = generate_tarot_reading(
             cards=[
                 card.model_dump()
@@ -70,9 +119,10 @@ def tarot_reading(request: TarotRequest):
     except errors.APIError as e:
 
         if e.code in [429, 500, 503]:
+
             raise HTTPException(
                 status_code=503,
-                detail="AI 서비스가 혼잡합니다."
+                detail="AI 서비스가 혼잡합니다. 다시 시도해 주세요."
             )
 
         raise HTTPException(
@@ -80,24 +130,18 @@ def tarot_reading(request: TarotRequest):
             detail="Gemini API 호출에 실패했습니다."
         )
 
-    except ValueError:
-        raise HTTPException(
-            status_code=400,
-            detail="입력값 또는 AI 설정을 확인해 주세요."
-        )
-
     except Exception:
+
         raise HTTPException(
             status_code=500,
             detail="타로 해석 생성에 실패했습니다."
         )
 
-from pathlib import Path
-from fastapi.responses import FileResponse
 
-
+# 테스트용 웹페이지
 @app.get("/demo", include_in_schema=False)
 def tarot_demo():
+
     return FileResponse(
         Path(__file__).with_name("tarot_demo.html"),
         media_type="text/html"
