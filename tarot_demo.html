@@ -1,0 +1,567 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI TAROT - TEAM 07</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(
+                ellipse at top,
+                #38234f,
+                #100d19 75%
+            );
+            color: #f1e8ff;
+            font-family: "Malgun Gothic", sans-serif;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+            padding: 50px 20px;
+            text-align: center;
+        }
+
+        .brand {
+            color: #c5a7e8;
+            letter-spacing: 6px;
+            font-size: 12px;
+        }
+
+        h1 {
+            font-family: Georgia, serif;
+            font-size: 52px;
+            letter-spacing: 8px;
+            margin: 20px 0;
+            color: #ecd7af;
+        }
+
+        .subtitle {
+            color: #baa9cd;
+            margin-bottom: 40px;
+        }
+
+        .cards {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 30px 0;
+            flex-wrap: wrap;
+        }
+
+        .card {
+            width: 120px;
+            height: 190px;
+            border: 1px solid #a68ac6;
+            border-radius: 12px;
+            background: linear-gradient(
+                145deg,
+                #463260,
+                #20162e
+            );
+            color: #e8d3ab;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 12px;
+            transition: 0.25s;
+        }
+
+        .card:hover:not(:disabled) {
+            transform: translateY(-10px);
+            box-shadow: 0 0 25px #a68ac666;
+        }
+
+        .card.selected {
+            background: linear-gradient(
+                145deg,
+                #80609e,
+                #382549
+            );
+            border: 2px solid #f1d5a0;
+        }
+
+        .card:disabled {
+            cursor: default;
+        }
+
+        .symbol {
+            font-size: 42px;
+        }
+
+        .card-name {
+            font-size: 13px;
+        }
+
+        .direction {
+            font-size: 11px;
+            color: #e5d4ff;
+        }
+
+        .form-area {
+            max-width: 650px;
+            margin: 30px auto;
+            text-align: left;
+        }
+
+        label {
+            display: block;
+            color: #d1bce8;
+            margin: 20px 0 10px;
+        }
+
+        select, textarea {
+            width: 100%;
+            background: #21182f;
+            color: #fff;
+            border: 1px solid #66527f;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 15px;
+            font-family: inherit;
+        }
+
+        textarea {
+            resize: vertical;
+        }
+
+        .action {
+            width: 100%;
+            padding: 17px;
+            margin-top: 22px;
+            border: none;
+            border-radius: 10px;
+            background: linear-gradient(
+                90deg,
+                #9471c3,
+                #c2a1e6
+            );
+            color: #21152f;
+            font-weight: bold;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .action:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .reset {
+            background: transparent;
+            border: none;
+            color: #bda9d1;
+            cursor: pointer;
+            margin: 18px 0;
+        }
+
+        #result {
+            display: none;
+            background: #20172d;
+            border: 1px solid #725791;
+            border-radius: 15px;
+            padding: 28px;
+            margin-top: 30px;
+            text-align: left;
+        }
+
+        #result h2 {
+            text-align: center;
+            color: #ecd7af;
+        }
+
+        .result-section {
+            border-top: 1px solid #49385b;
+            padding-top: 15px;
+            margin-top: 20px;
+            line-height: 1.9;
+            white-space: pre-wrap;
+        }
+
+        .result-section h3 {
+            color: #c8a6f3;
+            font-size: 16px;
+        }
+
+        .keyword {
+            display: inline-block;
+            background: #49345f;
+            color: #e6d3ff;
+            border-radius: 30px;
+            padding: 7px 14px;
+            margin: 5px;
+            font-size: 13px;
+        }
+
+        #status {
+            margin-top: 20px;
+            color: #dbc6f5;
+            line-height: 1.7;
+        }
+
+        footer {
+            margin-top: 40px;
+            color: #9a86ae;
+            font-size: 12px;
+            line-height: 1.8;
+        }
+
+        @media (max-width: 600px) {
+            h1 {
+                font-size: 36px;
+            }
+
+            .card {
+                width: 90px;
+                height: 145px;
+            }
+
+            .cards {
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <div class="brand">✦ TEAM 07 ✦</div>
+
+    <h1>AI TAROT</h1>
+
+    <p class="subtitle">
+        당신의 마음에 카드가 전하는 이야기
+    </p>
+
+    <h2>마음이 이끄는 카드를 선택하세요</h2>
+
+    <div class="cards" id="cards"></div>
+
+    <p id="count">선택한 카드: 0 / 3</p>
+
+    <div class="form-area">
+
+        <label for="category">상담 분야</label>
+
+        <select id="category">
+            <option>종합운</option>
+            <option>연애운</option>
+            <option>취업운</option>
+            <option>학업운</option>
+            <option>금전운</option>
+            <option>인간관계</option>
+        </select>
+
+        <label for="question">당신의 고민</label>
+
+        <textarea
+            id="question"
+            rows="4"
+            maxlength="1000"
+            placeholder="궁금한 내용을 입력해 주세요."
+        ></textarea>
+
+        <button
+            class="action"
+            id="readButton"
+            onclick="getReading()"
+        >
+            ✦ AI 타로 해석 받기 ✦
+        </button>
+
+    </div>
+
+    <div id="status" aria-live="polite"></div>
+
+    <div id="result">
+
+        <h2 id="resultTitle"></h2>
+
+        <div id="keywords"></div>
+
+        <div class="result-section">
+            <h3>✦ 카드의 의미</h3>
+            <div id="cardMeaning"></div>
+        </div>
+
+        <div class="result-section">
+            <h3>✦ 맞춤형 타로 해석</h3>
+            <div id="interpretation"></div>
+        </div>
+
+        <div class="result-section">
+            <h3>✦ 당신에게 전하는 메시지</h3>
+            <div id="message"></div>
+        </div>
+
+        <div class="result-section">
+            <h3>✦ 오늘의 행동 조언</h3>
+            <div id="advice"></div>
+        </div>
+
+    </div>
+
+    <button
+        class="reset"
+        id="resetButton"
+        onclick="resetCards()"
+    >
+        ↻ 카드 다시 뽑기
+    </button>
+
+    <footer>
+        Powered by Google Gemini<br>
+        타로는 재미와 자기 성찰을 위한 콘텐츠입니다.
+    </footer>
+
+</div>
+
+<script>
+
+const majorArcana = [
+    "The Fool",
+    "The Magician",
+    "The High Priestess",
+    "The Empress",
+    "The Emperor",
+    "The Hierophant",
+    "The Lovers",
+    "The Chariot",
+    "Strength",
+    "The Hermit",
+    "Wheel of Fortune",
+    "Justice",
+    "The Hanged Man",
+    "Death",
+    "Temperance",
+    "The Devil",
+    "The Tower",
+    "The Star",
+    "The Moon",
+    "The Sun",
+    "Judgement",
+    "The World"
+];
+
+const suits = [
+    "Wands",
+    "Cups",
+    "Swords",
+    "Pentacles"
+];
+
+const ranks = [
+    "Ace", "Two", "Three", "Four",
+    "Five", "Six", "Seven", "Eight",
+    "Nine", "Ten", "Page", "Knight",
+    "Queen", "King"
+];
+
+const deck = [...majorArcana];
+
+for (const suit of suits) {
+    for (const rank of ranks) {
+        deck.push(`${rank} of ${suit}`);
+    }
+}
+
+let selectedCards = [];
+let busy = false;
+
+function resetCards() {
+
+    if (busy) return;
+
+    selectedCards = [];
+
+    document.getElementById("result").style.display = "none";
+    document.getElementById("status").textContent = "";
+    document.getElementById("count").textContent =
+        "선택한 카드: 0 / 3";
+
+    const shuffled = [...deck];
+
+    for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+
+        [shuffled[i], shuffled[j]] =
+            [shuffled[j], shuffled[i]];
+    }
+
+    const visibleCards = shuffled.slice(0, 5);
+
+    const area = document.getElementById("cards");
+
+    area.replaceChildren();
+
+    visibleCards.forEach((name) => {
+
+        const button = document.createElement("button");
+
+        button.className = "card";
+
+        button.innerHTML = `
+            <div class="symbol">✧</div>
+            <div class="card-name">TAROT</div>
+            <div>✦</div>
+        `;
+
+        button.onclick = () => {
+
+            if (busy || selectedCards.length >= 3) return;
+
+            const direction =
+                Math.random() < 0.5
+                    ? "정방향"
+                    : "역방향";
+
+            selectedCards.push({
+                name: name,
+                direction: direction
+            });
+
+            button.classList.add("selected");
+            button.disabled = true;
+
+            button.innerHTML = `
+                <div class="symbol">✦</div>
+                <div class="card-name">${name}</div>
+                <div class="direction">${direction}</div>
+            `;
+
+            document.getElementById("count").textContent =
+                `선택한 카드: ${selectedCards.length} / 3`;
+        };
+
+        area.appendChild(button);
+    });
+}
+
+async function getReading() {
+
+    if (busy) return;
+
+    const status = document.getElementById("status");
+    const button = document.getElementById("readButton");
+    const reset = document.getElementById("resetButton");
+    const result = document.getElementById("result");
+
+    if (selectedCards.length === 0) {
+        status.textContent = "카드를 한 장 이상 선택해 주세요.";
+        return;
+    }
+
+    const category =
+        document.getElementById("category").value;
+
+    const question =
+        document.getElementById("question").value.trim()
+        || "오늘의 운세가 궁금합니다.";
+
+    busy = true;
+    button.disabled = true;
+    reset.disabled = true;
+
+    result.style.display = "none";
+
+    status.textContent =
+        "✦ Gemini AI가 당신의 카드를 해석하고 있습니다...";
+
+    try {
+
+        const response = await fetch(
+            "/api/tarot/reading",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    cards: selectedCards,
+                    category: category,
+                    question: question
+                })
+            }
+        );
+
+        if (!response.ok) {
+
+            if (response.status === 503) {
+                throw new Error(
+                    "AI 서버가 혼잡합니다. 잠시 후 다시 시도해 주세요."
+                );
+            }
+
+            throw new Error(
+                "타로 해석 요청 실패: " + response.status
+            );
+        }
+
+        const data = await response.json();
+
+        document.getElementById("resultTitle").textContent =
+            data.title;
+
+        const keywordArea =
+            document.getElementById("keywords");
+
+        keywordArea.replaceChildren();
+
+        data.keywords.forEach(keyword => {
+
+            const span = document.createElement("span");
+
+            span.className = "keyword";
+            span.textContent = keyword;
+
+            keywordArea.appendChild(span);
+        });
+
+        document.getElementById("cardMeaning").textContent =
+            data.card_meaning;
+
+        document.getElementById("interpretation").textContent =
+            data.interpretation;
+
+        document.getElementById("message").textContent =
+            data.message;
+
+        document.getElementById("advice").textContent =
+            data.advice;
+
+        status.textContent = "✦ AI 타로 해석 완료";
+
+        result.style.display = "block";
+
+        result.scrollIntoView({
+            behavior: "smooth"
+        });
+
+    } catch (error) {
+
+        status.textContent = error.message;
+
+    } finally {
+
+        busy = false;
+        button.disabled = false;
+        reset.disabled = false;
+    }
+}
+
+resetCards();
+
+</script>
+</body>
+</html>

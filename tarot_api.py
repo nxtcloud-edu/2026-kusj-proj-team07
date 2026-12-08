@@ -91,3 +91,14 @@ def tarot_reading(request: TarotRequest):
             status_code=500,
             detail="타로 해석 생성에 실패했습니다."
         )
+
+from pathlib import Path
+from fastapi.responses import FileResponse
+
+
+@app.get("/demo", include_in_schema=False)
+def tarot_demo():
+    return FileResponse(
+        Path(__file__).with_name("tarot_demo.html"),
+        media_type="text/html"
+    )
