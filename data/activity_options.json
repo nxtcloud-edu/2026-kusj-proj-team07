@@ -1,0 +1,12 @@
+{
+  "max_selections": 3,
+  "options": [
+    {"id": "cafe", "name_ko": "카페"},
+    {"id": "walk", "name_ko": "산책"},
+    {"id": "culture", "name_ko": "전시·문화"},
+    {"id": "food", "name_ko": "맛집"},
+    {"id": "activity", "name_ko": "액티비티"},
+    {"id": "home", "name_ko": "집콕"},
+    {"id": "travel", "name_ko": "여행"}
+  ]
+}

@@ -1,0 +1,90 @@
+<!doctype html><meta charset="utf-8"><title>E2E flow</title>
+<iframe id="f" src="about:blank" style="width:480px;height:800px"></iframe>
+<pre id="result">running</pre>
+<script type="module">
+  const failures = [];
+  const frame = document.getElementById("f");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const doc = () => frame.contentDocument;
+  const text = () => doc().body.innerText;
+  async function waitFor(fn, label, ms = 8000) {
+    const end = Date.now() + ms;
+    while (Date.now() < end) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(50); }
+    throw new Error("시간 초과: " + label);
+  }
+  const button = (label) => [...doc().querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(label));
+  async function load() {
+    await new Promise((r) => { frame.onload = r; frame.src = "/?t=" + Date.now(); });
+    frame.contentWindow.confirm = () => true;
+  }
+  async function takeTest(pick) {
+    await waitFor(() => button("테스트 시작하기"), "소개 화면");
+    button("테스트 시작하기").click();
+    for (let i = 1; i <= 15; i++) {
+      await waitFor(() => text().includes(`질문 ${i} / 15`), `질문 ${i}`);
+      if (i === 1) {
+        button("다음").click(); // 답을 고르지 않고 진행
+        await waitFor(() => text().includes("답을 하나 골라 주세요."), "미응답 안내");
+        if (!text().includes("질문 1 / 15")) failures.push("미응답 시 같은 질문에 머물러야 함");
+      }
+      const opts = doc().querySelectorAll(".option");
+      opts[pick(i)].click();
+      await waitFor(() => doc().querySelector(".option.selected"), "선택 표시");
+      (button(i === 15 ? "결과 보기" : "다음")).click();
+    }
+    await waitFor(() => button("프로필 저장하고 시작하기"), "결과 화면", 10000);
+  }
+  try {
+    localStorage.clear();
+    await load();
+    const answersPlan = (i) => (i % 2 === 0 ? 0 : 1);
+    await takeTest(answersPlan);
+    const name1 = doc().querySelector(".tarot-card .name").textContent;
+    if (!name1) failures.push("결과 캐릭터 이름이 비어 있음");
+    if (!text().includes("검증된 진단이 아닙니다")) failures.push("결과 화면에 면책 문구 없음");
+    if (localStorage.getItem("tarot.profile.v1") !== null) failures.push("저장 전에는 프로필이 저장되면 안 됨");
+    button("프로필 저장하고 시작하기").click();
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "홈 화면");
+    if (!text().includes("프로필을 저장했어요")) failures.push("저장 성공 안내 없음");
+    const stored1 = JSON.parse(localStorage.getItem("tarot.profile.v1"));
+    if (!/^[DG][TI][NC]$/.test(stored1.type_code)) failures.push("저장된 type_code 형식 오류");
+    if (doc().querySelector(".tarot-card .name").textContent !== name1) failures.push("홈의 캐릭터가 결과와 다름");
+
+    // 같은 브라우저에서 다시 방문: 테스트 없이 복원
+    await load();
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "새로고침 뒤 홈");
+    if (text().includes("테스트 시작하기")) failures.push("복원 시 테스트가 다시 나오면 안 됨");
+    if (doc().querySelector(".tarot-card .name").textContent !== name1) failures.push("복원된 캐릭터가 다름");
+
+    // 초기화 후 같은 답변이면 같은 유형
+    button("프로필 초기화").click();
+    await waitFor(() => button("테스트 시작하기"), "초기화 뒤 소개 화면");
+    if (localStorage.getItem("tarot.profile.v1") !== null) failures.push("초기화 뒤 프로필이 남아 있음");
+    await takeTest(answersPlan);
+    button("프로필 저장하고 시작하기").click();
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "두 번째 홈");
+    const stored2 = JSON.parse(localStorage.getItem("tarot.profile.v1"));
+    if (stored2.type_code !== stored1.type_code) failures.push("같은 답변인데 유형이 다름: " + stored1.type_code + " vs " + stored2.type_code);
+
+    // 손상된 프로필은 오류 안내 후 처음부터
+    localStorage.setItem("tarot.profile.v1", "{broken");
+    await load();
+    await waitFor(() => button("테스트 시작하기"), "손상 프로필 뒤 소개 화면");
+    if (!text().includes("프로필 저장 문제")) failures.push("손상된 프로필 안내 없음");
+
+    // 재검사는 확정 전 취소하면 기존 프로필 유지
+    localStorage.setItem("tarot.profile.v1", JSON.stringify(stored2));
+    await load();
+    await waitFor(() => button("성향 다시 검사하기"), "홈");
+    button("성향 다시 검사하기").click();
+    await waitFor(() => text().includes("질문 1 / 15"), "재검사 시작");
+    button("취소").click();
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "재검사 취소 뒤 홈");
+    if (localStorage.getItem("tarot.profile.v1") !== JSON.stringify(stored2)) failures.push("재검사 취소 후 프로필이 바뀜");
+  } catch (e) {
+    failures.push("예외: " + e.message);
+  }
+  const report = { name: "e2e", ok: failures.length === 0, failures };
+  document.getElementById("result").textContent = JSON.stringify(report);
+  await fetch("/__report__/e2e", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) });
+</script>

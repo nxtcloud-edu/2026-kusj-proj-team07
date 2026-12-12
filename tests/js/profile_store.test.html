@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>ProfileStore checks</title>
+<pre id="result">running</pre>
+<script type="module">
+  import { runProfileStoreChecks } from "/__tests__/profile_store_checks.mjs";
+  let report;
+  try {
+    const failures = runProfileStoreChecks();
+    report = { name: "profile_store", ok: failures.length === 0, failures };
+  } catch (e) {
+    report = { name: "profile_store", ok: false, failures: ["runner: " + e] };
+  }
+  document.getElementById("result").textContent = JSON.stringify(report);
+  await fetch("/__report__/profile_store", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) });
+</script>
