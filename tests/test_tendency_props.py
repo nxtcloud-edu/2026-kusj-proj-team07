@@ -5,10 +5,10 @@ from hypothesis import given, settings, strategies as st
 import pytest
 
 from service.tendency_core import (
-    AXES, AXIS_ORDER, CHARACTER_BY_CODE, InvalidAnswersError, analyze, default_questionnaire,
+    AXES, AXIS_ORDER, CHARACTER_BY_CODE, InvalidAnswersError, analyze, questionnaire_for,
 )
 
-QN = default_questionnaire()
+QN = questionnaire_for("tt-1.0.0")
 valid_answers = st.lists(st.sampled_from(["a", "b"]), min_size=15, max_size=15).map(
     lambda opts: [{"question_id": q.id, "option": o} for q, o in zip(QN.questions, opts)]
 )

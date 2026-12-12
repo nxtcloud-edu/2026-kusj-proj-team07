@@ -27,12 +27,16 @@ def get_questions():
     import json
     from service.tendency_core import DATA_DIR
 
-    raw = json.loads((DATA_DIR / "tendency_questions.json").read_text(encoding="utf-8"))
+    from service.tendency_core import VERSION_FILES
+
+    raw = json.loads((DATA_DIR / VERSION_FILES[qn.test_version]).read_text(encoding="utf-8"))
     return {
         "test_version": qn.test_version,
         "title": raw["title"],
         "note": raw["note"],
         "total": len(qn.questions),
+        "per_axis": qn.per_axis,
+        "axes": raw.get("axes"),
         "questions": [
             {"id": q.id, "axis": q.axis, "text_ko": q.text_ko, "options": dict(q.option_texts)}
             for q in qn.questions
@@ -97,3 +101,9 @@ def profile_validate(payload: dict[str, Any] = Body(...)):
         "profile": profile.model_dump(),
         "character": characters.character_by_id(profile.character_id),
     }
+
+@router.get("/api/profile/deep-questions")
+def get_deep_questions():
+    from service import relationship_profile
+
+    return relationship_profile.questions()

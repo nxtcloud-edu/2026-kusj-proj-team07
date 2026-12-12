@@ -14,3 +14,5 @@ class UserProfile(BaseModel):
     tendency_scores: dict[str, dict[str, int]]
     test_version: Annotated[str, StringConstraints(pattern=r"^tt-\d+\.\d+\.\d+$")]
     activity_preferences: list[str] = Field(default_factory=list, max_length=3)
+    # 선택형 심화 관계 프로필 {version, answers}. 답하지 않으면 없다.
+    relationship_profile: dict | None = None

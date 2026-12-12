@@ -3,6 +3,7 @@
 <pre id="result">running</pre>
 <script type="module">
   const failures = [];
+  let TOTAL = 0; // 질문 수는 화면에서 읽는다(현재 21문항)
   const frame = document.getElementById("f");
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const doc = () => frame.contentDocument;
@@ -20,17 +21,18 @@
   async function takeTest(pick) {
     await waitFor(() => button("테스트 시작하기"), "소개 화면");
     button("테스트 시작하기").click();
-    for (let i = 1; i <= 15; i++) {
-      await waitFor(() => text().includes(`질문 ${i} / 15`), `질문 ${i}`);
+    TOTAL = await waitFor(() => { const m = text().match(/질문 1 \/ (\d+)/); return m && Number(m[1]); }, "총 문항 수");
+    for (let i = 1; i <= TOTAL; i++) {
+      await waitFor(() => text().includes(`질문 ${i} / ${TOTAL}`), `질문 ${i}`);
       if (i === 1) {
         button("다음").click(); // 답을 고르지 않고 진행
         await waitFor(() => text().includes("답을 하나 골라 주세요."), "미응답 안내");
-        if (!text().includes("질문 1 / 15")) failures.push("미응답 시 같은 질문에 머물러야 함");
+        if (!text().includes("질문 1 / " + TOTAL)) failures.push("미응답 시 같은 질문에 머물러야 함");
       }
       const opts = doc().querySelectorAll(".option");
       opts[pick(i)].click();
       await waitFor(() => doc().querySelector(".option.selected"), "선택 표시");
-      (button(i === 15 ? "결과 보기" : "다음")).click();
+      (button(i === TOTAL ? "결과 보기" : "다음")).click();
     }
     await waitFor(() => button("프로필 저장하고 시작하기"), "결과 화면", 10000);
   }
@@ -77,7 +79,7 @@
     await load();
     await waitFor(() => button("성향 다시 검사하기"), "홈");
     button("성향 다시 검사하기").click();
-    await waitFor(() => text().includes("질문 1 / 15"), "재검사 시작");
+    await waitFor(() => text().includes("질문 1 / " + TOTAL), "재검사 시작");
     button("취소").click();
     await waitFor(() => text().includes("나의 연애 타로 홈"), "재검사 취소 뒤 홈");
     if (localStorage.getItem("tarot.profile.v1") !== JSON.stringify(stored2)) failures.push("재검사 취소 후 프로필이 바뀜");
@@ -86,10 +88,10 @@
     stored2.activity_preferences = ["cafe", "walk"];
     localStorage.setItem("tarot.profile.v1", JSON.stringify(stored2));
     button("성향 다시 검사하기").click();
-    for (let i = 1; i <= 15; i++) {
-      await waitFor(() => text().includes(`질문 ${i} / 15`), `재검사 ${i}`);
+    for (let i = 1; i <= TOTAL; i++) {
+      await waitFor(() => text().includes(`질문 ${i} / ${TOTAL}`), `재검사 ${i}`);
       doc().querySelectorAll(".option")[1 - answersPlan(i)].click();
-      button(i === 15 ? "결과 보기" : "다음").click();
+      button(i === TOTAL ? "결과 보기" : "다음").click();
     }
     await waitFor(() => button("이 결과로 프로필 바꾸기"), "재검사 확정 화면");
     if (localStorage.getItem("tarot.profile.v1") !== JSON.stringify(stored2)) failures.push("재검사 확정 전 저장됨");

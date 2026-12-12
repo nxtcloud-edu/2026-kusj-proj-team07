@@ -17,7 +17,7 @@ def test_home_serves_web_page():
 def test_questions_endpoint_hides_directions():
     r = client.get("/api/tendency/questions")
     body = r.json()
-    assert r.status_code == 200 and body["total"] == 15 and body["test_version"] == "tt-1.0.0"
+    assert r.status_code == 200 and body["total"] == 21 and body["test_version"] == "tt-2.0.0"
     for q in body["questions"]:
         assert set(q["options"]) == {"a", "b"}
         assert all(isinstance(t, str) for t in q["options"].values())

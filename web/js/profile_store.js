@@ -12,6 +12,9 @@ const CHARACTER_BY_CODE = {
   GTN: "lovers", GTC: "high_priestess", GIN: "fool", GIC: "hermit",
 };
 const ACTIVITY_IDS = ["cafe", "walk", "culture", "food", "activity", "home", "travel"];
+// 질문지 버전별 축당 문항 수. 기존 15문항 프로필도 그대로 지원하고 점수를 환산하지 않는다.
+export const PER_AXIS = { "tt-1.0.0": 5, "tt-2.0.0": 7 };
+export const CURRENT_TEST_VERSION = "tt-2.0.0";
 
 export class ProfileStoreError extends Error {
   constructor(message, kind) {
@@ -34,7 +37,9 @@ export function profileProblems(p) {
     if (!(k in p)) problems.push("missing:" + k);
   }
   if (problems.length) return problems;
-  if (Object.keys(p).some((k) => !["type_code", "character_id", "tendency_scores", "test_version", "activity_preferences"].includes(k))) problems.push("unknown_fields");
+  if (Object.keys(p).some((k) => !["type_code", "character_id", "tendency_scores", "test_version", "activity_preferences", "relationship_profile"].includes(k))) problems.push("unknown_fields");
+  const perAxis = PER_AXIS[p.test_version];
+  if (!perAxis) return ["unsupported_test_version"];
   const code = p.type_code;
   const codeOk = typeof code === "string" && code.length === 3 &&
     AXIS_ORDER.every((a, i) => AXES[a].includes(code[i]));
@@ -48,8 +53,8 @@ export function profileProblems(p) {
       const [first, second] = AXES[axis];
       const a = s[axis];
       if (!sameKeys(a, [first, second]) || !isInt(a[first]) || !isInt(a[second])) { problems.push("scores_" + axis); return; }
-      if (a[first] < 0 || a[second] < 0 || a[first] + a[second] !== 5) { problems.push("scores_" + axis + "_sum"); return; }
-      const winner = a[first] >= 3 ? first : second;
+      if (a[first] < 0 || a[second] < 0 || a[first] + a[second] !== perAxis) { problems.push("scores_" + axis + "_sum"); return; }
+      const winner = a[first] >= Math.floor(perAxis / 2) + 1 ? first : second;
       if (code[i] !== winner) problems.push("scores_" + axis + "_code_mismatch");
     });
   }
@@ -58,7 +63,9 @@ export function profileProblems(p) {
       !prefs.every((x) => ACTIVITY_IDS.includes(x))) {
     problems.push("activity_preferences");
   }
-  if (p.test_version !== "tt-1.0.0") problems.push("unsupported_test_version");
+  const rp = p.relationship_profile;
+  if (rp !== undefined && rp !== null && (!isObject(rp) || rp.version !== "rp-1.0.0" || !isObject(rp.answers) ||
+      !Object.values(rp.answers).every((v) => typeof v === "string"))) problems.push("relationship_profile");
   return problems;
 }
 

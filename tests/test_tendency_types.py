@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from service import tendency_core
-from service.tendency_core import AXES, CHARACTER_BY_CODE, InvalidAnswersError, analyze, default_questionnaire
+from service.tendency_core import AXES, CHARACTER_BY_CODE, InvalidAnswersError, analyze, questionnaire_for
 from tests.helpers import answers_for_code
 
 EXPECTED = {
@@ -14,7 +14,7 @@ EXPECTED = {
 
 
 def test_question_set_structure():
-    qn = default_questionnaire()
+    qn = questionnaire_for("tt-1.0.0")
     assert qn.test_version == "tt-1.0.0"
     assert len(qn.questions) == 15
     ids = [q.id for q in qn.questions]
@@ -29,7 +29,7 @@ def test_question_set_structure():
 
 def test_each_axis_has_both_option_orders():
     # 응답 편향을 줄이기 위해 a가 항상 같은 방향이면 안 된다.
-    qn = default_questionnaire()
+    qn = questionnaire_for("tt-1.0.0")
     for axis in AXES:
         firsts = {q.directions["a"] for q in qn.questions if q.axis == axis}
         assert len(firsts) == 2
@@ -64,7 +64,7 @@ def test_same_answers_same_result():
 def test_exhaustive_binary_answers():
     from collections import Counter
     from itertools import product
-    qn = default_questionnaire()
+    qn = questionnaire_for("tt-1.0.0")
     totals = Counter()
     for options in product("ab", repeat=15):
         answers = [{"question_id": q.id, "option": o} for q, o in zip(qn.questions, options)]

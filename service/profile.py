@@ -5,7 +5,8 @@ from typing import Any
 
 from service import characters
 from service.models import UserProfile
-from service.tendency_core import AXES, AXIS_ORDER, CHARACTER_BY_CODE, WIN_THRESHOLD, TendencyResult, character_id_for, default_questionnaire
+from service import relationship_profile
+from service.tendency_core import AXES, AXIS_ORDER, CHARACTER_BY_CODE, VERSION_FILES, TendencyResult, character_id_for, questionnaire_for
 
 
 class ProfileError(Exception):
@@ -36,11 +37,17 @@ def validate_profile(profile: Any) -> UserProfile:
     for key in required:
         if key not in profile:
             reasons.append(f"missing:{key}")
-    extra = set(profile) - set(required) - {"activity_preferences"}
+    extra = set(profile) - set(required) - {"activity_preferences", "relationship_profile"}
     if extra:
         reasons.append("unknown_fields")
     if reasons:
         raise ProfileError("PROFILE_INVALID", reasons)
+
+    version = profile["test_version"]
+    if not isinstance(version, str) or version not in VERSION_FILES:
+        raise ProfileError("PROFILE_INVALID", ["unsupported_test_version"])
+    qn = questionnaire_for(version)
+    per_axis, threshold = qn.per_axis, qn.threshold
 
     code = profile["type_code"]
     if not (isinstance(code, str) and len(code) == 3 and all(code[i] in AXES[a] for i, a in enumerate(AXIS_ORDER))):
@@ -60,13 +67,13 @@ def validate_profile(profile: Any) -> UserProfile:
                 reasons.append(f"scores_{axis}_directions")
                 continue
             a, b = axis_scores[first], axis_scores[second]
-            if not (_is_int(a) and _is_int(b) and 0 <= a <= 5 and 0 <= b <= 5):
+            if not (_is_int(a) and _is_int(b) and 0 <= a <= per_axis and 0 <= b <= per_axis):
                 reasons.append(f"scores_{axis}_range")
                 continue
-            if a + b != 5:
+            if a + b != per_axis:
                 reasons.append(f"scores_{axis}_sum")
                 continue
-            winner = first if a >= WIN_THRESHOLD else second
+            winner = first if a >= threshold else second
             if code[i] != winner:
                 reasons.append(f"scores_{axis}_code_mismatch")
 
@@ -81,11 +88,7 @@ def validate_profile(profile: Any) -> UserProfile:
         if any(p not in characters.allowed_activity_ids() for p in prefs):
             reasons.append("activity_preferences_not_allowed")
 
-    version = profile["test_version"]
-    if not isinstance(version, str):
-        reasons.append("test_version_type")
-    elif version != default_questionnaire().test_version:
-        reasons.append("unsupported_test_version")
+    reasons.extend(relationship_profile.problems(profile.get("relationship_profile")))
 
     if reasons:
         raise ProfileError("PROFILE_INVALID", reasons)

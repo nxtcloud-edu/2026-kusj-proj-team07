@@ -16,7 +16,11 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 AXES: dict[str, tuple[str, str]] = {"E": ("D", "G"), "R": ("T", "I"), "X": ("N", "C")}
 AXIS_ORDER = ("E", "R", "X")
 QUESTIONS_PER_AXIS = 5
-WIN_THRESHOLD = 3  # 5문항 중 3회 이상 선택된 방향이 그 축의 결과
+WIN_THRESHOLD = 3  # tt-1.0.0: 5문항 중 3회 이상. 버전별 기준은 Questionnaire.threshold
+
+# 질문지 버전. 기존 15문항 프로필도 계속 지원하며 점수를 다른 버전으로 환산하지 않는다.
+VERSION_FILES = {"tt-1.0.0": "tendency_questions.json", "tt-2.0.0": "tendency_questions_v2.json"}
+CURRENT_VERSION = "tt-2.0.0"
 
 CHARACTER_BY_CODE: dict[str, str] = {
     "DTN": "sun", "DTC": "empress", "DIN": "magician", "DIC": "star",
@@ -51,6 +55,14 @@ class Questionnaire:
     def by_id(self) -> dict[str, Question]:
         return {q.id: q for q in self.questions}
 
+    @property
+    def per_axis(self) -> int:  # 축마다 같은 홀수 개수여야 동점이 없다
+        return sum(1 for q in self.questions if q.axis == AXIS_ORDER[0])
+
+    @property
+    def threshold(self) -> int:  # 5문항이면 3, 7문항이면 4
+        return self.per_axis // 2 + 1
+
 
 @dataclass(frozen=True)
 class TendencyResult:
@@ -84,14 +96,19 @@ def load_questionnaire(path: Path | None = None) -> Questionnaire:
     return Questionnaire(test_version=raw["test_version"], questions=tuple(questions))
 
 
-_DEFAULT: Questionnaire | None = None
+_CACHE: dict[str, Questionnaire] = {}
+
+
+def questionnaire_for(version: str) -> Questionnaire:
+    if version not in VERSION_FILES:
+        raise InvalidAnswersError("UNSUPPORTED_VERSION")
+    if version not in _CACHE:
+        _CACHE[version] = load_questionnaire(DATA_DIR / VERSION_FILES[version])
+    return _CACHE[version]
 
 
 def default_questionnaire() -> Questionnaire:
-    global _DEFAULT
-    if _DEFAULT is None:
-        _DEFAULT = load_questionnaire()
-    return _DEFAULT
+    return questionnaire_for(CURRENT_VERSION)
 
 
 def character_id_for(type_code: str) -> str:
@@ -107,9 +124,12 @@ def analyze(
 
     잘못된 입력은 InvalidAnswersError를 낸다(결과를 만들지 않는다).
     """
-    qn = questionnaire or default_questionnaire()
-    if test_version is not None and test_version != qn.test_version:
-        raise InvalidAnswersError("UNSUPPORTED_VERSION")
+    if questionnaire is not None:
+        qn = questionnaire
+        if test_version is not None and test_version != qn.test_version:
+            raise InvalidAnswersError("UNSUPPORTED_VERSION")
+    else:
+        qn = questionnaire_for(test_version) if test_version is not None else default_questionnaire()
     if not isinstance(answers, (list, tuple)):
         raise InvalidAnswersError("MISSING", (q.id for q in qn.questions))
 
@@ -153,8 +173,8 @@ def analyze(
     code = ""
     for axis in AXIS_ORDER:
         first, second = AXES[axis]
-        # 질문 정의가 축당 5문항이면 한쪽이 반드시 3회 이상이라 동점이 없다.
-        code += first if scores[axis][first] >= WIN_THRESHOLD else second
+        # 축당 홀수 문항(5 또는 7)이라 한쪽이 반드시 과반(3 또는 4)이 되어 동점이 없다.
+        code += first if scores[axis][first] >= qn.threshold else second
     return TendencyResult(
         type_code=code,
         character_id=character_id_for(code),
