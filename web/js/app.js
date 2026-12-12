@@ -1,13 +1,10 @@
 import { ProfileStore, ProfileStoreError, MAX_SAVE_RETRIES } from "/js/profile_store.js";
+import { h, render, notice, api, characterCard } from "/js/dom.js";
+import { setupServices, openCheer, openAdvice, openDate, openPreferences, aiStatus, activityName } from "/js/services.js";
 
-const SYMBOLS = {
-  "character:sun": "☀", "character:empress": "♛", "character:magician": "✦", "character:star": "★",
-  "character:lovers": "♥", "character:high_priestess": "☾", "character:fool": "✿", "character:hermit": "❂",
-};
 const AXIS_LABEL = { E: ["D", "G"], R: ["T", "I"], X: ["N", "C"] };
 const DIR_LABEL = { D: "먼저 표현", G: "천천히 표현", T: "함께하는 시간", I: "각자의 시간", N: "새로운 경험", C: "익숙한 편안함" };
 
-const app = document.getElementById("app");
 const store = new ProfileStore(() => window.localStorage);
 
 const state = {
@@ -18,34 +15,8 @@ const state = {
   pending: null,      // 결과 화면에서 아직 저장하지 않은 { profile, character, disclaimer }
   saveFailures: 0,
   homeNotice: null,
+  characters: null,
 };
-
-function h(tag, props = {}, ...children) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (k === "class") el.className = v;
-    else if (k.startsWith("on")) el.addEventListener(k.slice(2).toLowerCase(), v);
-    else if (v !== false && v !== null && v !== undefined) el.setAttribute(k, v);
-  }
-  for (const c of children.flat()) {
-    if (c === null || c === undefined || c === false) continue;
-    el.append(c.nodeType ? c : document.createTextNode(String(c)));
-  }
-  return el;
-}
-function render(...nodes) { app.replaceChildren(...nodes); window.scrollTo(0, 0); }
-function notice(kind, text) { return h("div", { class: "notice " + kind, role: kind === "error" ? "alert" : "status" }, text); }
-
-async function api(path, options) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10000);
-  try {
-    const res = await fetch(path, { ...options, signal: controller.signal });
-    let body = null;
-    try { body = await res.json(); } catch (e) { /* 본문 없음 */ }
-    return { ok: res.ok, status: res.status, body };
-  } finally { clearTimeout(timer); }
-}
 
 async function loadQuestionnaire() {
   if (state.questionnaire) return state.questionnaire;
@@ -53,6 +24,15 @@ async function loadQuestionnaire() {
   if (!r.ok) throw new Error("질문을 불러오지 못했어요.");
   state.questionnaire = r.body;
   return r.body;
+}
+
+async function characterFor(profile) {
+  if (!state.characters) {
+    const r = await api("/api/characters");
+    if (!r.ok) throw new Error("캐릭터 정보를 불러오지 못했어요.");
+    state.characters = r.body.characters;
+  }
+  return state.characters.find((c) => c.id === profile.character_id) || null;
 }
 
 // ---------- 화면: 소개 ----------
@@ -64,7 +44,7 @@ function showIntro(message) {
       h("div", { class: "tagline" }, "15개의 질문으로 나의 연애 성향을 상징하는 타로 캐릭터를 만나 보세요.")),
     message ? notice("info", message) : null,
     h("p", { class: "muted" }, "연애 경험이 없어도 괜찮아요. '만약 ~라면'을 떠올리며 편하게 골라 보세요."),
-    h("p", { class: "muted" }, "결과는 이 브라우저에 저장되어 다음 방문 때 테스트 없이 바로 이어서 쓸 수 있어요."),
+    h("p", { class: "muted" }, "결과는 이 브라우저에 저장되고, 이후 상황별 타로 · 응원 메시지 · 데이트 코스 추천에 계속 활용돼요."),
     h("div", { class: "row center" }, h("button", { class: "btn primary", onclick: () => startTest("first") }, "테스트 시작하기"))));
 }
 
@@ -138,15 +118,6 @@ async function submitAnswers() {
 }
 
 // ---------- 화면: 결과 ----------
-function characterCard(character, labelText) {
-  return h("div", { class: "tarot-card" },
-    h("div", { class: "symbol" }, SYMBOLS[character.id] || "✦"),
-    h("div", { class: "label" }, labelText),
-    h("div", { class: "name" }, character.name_ko),
-    h("div", { class: "tagline" }, character.tagline),
-    h("div", { class: "chips" }, character.traits.map((t) => h("span", { class: "chip" }, t))));
-}
-
 function scoreLine(scores) {
   const parts = [];
   for (const axis of ["E", "R", "X"]) {
@@ -205,7 +176,7 @@ function saveProfile() {
 }
 
 // ---------- 화면: 개인화 홈 ----------
-async function showHome() {
+async function showHome(message) {
   let profile;
   try {
     profile = store.load();
@@ -215,33 +186,39 @@ async function showHome() {
   }
   if (!profile) { showIntro(); return; }
   let character = null;
-  try {
-    const r = await api("/api/characters");
-    character = r.body.characters.find((c) => c.id === profile.character_id);
-  } catch (e) { /* 아래에서 처리 */ }
+  try { character = await characterFor(profile); } catch (e) { /* 아래에서 처리 */ }
   if (!character) {
     render(h("section", { class: "panel" }, notice("error", "캐릭터 정보를 불러오지 못했어요. 서버가 켜져 있는지 확인해 주세요."),
-      h("div", { class: "row" }, h("button", { class: "btn", onclick: showHome }, "다시 시도"))));
+      h("div", { class: "row" }, h("button", { class: "btn", onclick: () => showHome() }, "다시 시도"))));
     return;
   }
-  const notices = state.homeNotice ? notice("ok", state.homeNotice) : null;
+  const status = await aiStatus();
+  const info = message || state.homeNotice;
   state.homeNotice = null;
+  const prefs = profile.activity_preferences || [];
   render(h("section", { class: "panel" },
-    notices,
+    info ? notice("ok", info) : null,
     h("h2", { class: "center" }, "나의 연애 타로 홈"),
     characterCard(character, "나의 기본 캐릭터"),
     h("p", { class: "muted center" }, "상황에 따라 뽑는 카드는 기본 캐릭터와 별개예요. 오늘의 고민이 기본 성향을 바꾸지 않아요."),
+    status ? h("div", { class: "notice info mode" }, status.label) : null,
     h("div", { class: "services" },
-      serviceBox("상황별 타로 · 관계 조언", "현재 상황에 새로운 관점을 더해 줘요."),
-      serviceBox("개인화 응원 메시지", "지금의 감정에 맞는 응원을 건네요."),
-      serviceBox("데이트 코스 추천", "예산과 시간에 맞춰 추천해 드려요.")),
+      serviceButton("☾", "상황별 타로 · 관계 조언", "지금의 상황과 카드 한 장으로 새로운 관점과 대화 방법을 찾아봐요. 카드 없이도 받을 수 있어요.", openAdvice),
+      serviceButton("✧", "개인화 응원 메시지", "지금의 감정에 맞춘 응원과 부담 없는 작은 행동을 건네요.", openCheer),
+      serviceButton("☕", "데이트 코스 추천", "1인당 예산과 시간 안에서 성향과 선호에 맞는 코스를 골라 드려요.", openDate)),
+    h("div", { class: "prefs-line" },
+      h("span", { class: "muted" }, "활동 선호: "),
+      prefs.length ? prefs.map((p) => h("span", { class: "chip" }, activityName(p))) : h("span", { class: "muted" }, "아직 선택하지 않았어요")),
     h("div", { class: "row" },
+      h("button", { class: "btn", onclick: openPreferences }, "활동 선호 수정"),
       h("button", { class: "btn", onclick: () => startTest("retake") }, "성향 다시 검사하기"),
       h("button", { class: "btn danger", onclick: resetProfile }, "프로필 초기화"))));
 }
 
-function serviceBox(title, desc) {
-  return h("div", { class: "service" }, h("span", { class: "badge" }, "준비 중"), h("h3", {}, title), h("div", { class: "muted" }, desc));
+function serviceButton(icon, title, desc, onclick) {
+  return h("button", { class: "service", type: "button", onclick },
+    h("span", { class: "service-icon", "aria-hidden": "true" }, icon),
+    h("span", { class: "service-text" }, h("strong", {}, title), h("span", { class: "muted" }, desc)));
 }
 
 function resetProfile() {
@@ -250,11 +227,12 @@ function resetProfile() {
     store.clear();
   } catch (e) {
     render(h("section", { class: "panel" }, notice("error", "프로필 초기화에 실패했어요. 저장된 프로필은 그대로 남아 있어요. (프로필 저장 문제)"),
-      h("div", { class: "row" }, h("button", { class: "btn", onclick: showHome }, "돌아가기"))));
+      h("div", { class: "row" }, h("button", { class: "btn", onclick: () => showHome() }, "돌아가기"))));
     return;
   }
   showIntro("프로필을 초기화했어요.");
 }
 
 // ---------- 시작 ----------
+setupServices({ store, showHome, showIntro, startTest, characterFor });
 showHome();

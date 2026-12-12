@@ -22,6 +22,8 @@ sys.path.insert(0, str(ROOT))
 
 # 별도 프로세스로 실행해도 .env의 실제 키를 사용하지 못하게 한다.
 os.environ["DISABLE_EXTERNAL_AI"] = "1"
+# 새 서비스는 외부 AI 없이 Stub 모드로 점검한다.
+os.environ["AI_MODE"] = "stub"
 from google import genai
 
 
@@ -106,6 +108,7 @@ def main() -> int:
     results = [
         run_page(browser, "profile_store", "profile_store.test.html"),
         run_page(browser, "e2e", "e2e.html"),
+        run_page(browser, "services", "e2e_services.html"),
     ]
     server.should_exit = True
     thread.join(timeout=5)

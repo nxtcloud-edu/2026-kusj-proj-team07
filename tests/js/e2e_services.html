@@ -1,0 +1,95 @@
+<!doctype html><meta charset="utf-8"><title>E2E services</title>
+<iframe id="f" src="about:blank" style="width:420px;height:900px"></iframe>
+<pre id="result">running</pre>
+<script type="module">
+  const failures = [];
+  const fail = (m) => failures.push(m);
+  const frame = document.getElementById("f");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const doc = () => frame.contentDocument;
+  const text = () => doc().body.innerText;
+  async function waitFor(fn, label, ms = 10000) {
+    const end = Date.now() + ms;
+    while (Date.now() < end) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(50); }
+    throw new Error("시간 초과: " + label);
+  }
+  const button = (label) => [...doc().querySelectorAll("button")].find((b) => b.textContent.includes(label));
+  const click = async (label) => { (await waitFor(() => button(label), "버튼 " + label)).click(); };
+  const setSelect = (id, value) => { const el = doc().getElementById(id); el.value = value; el.dispatchEvent(new Event("change", { bubbles: true })); };
+  const setValue = (id, value) => { const el = doc().getElementById(id); el.value = value; el.dispatchEvent(new Event("input", { bubbles: true })); };
+  async function load() {
+    await new Promise((r) => { frame.onload = r; frame.src = "/?t=" + Date.now(); });
+    frame.contentWindow.confirm = () => true;
+  }
+  const PROFILE = (code, char, scores, prefs = []) => ({ type_code: code, character_id: "character:" + char, tendency_scores: scores, test_version: "tt-1.0.0", activity_preferences: prefs });
+  const SUN = PROFILE("DTN", "sun", { E: { D: 5, G: 0 }, R: { T: 4, I: 1 }, X: { N: 5, C: 0 } });
+  const HERMIT = PROFILE("GIC", "hermit", { E: { D: 0, G: 5 }, R: { T: 1, I: 4 }, X: { N: 0, C: 5 } });
+  const setProfile = (p) => localStorage.setItem("tarot.profile.v1", JSON.stringify(p));
+
+  async function cheerFor(profile, emotion) {
+    setProfile(profile);
+    await load();
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "홈");
+    await click("개인화 응원 메시지");
+    await waitFor(() => doc().getElementById("emotion"), "응원 입력 폼");
+    setSelect("relationship_status", "썸");
+    setSelect("emotion", emotion);
+    await click("응원 받기");
+    await waitFor(() => text().includes("오늘의 응원 메시지"), "응원 결과");
+    return doc().querySelector("blockquote.message").textContent;
+  }
+
+  try {
+    // ---- 응원 메시지 ----
+    setProfile(SUN);
+    await load();
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "홈");
+    if (text().includes("준비 중")) fail("홈에 준비 중 표시가 남아 있음");
+    if (!text().includes("시연 모드(Stub)")) fail("홈에 실행 모드 안내 없음");
+    await click("개인화 응원 메시지");
+    await waitFor(() => doc().getElementById("emotion"), "응원 입력 폼");
+    if (!text().includes("누군지 알 수 있는 정보는 적지 마세요")) fail("개인정보 안내 없음");
+    await click("응원 받기");
+    await waitFor(() => text().includes("다음 항목을 선택해 주세요: 관계 상태, 지금의 감정"), "필수 항목 안내");
+    setSelect("relationship_status", "썸");
+    setSelect("emotion", "설렘");
+    setValue("worry", "가".repeat(501));
+    await click("응원 받기");
+    await waitFor(() => text().includes("고민은 500자 이하로"), "500자 안내");
+    if (doc().getElementById("relationship_status").value !== "썸") fail("오류 뒤 입력값이 유지되지 않음");
+    if (doc().getElementById("worry").value.length !== 501) fail("오류 뒤 고민 입력이 유지되지 않음");
+    setValue("worry", "답장이 늦어서 신경 쓰여요");
+    setSelect("emotion", "불안");
+    await click("응원 받기");
+    await waitFor(() => text().includes("오늘의 응원 메시지"), "응원 결과");
+    const sunMsg = doc().querySelector("blockquote.message").textContent;
+    if (!sunMsg.includes("태양")) fail("응원에 캐릭터 이름이 없음");
+    if (!text().includes("실제 AI가 생성한 결과가 아니에요")) fail("Stub 결과 표시 없음");
+    if (!text().includes("부담 없는 작은 행동")) fail("작은 행동 제안 없음");
+    if (sunMsg.includes("답장이 늦어서")) fail("고민 원문이 결과에 그대로 노출됨");
+    if (JSON.stringify(localStorage).includes("답장이 늦어서")) fail("고민이 localStorage에 저장됨");
+    await click("다른 상황으로 다시 받기");
+    await waitFor(() => doc().getElementById("worry"), "다시 받기 폼");
+    if (doc().getElementById("worry").value !== "답장이 늦어서 신경 쓰여요") fail("다시 받기에서 입력값이 유지되지 않음");
+    await click("응원 받기");
+    await waitFor(() => text().includes("같은 상황에서 받은 메시지를 다시 보여 드려요"), "같은 상황 재사용");
+    await click("홈으로");
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "결과에서 홈 복귀");
+
+    const hermitMsg = await cheerFor(HERMIT, "불안");
+    if (!hermitMsg.includes("은둔자")) fail("은둔자 응원에 캐릭터 이름 없음");
+    if (hermitMsg === sunMsg) fail("다른 성향인데 응원 메시지가 같음");
+    const otherEmotion = await cheerFor(HERMIT, "기쁨");
+    if (otherEmotion === hermitMsg) fail("감정을 바꿨는데 응원 메시지가 같음");
+
+    // 프로필이 손상되면 프로필 오류로 안내(대체 응답 아님)
+    localStorage.setItem("tarot.profile.v1", "{broken");
+    await load();
+    await waitFor(() => text().includes("프로필 저장 문제"), "손상 프로필 안내");
+  } catch (e) {
+    fail("예외: " + e.message);
+  }
+  const report = { name: "services", ok: failures.length === 0, failures };
+  document.getElementById("result").textContent = JSON.stringify(report);
+  await fetch("/__report__/services", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) });
+</script>

@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 
 import tarot_api
 from service.routers import profile as profile_router
+from service.routers import services as services_router
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
@@ -32,6 +33,7 @@ for route in tarot_api.app.routes:
         legacy.routes.append(route)
 app.include_router(legacy)
 app.include_router(profile_router.router)
+app.include_router(services_router.router)
 
 # 마지막에 마운트해야 위의 API 경로가 먼저 매칭된다.
 app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
