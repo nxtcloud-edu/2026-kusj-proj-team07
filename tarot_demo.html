@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -310,6 +309,17 @@
             <div id="advice"></div>
         </div>
 
+        <div class="result-section" style="text-align: center;">
+            <button
+                type="button"
+                class="action"
+                id="courseRecommendButton"
+                onclick="goToCourseRecommendation()"
+            >
+                ✦ 이 운세에 맞는 장소 추천 보러 가기 ✦
+            </button>
+        </div>
+
     </div>
 
     <button
@@ -448,6 +458,10 @@ function resetCards() {
     });
 }
 
+function goToCourseRecommendation() {
+    window.location.href = "/course/index.html";
+}
+
 async function getReading() {
 
     if (busy) return;
@@ -539,6 +553,18 @@ async function getReading() {
 
         document.getElementById("advice").textContent =
             data.advice;
+
+        sessionStorage.setItem(
+            "tarotReadingContext",
+            JSON.stringify({
+                category: category,
+                question: question,
+                cards: selectedCards,
+                title: data.title || "",
+                keywords: data.keywords || [],
+                advice: data.advice || ""
+            })
+        );
 
         status.textContent = "✦ AI 타로 해석 완료";
 
