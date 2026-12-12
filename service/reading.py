@@ -52,17 +52,17 @@ def parse_situation(kind: str, raw: Any) -> dict[str, Any]:
     raw = {} if raw is None else raw
     if not isinstance(raw, dict):
         raise ServiceError("INVALID_REQUEST", "상황 입력 형식이 올바르지 않아요.", {"fields": ["situation"]})
-    check_keys(raw, {"relationship_status", "emotion", "worry", "question", "comfort_style"}, "situation")
+    check_keys(raw, {"relationship_status", "emotion", "worry", "question", "comfort_style", "contact_boundary"}, "situation")
     opts = service_options()
     sit = {"relationship_status": _text(raw, "relationship_status", 30), "emotion": _text(raw, "emotion", 30),
            "worry": _text(raw, "worry", opts["worry_max_length"]), "question": _text(raw, "question", 200),
-           "comfort_style": _text(raw, "comfort_style", 20)}
+           "comfort_style": _text(raw, "comfort_style", 20), "contact_boundary": _text(raw, "contact_boundary", 20)}
     required = {"love": ("relationship_status", "emotion"), "comfort": ("emotion",), "date": ()}[kind]
     missing = [k for k in required if not sit[k]]
     if missing:
         raise ServiceError("MISSING_FIELD", "필수 항목을 입력해 주세요.", {"fields": missing})
     bad = [k for k, allowed in (("relationship_status", opts["relationship_statuses"]), ("emotion", opts["emotions"]),
-                                ("comfort_style", COMFORT_STYLES)) if sit[k] and sit[k] not in allowed]
+                                ("comfort_style", COMFORT_STYLES), ("contact_boundary", ("unknown", "open", "no_contact"))) if sit[k] and sit[k] not in allowed]
     if bad:
         raise ServiceError("INVALID_REQUEST", "선택지에 없는 값이 있어요.", {"fields": bad})
     return {k: v for k, v in sit.items() if v is not None}
@@ -317,6 +317,11 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
         data = validate_ai("comfort", ReadingAIResult.model_validate(data), cards, None)
         source, error = "rules", None
         body["daily"] = True
+    elif kind == "love" and sit.get("contact_boundary") == "no_contact":
+        # 명시된 거절은 생성형 응답이 재해석하지 않도록 전체 안내를 규칙으로 제공한다.
+        from service.reading_content import compose_reading
+        data = validate_ai(kind, ReadingAIResult.model_validate(compose_reading(kind, ai_payload)), cards, candidates)
+        source, error = "rules", None
     else:
         data, source, error = run_ai(kind, ai_payload, cards, candidates)
     if kind == "date":
@@ -332,4 +337,9 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
     body.update(ai_source=source, source_label=SOURCE_LABELS[source], fallback_used=source == "fallback", reading=reading, error=error)
     if daily:
         body["source_label"] = "오늘의 기본 카드 메시지예요. AI를 호출하지 않아요."
+    elif kind == "love" and sit.get("contact_boundary") == "no_contact":
+        body["source_label"] = "연락 자제 요청을 존중하는 기본 안내예요. AI를 호출하지 않아요."
+    if not daily:
+        from service.conversation import start
+        body["conversation_token"] = start(ai_payload, data, source)
     return 200, body

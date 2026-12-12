@@ -63,6 +63,12 @@ def get_spreads():
     return reading.spreads()
 
 
+@router.post("/api/reading/continue")
+def continue_reading(payload: Any = Body(...)):
+    from service import conversation
+    return _respond(conversation.handle(payload))
+
+
 @router.post("/api/reading/{kind}")
 def post_reading(kind: str, payload: Any = Body(...)):
     from service import reading

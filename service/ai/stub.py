@@ -21,6 +21,9 @@ class StubAIClient:
 
     def generate(self, request: AIRequest, timeout_s: float) -> dict[str, Any]:
         self.calls.append(request)
+        if request.purpose == "conversation":
+            from service.conversation import basic_reply
+            return basic_reply(request.payload)
         if request.purpose == "cheer":
             return compose_cheer(request.payload, "full")
         if request.purpose.startswith("reading_"):

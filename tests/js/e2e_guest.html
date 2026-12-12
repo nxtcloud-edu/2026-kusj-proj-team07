@@ -30,11 +30,12 @@ async function load() {
 }
 function set(id, value) { const e = doc().getElementById(id); e.value = value; e.dispatchEvent(new Event("change", { bubbles: true })); }
 function noOverflow(label) { assert(doc().documentElement.scrollWidth <= frame.clientWidth + 2, label + " 가로 넘침"); }
-async function loveForm(topic) {
+async function loveForm(topic, boundary = "") {
   await click("사랑과 관계");
   await wait(() => doc().getElementById("topic_id"), "주제 입력");
   assert(doc().querySelectorAll("#topic_id option[value]:not([value=''])").length === 6, "여섯 주제");
   set("topic_id", topic); set("relationship_status", "연애 중"); set("emotion", "불안");
+  set("contact_boundary", boundary);
   set("worry", "<img src=x onerror=alert(1)>실제 개인정보 없는 테스트 고민");
   await click("다음: 배열법 보기");
   await click("바로 섞고 고르기");
@@ -69,11 +70,14 @@ try {
 
   // 모바일 게스트 사랑: 실제 API 요청과 결과, 주제, 개인정보 미저장.
   localStorage.removeItem("tarot.profile.v1"); localStorage.removeItem(DAILY_KEY);
-  await load(); await click("바로 타로 보기"); await loveForm("breakup");
+  await load(); await click("바로 타로 보기"); await loveForm("breakup", "no_contact");
   await wait(() => doc().querySelector(".result[data-kind='love']"), "게스트 결과");
   const req = requests.at(-1);
   assert(req.url === "/api/reading/guest/love" && !("profile" in req.body), "게스트 API와 프로필 없음");
   assert(req.body.topic_id === "breakup", "주제 전달");
+  assert(req.body.situation.contact_boundary === "no_contact", "연락 경계 전달");
+  assert(text().includes("보내지 않고 내 마음 정리하기") && text().includes("AI를 호출하지 않아요"), "경계 안내와 출처");
+  assert(text().indexOf("해 볼 수 있는 일") < text().indexOf("카드별 해석"), "실천 안내 우선 표시");
   const resultCards = [...doc().querySelectorAll(".reading-card")];
   assert(resultCards.every((c, i) => c.dataset.cardId === req.body.cards[i].card_id && c.dataset.orientation === req.body.cards[i].orientation), "선택과 결과 일치");
   assert(!text().includes("캐릭터인 당신"), "게스트 성향 미생성");
@@ -81,8 +85,45 @@ try {
   assert(!localStorage.getItem("tarot.profile.v1"), "게스트 프로필 미저장");
   noOverflow("모바일 결과");
 
+  // 같은 고민을 이어가기: 후속 소식·추가 카드·중복 전송·메모리 전용.
+  await click("이 이야기 이어가기");
+  set("followup-mode", "update");
+  set("followup-message", "<img src=x onerror=alert(1)>오늘은 보내지 않을 메모를 썼어요.");
+  const followCount = requests.length;
+  const send = [...doc().querySelectorAll("button")].find(b => b.textContent === "이어서 이야기하기");
+  send.click(); send.click();
+  await wait(() => text().includes("추가 대화 7회"), "첫 후속 답변");
+  assert(requests.length === followCount + 1, "후속 중복 전송 방지");
+  assert(requests.at(-1).url === "/api/reading/continue" && requests.at(-1).body.mode === "update", "후속 소식 API");
+  assert(!doc().querySelector("img[src='x']"), "후속 메시지 XSS 미실행");
+  set("followup-mode", "card");
+  set("followup-message", "내 마음을 돌볼 다른 관점을 보고 싶어요.");
+  await wait(() => doc().querySelectorAll(".conversation .pick").length === 75, "기존 카드 제외 추가 덱");
+  doc().querySelector(".conversation .pick").click();
+  await click("이어서 이야기하기");
+  await wait(() => text().includes("추가 대화 6회"), "추가 카드 답변");
+  assert(!req.body.cards.some(c => c.card_id === requests.at(-1).body.card.card_id), "추가 카드 중복 없음");
+  assert(text().includes("추가 카드:"), "후속 카드 결과 표시");
+  assert(!JSON.stringify(localStorage).includes("메모를 썼어요") && !JSON.stringify(sessionStorage).includes("conversation_token"), "대화 미저장");
+  noOverflow("모바일 연속 대화");
+
+  const windowRef = frame.contentWindow, fetchBeforeDelay = windowRef.fetch;
+  let releaseFollowup;
+  windowRef.fetch = async (...args) => {
+    const response = await fetchBeforeDelay(...args);
+    if (args[0] === "/api/reading/continue") await new Promise(resolve => { releaseFollowup = resolve; });
+    return response;
+  };
+  set("followup-message", "화면을 떠난 뒤 도착할 테스트 응답");
+  await click("이어서 이야기하기");
+  await wait(() => releaseFollowup, "후속 응답 대기");
+  await click("다른 상담 고르기");
+  releaseFollowup(); await pause(200);
+  assert(!doc().querySelector(".conversation") && !text().includes("화면을 떠난 뒤"), "이탈 후 늦은 대화 무시");
+  windowRef.fetch = fetchBeforeDelay;
+
   // 공개 도중 화면 이동: 늦은 요청/결과가 현재 화면을 덮지 않는다.
-  await click("다른 상담 고르기"); await loveForm("contact");
+  await loveForm("contact");
   const count = requests.length;
   doc().querySelector('[data-nav="home"]').click();
   await pause(1800);

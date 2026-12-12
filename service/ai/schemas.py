@@ -114,3 +114,22 @@ class GeminiReadingSchema(BaseModel):
 for _k in ("reading_love", "reading_comfort", "reading_date"):
     RESULT_MODELS[_k] = ReadingAIResult
     GEMINI_SCHEMAS[_k] = GeminiReadingSchema
+
+
+class ConversationAIResult(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    answer: Para
+    action: Line | None = None
+    question: Line | None = None
+    card_insight: Interp | None = None
+
+
+class GeminiConversationSchema(BaseModel):
+    answer: str
+    action: str | None = None
+    question: str | None = None
+    card_insight: str | None = None
+
+
+RESULT_MODELS["conversation"] = ConversationAIResult
+GEMINI_SCHEMAS["conversation"] = GeminiConversationSchema

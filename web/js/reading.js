@@ -4,6 +4,7 @@
 import { h, render, notice, postJson, loadingPanel, sourceBadge, cardImage, cardBack, sleep } from "/js/dom.js";
 import { DailyStore, koreaDate } from "/js/daily_store.js";
 import * as data from "/js/data.js";
+import { conversationPanel } from "/js/conversation.js";
 
 const AI_TIMEOUT_MS = 45000; // 서버의 AI 최대 대기(잠정 30초)보다 길게
 let ctx = null;
@@ -122,10 +123,15 @@ export async function openReading(kind, errorText) {
     updateSuggestions(topic);
     fields.push(selectField("relationship_status", "관계 상태", opts.relationship_statuses, v.relationship_status, "선택해 주세요", true),
       selectField("emotion", "지금의 감정", opts.emotions, v.emotion, "선택해 주세요", true),
+      selectField("contact_boundary", "현재 연락에 관한 상황", [
+        { id: "unknown", name_ko: "잘 모르겠어요 / 해당 없음" },
+        { id: "open", name_ko: "현재 서로 연락을 주고받아요" },
+        { id: "no_contact", name_ko: "상대가 연락하지 말아 달라고 했어요" },
+      ], v.contact_boundary, "선택하지 않음", false),
       h("div", { class: "field" }, h("label", { class: "field-label", for: "question" }, "카드에게 묻고 싶은 질문", h("span", { class: "opt" }, "선택")), q,
         suggestions,
         h("span", { class: "hint" }, "'그 사람이 나를 좋아할까?'처럼 상대의 마음을 맞히는 질문보다, 내가 할 수 있는 것에 대한 질문이 리딩에 더 잘 맞아요.")),
-      textArea("worry", "지금 상황을 조금 더 알려 주세요", v.worry, opts.worry_max_length, "예: 요즘 연락이 줄어서 서운한데, 먼저 말을 꺼내기가 망설여져요."));
+      textArea("worry", "실제로 있었던 일과 원하는 도움", v.worry, opts.worry_max_length, "① 실제 말이나 행동 ② 내 마음 ③ 원하는 도움을 적어 주세요. 예: 약속이 두 번 취소돼 서운해요. 비난하지 않고 다음 약속을 정할 말을 찾고 싶어요."));
   } else if (kind === "comfort") {
     fields.push(selectField("emotion", "지금의 감정", opts.emotions, v.emotion, "선택해 주세요", true),
       h("fieldset", { class: "field", style: { border: "0", padding: "0", margin: "0" } },
@@ -159,7 +165,7 @@ function submitIntake(kind, form, opts) {
   const v = R.inputs[kind];
   const problems = [];
   if (kind === "love") {
-    Object.assign(v, { topic_id: val("topic_id") || "free", relationship_status: val("relationship_status"), emotion: val("emotion"), question: val("question").trim(), worry: val("worry") });
+    Object.assign(v, { topic_id: val("topic_id") || "free", relationship_status: val("relationship_status"), emotion: val("emotion"), question: val("question").trim(), worry: val("worry"), contact_boundary: val("contact_boundary") });
     if (!v.relationship_status) problems.push("관계 상태");
     if (!v.emotion) problems.push("지금의 감정");
   } else if (kind === "comfort") {
@@ -349,6 +355,7 @@ function buildPayload(profile) {
   const situation = {};
   if (R.kind === "love") {
     situation.relationship_status = v.relationship_status;
+    if (v.contact_boundary) situation.contact_boundary = v.contact_boundary;
     situation.emotion = v.emotion;
     if (v.question) situation.question = v.question;
   } else if (R.kind === "comfort") {
@@ -417,30 +424,32 @@ const KIND_LABEL = { love: "사랑과 관계", comfort: "마음의 위로", date
 const eyebrowText = (kind, body) => [...new Set([KIND_LABEL[kind], body.spread?.name_ko].filter(Boolean))].join(" · ");
 
 function showResult(body) {
+  const resultEpoch = epoch;
   if (body.ai_source === "safety") return showSafety(body);
   if (body.error?.code === "NO_MATCH") return showNoMatch(body);
   const rd = body.reading;
-  const parts = [readingCards(body)];
+  const parts = [];
   if (body.daily) {
+    parts.push(readingCards(body));
     parts.push(section("오늘 생각해 볼 관계 메시지", h("p", {}, rd.message)));
     parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
   } else {
-    if (rd.connection) parts.push(section("카드 사이의 흐름", h("p", {}, rd.connection)));
     if (body.kind === "comfort") {
-      if (rd.message) parts.unshift(section("지금 나에게 필요한 메시지", h("p", { class: "quote" }, rd.message)));
-      parts.push(section("종합 리딩", h("p", {}, rd.synthesis)));
+      if (rd.message) parts.push(section("지금 나에게 필요한 메시지", h("p", { class: "quote" }, rd.message)));
       if (rd.small_action) parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
-    } else {
-      parts.push(section("종합 리딩", h("p", {}, rd.synthesis)));
     }
     if (body.kind === "date" && body.date) parts.push(...dateSections(body.date));
-    parts.push(section("다른 시각으로 보기", h("p", {}, rd.perspective)));
-    parts.push(section(body.kind === "date" ? "함께 해 보면 좋은 것" : "해 볼 수 있는 일", list(rd.actions)));
+    if (body.kind !== "comfort") parts.push(section(body.kind === "date" ? "함께 해 보면 좋은 것" : "해 볼 수 있는 일", list(rd.actions)));
     if (rd.conversation_examples?.length) {
-      parts.push(section("이렇게 말을 꺼내 볼 수 있어요", h("div", { class: "stack" }, rd.conversation_examples.map((t) => h("p", { class: "example" }, t)))));
+      const unsent = rd.conversation_examples.every(t => t.startsWith("보내지 않을 메모:"));
+      parts.push(section(unsent ? "보내지 않고 내 마음 정리하기" : "이렇게 말을 꺼내 볼 수 있어요", h("div", { class: "stack" }, rd.conversation_examples.map((t) => h("p", { class: "example" }, t)))));
     }
     if (body.kind === "date" && body.date?.conversation_topics?.length) parts.push(section("함께 나눌 이야기", list(body.date.conversation_topics)));
-    parts.push(section("스스로에게 묻기", list(rd.reflection_questions)));
+    if (!(body.kind === "comfort" && R.inputs.comfort?.comfort_style === "listen")) parts.push(section("스스로에게 묻기", list(rd.reflection_questions)));
+    parts.push(section("종합 리딩", h("p", {}, rd.synthesis)));
+    parts.push(section("다른 시각으로 보기", h("p", {}, rd.perspective)));
+    parts.push(readingCards(body));
+    if (rd.connection) parts.push(section("카드 사이의 흐름", h("p", {}, rd.connection)));
   }
   render(h("section", { class: "page wide result", "data-kind": body.kind },
     h("div", { class: "eyebrow" }, eyebrowText(body.kind, body)),
@@ -450,6 +459,7 @@ function showResult(body) {
     body.daily ? notice("info", R.dailyNotice) : null,
     h("p", { class: "lead" }, rd.summary),
     h("article", { class: "sheet" }, parts),
+    conversationPanel(body, { isActive: () => epoch === resultEpoch, shuffle: shuffleInPlace }),
     resultFooter(body)));
 }
 

@@ -11,9 +11,6 @@ from math import ceil
 from service import reading_texts as T
 from service.content import _clip, content
 
-STYLE_BY_E = {"D": "empathy", "G": "listen"}
-
-
 def _emo(name: str | None) -> dict:
     emotions = content()["emotions"]
     return emotions.get(name or "", emotions["기타"])
@@ -80,7 +77,7 @@ def connection(cards: list[dict]) -> str | None:
     parts = []
     majors = sum(1 for c in cards if c["card_id"].startswith("card:major_"))
     if majors >= 2:
-        parts.append(f"{len(cards)}장 중 {majors}장이 메이저 아르카나여서, 이번 주제가 지금의 나에게 꽤 큰 의미를 지닌 것으로 읽혀요.")
+        parts.append(f"{len(cards)}장 중 {majors}장이 메이저 아르카나예요. 카드의 분포가 실제 고민의 크기나 중요성을 보여 주는 것은 아니에요.")
     themes = [c["theme"] for c in cards]
     repeated = [t for t in dict.fromkeys(themes) if themes.count(t) >= 2]
     if repeated:
@@ -97,15 +94,14 @@ def connection(cards: list[dict]) -> str | None:
 
 
 def comfort_style(payload: dict) -> str:
-    """현재 요청한 위로 방식 > 저장된 심화 프로필 > 감정 표현 축 기본값."""
+    """현재 요청 > 저장된 심화 프로필 > 중립적 공감. 표현 축으로 추정하지 않는다."""
     requested = (payload.get("situation") or {}).get("comfort_style")
     if requested in T.COMFORT:
         return requested
     saved = _rp(payload, "d3")
     if saved in T.COMFORT:
         return saved
-    e = axes(payload)[0]["letter"] if axes(payload) else "D"
-    return STYLE_BY_E[e]
+    return "empathy"  # 감정 표현 축으로 듣고 싶은 위로 방식을 추측하지 않는다.
 
 
 def synthesis(kind: str, cards: list[dict], payload: dict) -> str:
@@ -145,7 +141,7 @@ def perspective(kind: str, payload: dict) -> str:
 def actions(kind: str, payload: dict) -> list[str]:
     sit = payload.get("situation") or {}
     if kind == "comfort":
-        return [T.COMFORT[comfort_style(payload)]["action"], _emo(sit.get("emotion"))["action"]]
+        return [T.COMFORT[comfort_style(payload)]["action"]]
     if not axes(payload):
         return ["서로 원하는 것 한 가지씩을 말하고, 부담 없는 작은 행동부터 함께 정해 보세요."]
     if kind == "date":
@@ -196,12 +192,22 @@ def compose_reading(kind: str, payload: dict, detail: str = "full") -> dict[str,
         out["actions"] = out["actions"][:1]
         out["reflection_questions"] = out["reflection_questions"][:1]
     if kind == "love":
-        out["conversation_examples"] = conversation_examples(payload)
+        from service.reading_guidance import love_guidance
+        out.update(love_guidance(payload))
+        if sit.get("contact_boundary") != "no_contact" and (payload.get("topic") or {}).get("id") not in ("breakup", "new"):
+            conflict = _rp(payload, "d1")
+            if conflict in T.CONFLICT:
+                out["actions"].append(T.CONFLICT[conflict]["method"])
+                out["conversation_examples"].append(T.CONFLICT[conflict]["example"])
+        out["synthesis"] = "이 기본 안내는 선택한 주제와 확인된 선호를 바탕으로 작성됐어요. 자유롭게 적은 고민의 세부 맥락까지 분석한 결과는 아니에요. " + out["summary"]
+        if axes(payload):
+            out["synthesis"] += f" 저장된 캐릭터는 {payload['user'].get('character_name', '')}이며, 질문지에서는 " + axis_line(axes(payload)[0]) + ". 현재 상황에서 원하는 방식이 다르면 그것을 우선해도 돼요."
+        if sit.get("contact_boundary") == "no_contact":
+            out["perspective"] = "그리운 마음은 표현할 수 있지만, 상대가 연락을 원치 않는다는 사실을 바꾸지는 않아요. 지금은 상대에게 설명하거나 설득하는 대화보다 내 마음을 돌보는 쪽에 집중해 보세요."
     elif kind == "comfort":
-        emo = _emo(sit.get("emotion"))
-        name = (payload.get("user") or {}).get("character_name", "")
-        out["message"] = _clip(f"{(name + ' 캐릭터인 당신에게. ') if name else '지금 이 카드를 고른 당신에게. '}{T.COMFORT[comfort_style(payload)]['opener']} {emo['cheer']} "
-                               f"오늘의 카드가 건네는 관점({cards[0]['meaning']})을 떠올리며, 지금의 {emo['phrase']}을 서두르지 말고 그 곁에 놓아 두세요.", 500)
+        out["message"] = _clip(f"지금 선택한 감정은 '{sit.get('emotion') or '기타'}'네요. "
+                               f"{T.COMFORT[comfort_style(payload)]['opener']} "
+                               f"{cards[0]['name_ko']}의 상징인 '{cards[0]['meaning']}'은 마음을 살펴볼 관점일 뿐, 감정의 원인이나 상대의 마음을 알려 주지는 않아요. 맞지 않는 부분은 받아들이지 않아도 괜찮아요.", 500)
         out["small_action"] = _clip(T.COMFORT[comfort_style(payload)]["action"], 200)
     else:
         out.update(pick_date(payload))
