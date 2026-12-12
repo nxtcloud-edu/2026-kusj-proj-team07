@@ -1,9 +1,9 @@
-
 from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from google.genai import errors
 
@@ -16,6 +16,14 @@ app = FastAPI(
     description="Team 07 Gemini 타로카드 해석 API",
     version="1.1.0"
 )
+
+course_frontend_dir = Path(__file__).with_name("course-recommendation") / "frontend"
+if course_frontend_dir.is_dir():
+    app.mount(
+        "/course",
+        StaticFiles(directory=course_frontend_dir, html=True),
+        name="course-frontend"
+    )
 
 
 # 타로카드 입력 데이터
