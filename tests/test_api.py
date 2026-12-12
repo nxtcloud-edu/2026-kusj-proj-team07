@@ -106,3 +106,30 @@ def test_legacy_reading_schema_and_validation(monkeypatch):
     too_many_chars = client.post("/api/tarot/reading", json={
         "cards": [{"name": "The Star", "direction": "정방향"}], "question": "x" * 1001})
     assert too_many_chars.status_code == 422
+
+
+def test_offline_mode_blocks_ai_before_generator(monkeypatch):
+    monkeypatch.setenv("DISABLE_EXTERNAL_AI", "1")
+    def forbidden(**kwargs):
+        pytest.fail("실제 생성 경로가 실행되면 안 됨")
+    monkeypatch.setattr(tarot_api, "generate_tarot_reading", forbidden)
+    r = client.post("/api/tarot/reading", json={"cards": [{"name": "The Star", "direction": "정방향"}]})
+    assert r.status_code == 503 and "detail" in r.json()
+
+
+def test_legacy_defaults_limits_and_upstream_errors(monkeypatch):
+    from google.genai import errors
+    def fake(**kwargs):
+        assert kwargs["category"] == "종합운"
+        assert kwargs["question"] == "x" * 1000
+        assert kwargs["cards"][0]["name"] == "The Star"
+        return dict(FAKE_RESULT)
+    monkeypatch.setattr(tarot_api, "generate_tarot_reading", fake)
+    payload = {"cards": [{"name": " the star ", "direction": "정방향"}], "question": "x" * 1000}
+    assert client.post("/api/tarot/reading", json=payload).json() == FAKE_RESULT
+    for code, expected in [(429, 503), (500, 503), (503, 503), (400, 502)]:
+        def fail(**kwargs):
+            raise errors.APIError(code, {"error": {"message": "stub"}})
+        monkeypatch.setattr(tarot_api, "generate_tarot_reading", fail)
+        r = client.post("/api/tarot/reading", json=payload)
+        assert r.status_code == expected and "detail" in r.json()

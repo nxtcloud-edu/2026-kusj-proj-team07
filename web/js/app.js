@@ -8,7 +8,7 @@ const AXIS_LABEL = { E: ["D", "G"], R: ["T", "I"], X: ["N", "C"] };
 const DIR_LABEL = { D: "먼저 표현", G: "천천히 표현", T: "함께하는 시간", I: "각자의 시간", N: "새로운 경험", C: "익숙한 편안함" };
 
 const app = document.getElementById("app");
-const store = new ProfileStore(window.localStorage);
+const store = new ProfileStore(() => window.localStorage);
 
 const state = {
   questionnaire: null,
@@ -37,10 +37,14 @@ function render(...nodes) { app.replaceChildren(...nodes); window.scrollTo(0, 0)
 function notice(kind, text) { return h("div", { class: "notice " + kind, role: kind === "error" ? "alert" : "status" }, text); }
 
 async function api(path, options) {
-  const res = await fetch(path, options);
-  let body = null;
-  try { body = await res.json(); } catch (e) { /* 본문 없음 */ }
-  return { ok: res.ok, status: res.status, body };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const res = await fetch(path, { ...options, signal: controller.signal });
+    let body = null;
+    try { body = await res.json(); } catch (e) { /* 본문 없음 */ }
+    return { ok: res.ok, status: res.status, body };
+  } finally { clearTimeout(timer); }
 }
 
 async function loadQuestionnaire() {
@@ -179,7 +183,10 @@ function saveProfile() {
   let profile = p.profile;
   if (state.mode === "retake") {
     let old = null;
-    try { old = store.load(); } catch (e) { /* 이전 프로필을 못 읽으면 선호는 비움 */ }
+    try { old = store.load(); } catch (e) {
+      showResult("이전 프로필을 읽지 못해 변경하지 않았어요. 저장소 접근을 확인한 뒤 다시 시도해 주세요.");
+      return;
+    }
     profile = { ...profile, activity_preferences: old?.activity_preferences ?? [] };
   }
   try {

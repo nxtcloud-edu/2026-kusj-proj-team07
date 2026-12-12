@@ -4,6 +4,7 @@ pytest 수집 대상이 아니다(test_*.py 아님). 로컬 서버만 쓰며 Gem
     .venv\Scripts\python.exe tests\js\run_browser_checks.py
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -18,6 +19,17 @@ from fastapi.staticfiles import StaticFiles
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
+
+# 별도 프로세스로 실행해도 .env의 실제 키를 사용하지 못하게 한다.
+os.environ["DISABLE_EXTERNAL_AI"] = "1"
+from google import genai
+
+
+def blocked_ai(*args, **kwargs):
+    raise AssertionError("브라우저 검사에서 실제 Gemini 호출은 금지됩니다.")
+
+
+genai.Client = blocked_ai
 
 from service.main import app as service_app  # noqa: E402
 
@@ -64,7 +76,7 @@ def find_browser() -> str:
 def run_page(browser: str, name: str, page: str, timeout: float = 90) -> dict:
     profile_dir = tempfile.mkdtemp(prefix="tarot-browser-")
     proc = subprocess.Popen(
-        [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+        [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-background-networking",
          f"--user-data-dir={profile_dir}", f"http://127.0.0.1:{PORT}/__tests__/{page}"],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
@@ -74,6 +86,7 @@ def run_page(browser: str, name: str, page: str, timeout: float = 90) -> dict:
             time.sleep(0.3)
     finally:
         proc.kill()
+        proc.wait(timeout=10)
         shutil.rmtree(profile_dir, ignore_errors=True)
     return REPORTS.get(name, {"name": name, "ok": False, "failures": ["보고를 받지 못했어요(시간 초과)"]})
 

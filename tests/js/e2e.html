@@ -81,6 +81,33 @@
     button("취소").click();
     await waitFor(() => text().includes("나의 연애 타로 홈"), "재검사 취소 뒤 홈");
     if (localStorage.getItem("tarot.profile.v1") !== JSON.stringify(stored2)) failures.push("재검사 취소 후 프로필이 바뀜");
+
+    // 재검사를 끝내도 저장을 확정하기 전까지 기존 값 유지, 선호는 보존
+    stored2.activity_preferences = ["cafe", "walk"];
+    localStorage.setItem("tarot.profile.v1", JSON.stringify(stored2));
+    button("성향 다시 검사하기").click();
+    for (let i = 1; i <= 15; i++) {
+      await waitFor(() => text().includes(`질문 ${i} / 15`), `재검사 ${i}`);
+      doc().querySelectorAll(".option")[1 - answersPlan(i)].click();
+      button(i === 15 ? "결과 보기" : "다음").click();
+    }
+    await waitFor(() => button("이 결과로 프로필 바꾸기"), "재검사 확정 화면");
+    if (localStorage.getItem("tarot.profile.v1") !== JSON.stringify(stored2)) failures.push("재검사 확정 전 저장됨");
+    button("이 결과로 프로필 바꾸기").click();
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "재검사 저장 뒤 홈");
+    const updated = JSON.parse(localStorage.getItem("tarot.profile.v1"));
+    if (updated.type_code === stored2.type_code) failures.push("반대 답변이 반영되지 않음");
+    if (JSON.stringify(updated.activity_preferences) !== '["cafe","walk"]') failures.push("재검사에서 선호 유실");
+
+    // 프로필 버전이 지원되지 않으면 복원 거절
+    localStorage.setItem("tarot.profile.v1", JSON.stringify({ ...updated, test_version: "tt-9.9.9" }));
+    await load();
+    await waitFor(() => button("테스트 시작하기"), "미지원 버전 복원 거절");
+    if (!text().includes("프로필 저장 문제")) failures.push("버전 오류 안내 없음");
+
+    // 저장소 getter 자체가 SecurityError를 내도 앱은 빈 화면이 되면 안 됨
+    frame.srcdoc = '<main id="app"></main><script>Object.defineProperty(window,"localStorage",{get(){throw new Error("SecurityError")}});<\/script><script type="module" src="/js/app.js"><\/script>';
+    await waitFor(() => text().includes("프로필 저장 문제") && button("테스트 시작하기"), "저장소 접근 차단 안내");
   } catch (e) {
     failures.push("예외: " + e.message);
   }

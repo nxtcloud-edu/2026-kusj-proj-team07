@@ -23,6 +23,8 @@ export class ProfileStoreError extends Error {
 }
 
 const isInt = (v) => Number.isInteger(v);
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const sameKeys = (value, keys) => isObject(value) && Object.keys(value).length === keys.length && keys.every((k) => Object.hasOwn(value, k));
 
 // 서버(service/profile.py)와 같은 일관성 규칙. 위반 사유 목록을 돌려준다.
 export function profileProblems(p) {
@@ -32,19 +34,20 @@ export function profileProblems(p) {
     if (!(k in p)) problems.push("missing:" + k);
   }
   if (problems.length) return problems;
+  if (Object.keys(p).some((k) => !["type_code", "character_id", "tendency_scores", "test_version", "activity_preferences"].includes(k))) problems.push("unknown_fields");
   const code = p.type_code;
   const codeOk = typeof code === "string" && code.length === 3 &&
     AXIS_ORDER.every((a, i) => AXES[a].includes(code[i]));
   if (!codeOk) return ["type_code_format"];
   if (p.character_id !== "character:" + CHARACTER_BY_CODE[code]) problems.push("character_mismatch");
   const s = p.tendency_scores;
-  if (s === null || typeof s !== "object") {
+  if (!sameKeys(s, AXIS_ORDER)) {
     problems.push("scores_axes");
   } else {
     AXIS_ORDER.forEach((axis, i) => {
       const [first, second] = AXES[axis];
       const a = s[axis];
-      if (!a || typeof a !== "object" || !isInt(a[first]) || !isInt(a[second])) { problems.push("scores_" + axis); return; }
+      if (!sameKeys(a, [first, second]) || !isInt(a[first]) || !isInt(a[second])) { problems.push("scores_" + axis); return; }
       if (a[first] < 0 || a[second] < 0 || a[first] + a[second] !== 5) { problems.push("scores_" + axis + "_sum"); return; }
       const winner = a[first] >= 3 ? first : second;
       if (code[i] !== winner) problems.push("scores_" + axis + "_code_mismatch");
@@ -55,16 +58,21 @@ export function profileProblems(p) {
       !prefs.every((x) => ACTIVITY_IDS.includes(x))) {
     problems.push("activity_preferences");
   }
-  if (typeof p.test_version !== "string") problems.push("test_version");
+  if (p.test_version !== "tt-1.0.0") problems.push("unsupported_test_version");
   return problems;
 }
 
 export class ProfileStore {
   constructor(storage, { now = () => Date.now(), timeoutMs = SAVE_TIMEOUT_MS, key = PROFILE_KEY } = {}) {
-    this.storage = storage;
+    this.storageSource = storage;
     this.now = now;
     this.timeoutMs = timeoutMs;
     this.key = key;
+  }
+
+  // localStorage 속성 접근 자체가 차단되어도 load/save의 오류 처리 안에서 감지한다.
+  get storage() {
+    return typeof this.storageSource === "function" ? this.storageSource() : this.storageSource;
   }
 
   // 저장된 프로필이 없으면 null. 읽을 수 없거나 내용이 올바르지 않으면 ProfileStoreError.

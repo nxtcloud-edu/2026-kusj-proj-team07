@@ -5,7 +5,7 @@ from typing import Any
 
 from service import characters
 from service.models import UserProfile
-from service.tendency_core import AXES, AXIS_ORDER, CHARACTER_BY_CODE, WIN_THRESHOLD, TendencyResult, character_id_for
+from service.tendency_core import AXES, AXIS_ORDER, CHARACTER_BY_CODE, WIN_THRESHOLD, TendencyResult, character_id_for, default_questionnaire
 
 
 class ProfileError(Exception):
@@ -84,6 +84,8 @@ def validate_profile(profile: Any) -> UserProfile:
     version = profile["test_version"]
     if not isinstance(version, str):
         reasons.append("test_version_type")
+    elif version != default_questionnaire().test_version:
+        reasons.append("unsupported_test_version")
 
     if reasons:
         raise ProfileError("PROFILE_INVALID", reasons)

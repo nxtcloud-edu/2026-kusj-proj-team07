@@ -44,6 +44,24 @@ export function runProfileStoreChecks() {
     assert(s.load().type_code === "GIC");
   });
   check("활동 선호가 비어 있어도 유효", () => { assert(profileProblems(SAMPLE).length === 0); });
+  check("서버와 같은 버전 및 알 수 없는 필드 검증", () => {
+    for (const mutate of [
+      p => { p.test_version = "tt-9.9.9"; },
+      p => { p.test_version = "broken"; },
+      p => { p.extra = 1; },
+      p => { p.tendency_scores.extra = {}; },
+      p => { p.tendency_scores.E.extra = 1; },
+      p => { p.tendency_scores.E = { D: 3.5, G: 1.5 }; },
+    ]) {
+      const p = structuredClone(SAMPLE); mutate(p);
+      assert(profileProblems(p).length > 0);
+    }
+  });
+  check("localStorage 속성 접근 차단도 처리", () => {
+    const s = new ProfileStore(() => { throw new Error("SecurityError"); });
+    throwsStore(() => s.load(), "load");
+    throwsStore(() => s.save(SAMPLE), "save");
+  });
   check("활동 선호 4개와 허용되지 않은 값은 거부", () => {
     assert(profileProblems({ ...SAMPLE, activity_preferences: ["cafe", "walk", "food", "home"] }).length > 0);
     assert(profileProblems({ ...SAMPLE, activity_preferences: ["skydiving"] }).length > 0);

@@ -5,10 +5,12 @@
     python -m uvicorn service.main:app --reload
 """
 from pathlib import Path
+import os
 
 from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
 
 import tarot_api
 from service.routers import profile as profile_router
@@ -16,6 +18,13 @@ from service.routers import profile as profile_router
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 app = FastAPI(title="Personalized Tarot Dating Service", version="0.1.0")
+
+
+@app.middleware("http")
+async def block_external_ai_in_offline_mode(request, call_next):
+    if os.getenv("DISABLE_EXTERNAL_AI") == "1" and request.url.path.rstrip("/") == "/api/tarot/reading" and request.method == "POST":
+        return JSONResponse(status_code=503, content={"detail": "로컬 검증 모드에서는 실제 AI 호출을 사용하지 않습니다."})
+    return await call_next(request)
 
 legacy = APIRouter()
 for route in tarot_api.app.routes:

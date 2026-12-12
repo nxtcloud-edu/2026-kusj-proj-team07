@@ -28,9 +28,10 @@ def _is_loopback(address) -> bool:
         return False
 
 
-@pytest.fixture(autouse=True)
-def _offline_guard(monkeypatch):
+def _install_guard(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    # 실행 셸의 오프라인 설정과 무관하게 기존 API는 Stub으로 검증한다.
+    monkeypatch.delenv("DISABLE_EXTERNAL_AI", raising=False)
 
     real_connect = socket.socket.connect
     real_connect_ex = socket.socket.connect_ex
@@ -64,4 +65,16 @@ def _offline_guard(monkeypatch):
         monkeypatch.setattr(genai, "Client", blocked_client)
     except ImportError:  # SDK가 없으면 막을 대상도 없다.
         pass
+
+
+def pytest_configure(config):
+    # 테스트 모듈 import(수집) 이전에도 SDK와 소켓을 차단한다.
+    guard = pytest.MonkeyPatch()
+    _install_guard(guard)
+    config.add_cleanup(guard.undo)
+
+
+@pytest.fixture(autouse=True)
+def _offline_guard(monkeypatch):
+    _install_guard(monkeypatch)
     yield

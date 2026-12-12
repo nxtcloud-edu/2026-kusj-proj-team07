@@ -61,6 +61,23 @@ def test_same_answers_same_result():
     assert a == b  # 답변 순서와 무관
 
 
+def test_exhaustive_binary_answers():
+    from collections import Counter
+    from itertools import product
+    qn = default_questionnaire()
+    totals = Counter()
+    for options in product("ab", repeat=15):
+        answers = [{"question_id": q.id, "option": o} for q, o in zip(qn.questions, options)]
+        result = analyze(answers, qn.test_version)
+        expected = ""
+        for axis, directions in AXES.items():
+            votes = Counter(q.directions[o] for q, o in zip(qn.questions, options) if q.axis == axis)
+            expected += max(directions, key=lambda d: votes[d])
+        assert result.type_code == expected
+        totals[result.type_code] += 1
+    assert totals == {code: 4096 for code in EXPECTED}
+
+
 def test_unsupported_version():
     with pytest.raises(InvalidAnswersError) as e:
         analyze(answers_for_code("DTN"), "tt-9.9.9")
