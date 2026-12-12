@@ -141,6 +141,11 @@ def validate_ai(kind: str, result: ReadingAIResult, cards: list[dict], candidate
             raise AICallError("INVALID_RESPONSE", reason="UNKNOWN_ACTIVITY")
         if len({p["position"] for p in picks}) != len(picks) or {p["position"] for p in picks} != positions:
             raise AICallError("INVALID_RESPONSE", reason="DUPLICATE_POSITION")
+        # 배열의 마지막 카드가 앞선 활동을 '한 번 더' 추가하는 일정으로 해석되지 않게 한다.
+        step_order = {s["id"]: i for i, s in enumerate(chosen["steps"])}
+        sequence = [step_order[p["activity_id"]] for p in sorted(picks, key=lambda p: p["position"])]
+        if sequence != sorted(sequence) or sequence[0] != 0 or sequence[-1] != len(chosen["steps"]) - 1:
+            raise AICallError("INVALID_RESPONSE", reason="COURSE_ORDER_MISMATCH")
     return data
 
 

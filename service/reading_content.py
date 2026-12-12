@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from typing import Any
+from math import ceil
 
 from service import reading_texts as T
 from service.content import _clip, content
@@ -215,13 +216,13 @@ def pick_date(payload: dict) -> dict[str, Any]:
     if cand["courses"]:
         course = max(cand["courses"], key=lambda c: (sum(t in c["themes"] for t in card_themes), -cand["courses"].index(c)))
     pool = course["steps"] if course else []
-    picks, used = [], set()
-    for c in cards:
-        match = next((a for a in pool if a["id"] not in used and c["theme"] in a["themes"]), None)
-        match = match or next((a for a in pool if a["id"] not in used), None) or (pool[(c["position"] - 1) % len(pool)] if pool else None)
+    picks = []
+    for index, c in enumerate(cards):
+        # 2개 활동에는 0,1,1로 관점을 연결한다. 이미 끝난 활동을 일정 뒤에 추가하지 않는다.
+        step_index = ceil(index * (len(pool) - 1) / max(1, len(cards) - 1)) if pool else 0
+        match = pool[step_index] if pool else None
         if not match:
             continue
-        used.add(match["id"])
         picks.append({"position": c["position"], "activity_id": match["id"],
                       "reason": _clip(f"{c['position_name']} · {card_name(c)}: '{_theme_label(c['theme'])}' 테마와 어울리는 활동이에요 → {match['name_ko']}", 200)})
     topics = [f"{T.TOPIC[t]} 이야기해 보기" for t in dict.fromkeys(card_themes) if t in T.TOPIC][:3]
