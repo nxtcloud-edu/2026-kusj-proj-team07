@@ -181,9 +181,6 @@ function showCheer(result, reused) {
       h("button", { class: "btn primary", onclick: () => openCheer() }, "다른 상황으로 다시 받기"),
       homeButton())));
 }
-// ---------- 아래 서비스는 다음 단계에서 연결한다 ----------
-export async function openDate() { ctx.showHome("데이트 코스 추천은 곧 연결돼요."); }
-export async function openPreferences() { ctx.showHome("활동 선호 수정은 곧 연결돼요."); }
 // ---------- 상황별 타로 · 관계 조언 ----------
 export async function openAdvice(errorText) {
   if (!(await currentProfile())) return;
@@ -285,4 +282,143 @@ function showAdvice(result, situation) {
       h("button", { class: "btn primary", onclick: () => cardStep(situation) }, card ? "다른 카드로 다시 보기" : "카드 뽑고 다시 보기"),
       h("button", { class: "btn", onclick: () => openAdvice() }, "상황 다시 입력하기"),
       homeButton())));
+}
+// ---------- 데이트 코스 추천 ----------
+const won = (n) => `${Number(n).toLocaleString("ko-KR")}원`;
+function fmtMin(m) {
+  const hours = Math.floor(m / 60), mins = m % 60;
+  return hours ? `${hours}시간${mins ? ` ${mins}분` : ""}` : `${mins}분`;
+}
+
+export async function openDate(errorText) {
+  if (typeof errorText !== "string") errorText = null; // 버튼 클릭 이벤트가 넘어올 수 있다
+  if (!(await currentProfile())) return;
+  const opts = memory.options;
+  const f = memory.dateForm || { budget_krw: "", time_min: "", companion: "", preferred_activity: "", mood: "", must_activity: false, must_mood: false, use_card: false };
+  const budget = h("input", { id: "budget_krw", type: "number", min: "0", step: "1000", inputmode: "numeric", placeholder: "예: 30000" });
+  budget.value = f.budget_krw;
+  const mustActivity = h("input", { id: "must_activity", type: "checkbox", checked: f.must_activity });
+  const mustMood = h("input", { id: "must_mood", type: "checkbox", checked: f.must_mood });
+  const useCard = memory.lastCard ? h("input", { id: "use_card", type: "checkbox", checked: f.use_card }) : null;
+  const form = h("form", { class: "form", novalidate: "novalidate" },
+    h("label", { class: "field", for: "budget_krw" }, h("span", { class: "field-label" }, "1인당 예산(원)", h("span", { class: "req" }, " *필수")), budget),
+    selectField("time_min", "이용 가능한 시간", opts.time_options_min.map((m) => ({ id: m, name_ko: fmtMin(m) })), f.time_min, "선택해 주세요", true),
+    selectField("companion", "누구와 함께하나요? (고르면 꼭 지키는 조건)", opts.companions, f.companion, "정하지 않음", false),
+    selectField("preferred_activity", "오늘 하고 싶은 활동", memory.activities.options, f.preferred_activity, "정하지 않음", false),
+    h("label", { class: "check" }, mustActivity, "이 활동은 꼭 포함하기"),
+    selectField("mood", "원하는 분위기", opts.moods, f.mood, "정하지 않음", false),
+    h("label", { class: "check" }, mustMood, "이 분위기는 꼭 맞추기"),
+    useCard ? h("label", { class: "check" }, useCard, `오늘 뽑은 상황 카드(${memory.lastCard.name_ko})의 테마 '${memory.lastCard.theme_label}' 참고하기`) : null,
+    notice("info", "비용은 1인당 기준 추정치이고, 시간은 이동 시간을 포함한 추정치예요. 실제 장소나 가격을 보장하지 않아요. 예산·시간·동행·'꼭' 표시한 조건은 반드시 지켜요."),
+    errorText ? notice("error", errorText) : null,
+    h("div", { class: "row" }, h("button", { class: "btn primary", type: "submit" }, "코스 추천 받기"), homeButton()));
+  form.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const v = (id) => form.querySelector("#" + id).value;
+    memory.dateForm = {
+      budget_krw: budget.value, time_min: v("time_min"), companion: v("companion"), preferred_activity: v("preferred_activity"), mood: v("mood"),
+      must_activity: mustActivity.checked, must_mood: mustMood.checked, use_card: Boolean(useCard?.checked),
+    };
+    const df = memory.dateForm;
+    const problems = [];
+    const budgetNum = Number(df.budget_krw);
+    if (df.budget_krw === "" || !Number.isInteger(budgetNum) || budgetNum < 0) problems.push("1인당 예산(0 이상의 숫자)");
+    if (!df.time_min) problems.push("이용 가능한 시간");
+    if (df.must_activity && !df.preferred_activity) problems.push("꼭 포함할 활동");
+    if (df.must_mood && !df.mood) problems.push("꼭 맞출 분위기");
+    if (problems.length) { openDate(`다음 항목을 확인해 주세요: ${problems.join(", ")}`); return; }
+    requestDate();
+  });
+  render(h("section", { class: "panel" }, h("h2", {}, "데이트 코스 추천"),
+    h("p", { class: "muted" }, "나의 성향 점수와 저장한 활동 선호, 오늘의 조건을 함께 반영해 추천해요. AI 없이 규칙으로 동작해요."), form));
+}
+
+async function requestDate() {
+  const profile = await currentProfile();
+  if (!profile) return;
+  const df = memory.dateForm;
+  const request = { budget_krw: Number(df.budget_krw), time_min: Number(df.time_min), mandatory_fields: [] };
+  for (const k of ["companion", "preferred_activity", "mood"]) if (df[k]) request[k] = df[k];
+  if (df.must_activity) request.mandatory_fields.push("preferred_activity");
+  if (df.must_mood) request.mandatory_fields.push("mood");
+  const body = { profile, request };
+  if (df.use_card && memory.lastCard) body.card_reading = { card_id: memory.lastCard.card_id, orientation: memory.lastCard.orientation };
+  const r = await callService("/api/service/date", body, "조건에 맞는 코스를 찾고 있어요…");
+  if (handleFailure(r, (msg) => openDate(msg))) return;
+  showDate(r.body);
+}
+
+function showDate(result) {
+  const d = result.date;
+  const names = Object.fromEntries([...memory.options.companions, ...memory.options.moods, ...memory.activities.options].map((o) => [o.id, o.name_ko]));
+  const must = new Set(d.applied.mandatory_fields);
+  const cond = [`1인당 ${won(d.budget_krw)} 이하`, `${fmtMin(d.time_min)} 이내`];
+  for (const k of ["companion", "preferred_activity", "mood"]) if (d.applied[k]) cond.push(`${names[d.applied[k]]}${must.has(k) ? "(필수)" : ""}`);
+  if (d.applied.activity_preferences.length) cond.push(`선호: ${d.applied.activity_preferences.map((a) => names[a]).join(", ")}`);
+  const courses = d.courses.map((c) => h("div", { class: "course" },
+    h("h3", {}, c.name_ko),
+    h("div", { class: "meta" }, `1인당 약 ${won(c.total_cost_per_person_krw)} · 이동 포함 약 ${fmtMin(c.total_duration_min)} (이동 약 ${fmtMin(c.travel_min_total)})`),
+    h("ol", {}, c.steps.map((s) => h("li", {}, `${s.name_ko} — ${s.kind_ko}, 약 ${won(s.cost_per_person_krw)} · ${fmtMin(s.duration_min)}. ${s.description}`))),
+    c.reasons.length ? h("ul", { class: "reasons" }, c.reasons.map((x) => h("li", {}, x))) : null));
+  render(h("section", { class: "panel" },
+    h("h2", { class: "center" }, "데이트 코스 추천"),
+    characterCard(result.base_character, "나의 기본 캐릭터", true),
+    sourceBadge(result),
+    h("p", { class: "muted" }, "적용한 조건: " + cond.join(" · ")),
+    d.courses.length ? notice("info", d.notice) : notice("warn", d.notice),
+    !d.courses.length && d.closest ? h("p", { class: "muted" }, `참고: 가장 가까운 코스는 '${d.closest.name_ko}'로 1인당 약 ${won(d.closest.total_cost_per_person_krw)}, 약 ${fmtMin(d.closest.total_duration_min)}이 필요해요.`) : null,
+    d.notes.map((n) => notice("info", n)),
+    courses,
+    d.activities.length ? [h("h3", { class: "section-title" }, "조건 안에서 즐길 수 있는 활동"),
+      h("ul", { class: "list" }, d.activities.map((a) => h("li", {}, `${a.name_ko} — 1인당 약 ${won(a.cost_per_person_krw)} · ${fmtMin(a.duration_min)}`)))] : null,
+    h("div", { class: "row" },
+      h("button", { class: "btn primary", onclick: () => openDate() }, "조건 바꾸기"),
+      h("button", { class: "btn", onclick: () => openPreferences() }, "활동 선호 수정"),
+      homeButton())));
+}
+// ---------- 활동 선호 수정 (0~3개, 선택 사항) ----------
+export async function openPreferences(errorText, draft) {
+  if (typeof errorText !== "string") errorText = null; // 버튼 클릭 이벤트가 넘어올 수 있다
+  if (!Array.isArray(draft)) draft = null;
+  const profile = await currentProfile();
+  if (!profile) return;
+  const max = memory.activities.max_selections;
+  const selected = new Set(draft || profile.activity_preferences || []);
+  const status = h("div", { class: "muted", role: "status" }, `${selected.size} / ${max}개 선택`);
+  const message = h("div", {});
+  const items = memory.activities.options.map((o) => {
+    const box = h("input", { type: "checkbox", id: "pref_" + o.id, value: o.id, checked: selected.has(o.id) });
+    const label = h("label", { class: "pref-option" + (selected.has(o.id) ? " on" : ""), for: "pref_" + o.id }, box, o.name_ko);
+    box.addEventListener("change", () => {
+      if (box.checked && selected.size >= max) {
+        box.checked = false;
+        message.replaceChildren(notice("error", `활동 선호는 최대 ${max}개까지 고를 수 있어요.`));
+        return;
+      }
+      if (box.checked) selected.add(o.id); else selected.delete(o.id);
+      label.classList.toggle("on", box.checked);
+      status.textContent = `${selected.size} / ${max}개 선택`;
+      message.replaceChildren();
+    });
+    return label;
+  });
+  const save = () => {
+    const prefs = memory.activities.options.map((o) => o.id).filter((id) => selected.has(id));
+    try {
+      ctx.store.save({ ...profile, activity_preferences: prefs });
+    } catch (e) {
+      openPreferences("활동 선호를 저장하지 못했어요. 이전 선호는 그대로 남아 있어요. 다시 시도해 주세요. (프로필 저장 문제)", prefs);
+      return;
+    }
+    ctx.showHome("활동 선호를 저장했어요. 다음 데이트 추천부터 반영돼요.");
+  };
+  render(h("section", { class: "panel" },
+    h("h2", {}, "활동 선호 수정"),
+    h("p", { class: "muted" }, `좋아하는 활동을 최대 ${max}개까지 골라 주세요. 고르지 않아도 괜찮아요. 저장한 선호는 데이트 코스 추천 순위에 반영돼요.`),
+    h("div", { class: "pref-grid" }, items),
+    status, message,
+    errorText ? notice("error", errorText) : null,
+    h("div", { class: "row" },
+      h("button", { class: "btn primary", type: "button", onclick: save }, "저장하기"),
+      homeButton("취소하고 홈으로"))));
 }

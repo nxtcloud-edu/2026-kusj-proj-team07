@@ -11,7 +11,8 @@
   async function waitFor(fn, label, ms = 10000) {
     const end = Date.now() + ms;
     while (Date.now() < end) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(50); }
-    throw new Error("시간 초과: " + label);
+    let snap = ""; try { const errs = [...doc().querySelectorAll(".notice.error")].map((e) => e.textContent).join(" / "); snap = (errs ? "[오류] " + errs + " | " : "") + text().replace(/\s+/g, " ").slice(0, 200); } catch (e) {}
+    throw new Error("시간 초과: " + label + " | 화면: " + snap);
   }
   const button = (label) => [...doc().querySelectorAll("button")].find((b) => b.textContent.includes(label));
   const click = async (label) => { (await waitFor(() => button(label), "버튼 " + label)).click(); };
@@ -124,6 +125,67 @@
     if (hermitMethods === noCardMethods) fail("다른 성향인데 조언이 같음");
     await click("홈으로");
     await waitFor(() => text().includes("나의 연애 타로 홈"), "조언 뒤 홈 복귀");
+    // ---- 데이트 코스 추천 ----
+    const parseMeta = (s) => {
+      const cost = Number((s.match(/약 ([\d,]+)원/) || [0, "-1"])[1].replace(/,/g, ""));
+      const m = s.match(/이동 포함 약 (?:(\d+)시간)?\s*(?:(\d+)분)?/);
+      return { cost, minutes: (Number(m?.[1] || 0) * 60) + Number(m?.[2] || 0) };
+    };
+    async function dateRequest(budget, time, extra = {}) {
+      await click("데이트 코스 추천");
+      await waitFor(() => doc().getElementById("budget_krw"), "데이트 입력 폼");
+      setValue("budget_krw", String(budget));
+      setSelect("time_min", String(time));
+      { const el = doc().getElementById("time_min"); if (el.value !== String(time)) fail("시간 선택 실패: value=" + JSON.stringify(el.value) + " options=" + JSON.stringify([...el.options].map((o) => o.value))); }
+      for (const [k, v] of Object.entries(extra)) setSelect(k, v);
+      await click("코스 추천 받기");
+      await waitFor(() => text().includes("적용한 조건"), "데이트 결과");
+    }
+    setProfile(HERMIT);
+    await load();
+    await click("데이트 코스 추천");
+    await waitFor(() => doc().getElementById("budget_krw"), "데이트 입력 폼");
+    if (text().includes("[object")) fail("데이트 폼에 이벤트 객체 문구가 표시됨");
+    await click("코스 추천 받기");
+    await waitFor(() => text().includes("다음 항목을 확인해 주세요"), "데이트 필수 항목 안내");
+    await click("홈으로");
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "홈");
+    await dateRequest(30000, 240, { companion: "lover" });
+    const metas = [...doc().querySelectorAll(".course .meta")].map((e) => parseMeta(e.textContent));
+    if (!metas.length) fail("코스 추천이 비어 있음");
+    for (const m of metas) if (m.cost < 0 || m.cost > 30000 || m.minutes > 240 || m.minutes === 0) fail("예산·시간을 넘는 코스: " + JSON.stringify(m));
+    if (!(text().includes("1인당") && text().includes("추정치"))) fail("1인당·추정치 안내 없음");
+    if (!text().includes("연인(필수)")) fail("동행 필수 조건 표시 없음");
+    if (!text().includes("규칙 기반 추천")) fail("규칙 기반 표시 없음");
+    const firstWithoutPref = doc().querySelector(".course h3").textContent;
+    await click("조건 바꾸기");
+    await waitFor(() => doc().getElementById("budget_krw"), "조건 바꾸기 폼");
+    if (doc().getElementById("budget_krw").value !== "30000") fail("조건 바꾸기에서 입력이 유지되지 않음");
+    setValue("budget_krw", "1000");
+    setSelect("time_min", "60");
+    await click("코스 추천 받기");
+    await waitFor(() => text().includes("조건에 맞는 코스가 없어요"), "빈 결과 안내");
+    if (doc().querySelectorAll(".course").length) fail("빈 결과인데 코스가 표시됨");
+
+    // ---- 활동 선호 수정이 다음 추천에 반영 ----
+    await click("활동 선호 수정");
+    await waitFor(() => doc().getElementById("pref_home"), "활동 선호 화면");
+    if (text().includes("[object")) fail("선호 화면에 이벤트 객체 문구가 표시됨");
+    for (const id of ["cafe", "walk", "home", "food"]) doc().getElementById("pref_" + id).click();
+    await waitFor(() => text().includes("최대 3개까지"), "3개 제한 안내");
+    if (doc().getElementById("pref_food").checked) fail("4번째 선택이 허용됨");
+    doc().getElementById("pref_cafe").click();
+    doc().getElementById("pref_walk").click();
+    await click("저장하기");
+    await waitFor(() => text().includes("활동 선호를 저장했어요"), "선호 저장 안내");
+    if (JSON.stringify(JSON.parse(localStorage.getItem("tarot.profile.v1")).activity_preferences) !== '["home"]') fail("선호가 저장되지 않음");
+    if (!text().includes("집콕")) fail("홈에 선호 표시 없음");
+    await dateRequest(60000, 360);
+    const firstWithPref = doc().querySelector(".course h3").textContent;
+    if (firstWithPref !== "함께 요리하고 집에서 영화") fail("선호 변경이 추천 순위에 반영되지 않음: " + firstWithPref + " / 이전 " + firstWithoutPref);
+    if (!text().includes("저장한 활동 선호(집콕)와 맞아요")) fail("선호 반영 이유 표시 없음");
+    await click("홈으로");
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "데이트 뒤 홈 복귀");
     // 프로필이 손상되면 프로필 오류로 안내(대체 응답 아님)
     localStorage.setItem("tarot.profile.v1", "{broken");
     await load();

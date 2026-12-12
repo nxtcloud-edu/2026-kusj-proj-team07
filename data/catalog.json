@@ -1,0 +1,715 @@
+{
+ "catalog_version": "cat-1.0.0",
+ "notice": "비용은 1인당 기준 추정치이고, 시간은 이동 시간을 포함한 추정치예요. 특정 장소나 실제 가격·영업시간을 보장하지 않으니 방문 전 확인해 주세요.",
+ "activities": [
+  {
+   "id": "act_cafe_talk",
+   "name_ko": "동네 카페에서 대화",
+   "kind_ko": "카페",
+   "activity_type": "cafe",
+   "cost_per_person_krw": 8000,
+   "duration_min": 90,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "calm",
+    "cozy"
+   ],
+   "trait_tags": [
+    "G",
+    "C",
+    "T"
+   ],
+   "theme_tags": [
+    "conversation",
+    "rest"
+   ],
+   "description": "음료 한 잔과 함께 천천히 이야기 나누기"
+  },
+  {
+   "id": "act_dessert_cafe",
+   "name_ko": "디저트 카페 탐방",
+   "kind_ko": "카페",
+   "activity_type": "cafe",
+   "cost_per_person_krw": 14000,
+   "duration_min": 80,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "cozy",
+    "romantic"
+   ],
+   "trait_tags": [
+    "N",
+    "T"
+   ],
+   "theme_tags": [
+    "romance"
+   ],
+   "description": "평소 궁금했던 디저트 하나씩 골라 나눠 먹기"
+  },
+  {
+   "id": "act_bookstore",
+   "name_ko": "서점·북카페 둘러보기",
+   "kind_ko": "카페",
+   "activity_type": "cafe",
+   "cost_per_person_krw": 9000,
+   "duration_min": 70,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "calm"
+   ],
+   "trait_tags": [
+    "G",
+    "I",
+    "C"
+   ],
+   "theme_tags": [
+    "reflection"
+   ],
+   "description": "서로에게 책 한 권씩 골라 추천해 보기"
+  },
+  {
+   "id": "act_park_walk",
+   "name_ko": "근처 공원 산책",
+   "kind_ko": "산책",
+   "activity_type": "walk",
+   "cost_per_person_krw": 0,
+   "duration_min": 60,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "calm",
+    "romantic"
+   ],
+   "trait_tags": [
+    "G",
+    "C",
+    "I"
+   ],
+   "theme_tags": [
+    "rest",
+    "reflection"
+   ],
+   "description": "부담 없이 걸으며 하루 이야기 나누기"
+  },
+  {
+   "id": "act_riverside_walk",
+   "name_ko": "강변·하천 산책로 걷기",
+   "kind_ko": "산책",
+   "activity_type": "walk",
+   "cost_per_person_krw": 0,
+   "duration_min": 90,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "calm",
+    "romantic"
+   ],
+   "trait_tags": [
+    "T",
+    "C"
+   ],
+   "theme_tags": [
+    "conversation",
+    "rest"
+   ],
+   "description": "조금 길게 걸으며 깊은 이야기 나누기"
+  },
+  {
+   "id": "act_night_view",
+   "name_ko": "야경 보며 걷기",
+   "kind_ko": "산책",
+   "activity_type": "walk",
+   "cost_per_person_krw": 0,
+   "duration_min": 60,
+   "companion_types": [
+    "lover",
+    "crush"
+   ],
+   "mood_tags": [
+    "romantic"
+   ],
+   "trait_tags": [
+    "D",
+    "T"
+   ],
+   "theme_tags": [
+    "romance"
+   ],
+   "description": "해 진 뒤 불빛 좋은 길을 함께 걷기"
+  },
+  {
+   "id": "act_picnic",
+   "name_ko": "공원 피크닉",
+   "kind_ko": "야외 활동",
+   "activity_type": "walk",
+   "cost_per_person_krw": 10000,
+   "duration_min": 120,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "romantic",
+    "calm"
+   ],
+   "trait_tags": [
+    "T",
+    "C"
+   ],
+   "theme_tags": [
+    "rest",
+    "romance"
+   ],
+   "description": "간단한 도시락과 돗자리로 여유 즐기기"
+  },
+  {
+   "id": "act_movie",
+   "name_ko": "영화 관람",
+   "kind_ko": "영화",
+   "activity_type": "culture",
+   "cost_per_person_krw": 15000,
+   "duration_min": 150,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "calm",
+    "cozy"
+   ],
+   "trait_tags": [
+    "G",
+    "I",
+    "C"
+   ],
+   "theme_tags": [
+    "rest"
+   ],
+   "description": "보고 나서 서로의 감상 나누기"
+  },
+  {
+   "id": "act_exhibition",
+   "name_ko": "전시 관람",
+   "kind_ko": "전시",
+   "activity_type": "culture",
+   "cost_per_person_krw": 15000,
+   "duration_min": 100,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "calm"
+   ],
+   "trait_tags": [
+    "G",
+    "N"
+   ],
+   "theme_tags": [
+    "reflection"
+   ],
+   "description": "마음에 든 작품 하나씩 골라 이유 말해 보기"
+  },
+  {
+   "id": "act_free_exhibition",
+   "name_ko": "무료 전시·도서관 기획전",
+   "kind_ko": "전시",
+   "activity_type": "culture",
+   "cost_per_person_krw": 0,
+   "duration_min": 60,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "calm"
+   ],
+   "trait_tags": [
+    "G",
+    "I"
+   ],
+   "theme_tags": [
+    "reflection"
+   ],
+   "description": "비용 부담 없이 조용히 둘러보기"
+  },
+  {
+   "id": "act_workshop",
+   "name_ko": "원데이 공방 체험",
+   "kind_ko": "공방",
+   "activity_type": "activity",
+   "cost_per_person_krw": 40000,
+   "duration_min": 120,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "cozy",
+    "romantic"
+   ],
+   "trait_tags": [
+    "N",
+    "T",
+    "D"
+   ],
+   "theme_tags": [
+    "adventure",
+    "romance"
+   ],
+   "description": "향초나 도자기처럼 함께 무언가를 만들어 보기"
+  },
+  {
+   "id": "act_boardgame",
+   "name_ko": "보드게임 카페",
+   "kind_ko": "보드게임",
+   "activity_type": "activity",
+   "cost_per_person_krw": 12000,
+   "duration_min": 120,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "lively"
+   ],
+   "trait_tags": [
+    "D",
+    "T",
+    "N"
+   ],
+   "theme_tags": [
+    "conversation",
+    "adventure"
+   ],
+   "description": "협력 게임으로 자연스럽게 대화 나누기"
+  },
+  {
+   "id": "act_bowling",
+   "name_ko": "볼링·오락실",
+   "kind_ko": "액티비티",
+   "activity_type": "activity",
+   "cost_per_person_krw": 15000,
+   "duration_min": 90,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "lively"
+   ],
+   "trait_tags": [
+    "D",
+    "N",
+    "T"
+   ],
+   "theme_tags": [
+    "adventure"
+   ],
+   "description": "가볍게 몸을 움직이며 웃는 시간"
+  },
+  {
+   "id": "act_karaoke",
+   "name_ko": "코인노래방",
+   "kind_ko": "액티비티",
+   "activity_type": "activity",
+   "cost_per_person_krw": 5000,
+   "duration_min": 40,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "lively"
+   ],
+   "trait_tags": [
+    "D",
+    "T"
+   ],
+   "theme_tags": [
+    "adventure"
+   ],
+   "description": "좋아하는 노래 한 곡씩 소개하기"
+  },
+  {
+   "id": "act_photo",
+   "name_ko": "즉석 사진 찍기",
+   "kind_ko": "액티비티",
+   "activity_type": "activity",
+   "cost_per_person_krw": 5000,
+   "duration_min": 20,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "lively",
+    "romantic"
+   ],
+   "trait_tags": [
+    "D",
+    "N"
+   ],
+   "theme_tags": [
+    "romance"
+   ],
+   "description": "오늘을 기념하는 사진 한 장 남기기"
+  },
+  {
+   "id": "act_bike",
+   "name_ko": "공공자전거 타기",
+   "kind_ko": "야외 활동",
+   "activity_type": "activity",
+   "cost_per_person_krw": 3000,
+   "duration_min": 60,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "lively"
+   ],
+   "trait_tags": [
+    "N",
+    "T"
+   ],
+   "theme_tags": [
+    "adventure"
+   ],
+   "description": "가까운 길을 정해 함께 달려 보기"
+  },
+  {
+   "id": "act_meal_casual",
+   "name_ko": "가성비 식사",
+   "kind_ko": "식사",
+   "activity_type": "food",
+   "cost_per_person_krw": 10000,
+   "duration_min": 60,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "cozy"
+   ],
+   "trait_tags": [
+    "C",
+    "T"
+   ],
+   "theme_tags": [
+    "conversation"
+   ],
+   "description": "익숙하고 편한 메뉴로 든든하게 먹기"
+  },
+  {
+   "id": "act_meal_new",
+   "name_ko": "처음 먹어 보는 음식 도전",
+   "kind_ko": "식사",
+   "activity_type": "food",
+   "cost_per_person_krw": 18000,
+   "duration_min": 70,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "lively"
+   ],
+   "trait_tags": [
+    "N",
+    "D"
+   ],
+   "theme_tags": [
+    "adventure"
+   ],
+   "description": "둘 다 안 먹어 본 메뉴에 도전하기"
+  },
+  {
+   "id": "act_market",
+   "name_ko": "전통시장·푸드마켓 구경",
+   "kind_ko": "식사",
+   "activity_type": "food",
+   "cost_per_person_krw": 12000,
+   "duration_min": 90,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "lively"
+   ],
+   "trait_tags": [
+    "N",
+    "T"
+   ],
+   "theme_tags": [
+    "adventure"
+   ],
+   "description": "조금씩 사서 나눠 먹으며 구경하기"
+  },
+  {
+   "id": "act_home_movie",
+   "name_ko": "집에서 영화 보기",
+   "kind_ko": "집콕",
+   "activity_type": "home",
+   "cost_per_person_krw": 6000,
+   "duration_min": 150,
+   "companion_types": [
+    "lover",
+    "friend"
+   ],
+   "mood_tags": [
+    "cozy"
+   ],
+   "trait_tags": [
+    "C",
+    "I",
+    "G"
+   ],
+   "theme_tags": [
+    "rest"
+   ],
+   "description": "간식과 함께 편하게 영화 한 편 보기"
+  },
+  {
+   "id": "act_home_cook",
+   "name_ko": "함께 요리하기",
+   "kind_ko": "집콕",
+   "activity_type": "home",
+   "cost_per_person_krw": 12000,
+   "duration_min": 120,
+   "companion_types": [
+    "lover",
+    "friend"
+   ],
+   "mood_tags": [
+    "cozy",
+    "romantic"
+   ],
+   "trait_tags": [
+    "T",
+    "C"
+   ],
+   "theme_tags": [
+    "romance",
+    "conversation"
+   ],
+   "description": "간단한 메뉴를 정해 같이 만들어 먹기"
+  },
+  {
+   "id": "act_day_trip",
+   "name_ko": "근교 당일치기 나들이",
+   "kind_ko": "여행",
+   "activity_type": "travel",
+   "cost_per_person_krw": 35000,
+   "duration_min": 300,
+   "companion_types": [
+    "lover",
+    "friend"
+   ],
+   "mood_tags": [
+    "lively",
+    "romantic"
+   ],
+   "trait_tags": [
+    "N",
+    "D",
+    "T"
+   ],
+   "theme_tags": [
+    "adventure",
+    "romance"
+   ],
+   "description": "대중교통으로 갈 수 있는 가까운 곳 다녀오기"
+  }
+ ],
+ "courses": [
+  {
+   "id": "course_cafe_walk",
+   "name_ko": "카페 대화와 공원 산책",
+   "steps": [
+    "act_cafe_talk",
+    "act_park_walk"
+   ],
+   "travel_min": [
+    10
+   ]
+  },
+  {
+   "id": "course_exhibit_cafe",
+   "name_ko": "전시 관람 후 카페",
+   "steps": [
+    "act_exhibition",
+    "act_cafe_talk"
+   ],
+   "travel_min": [
+    15
+   ]
+  },
+  {
+   "id": "course_free_culture",
+   "name_ko": "무료 전시와 강변 산책",
+   "steps": [
+    "act_free_exhibition",
+    "act_riverside_walk"
+   ],
+   "travel_min": [
+    15
+   ]
+  },
+  {
+   "id": "course_board_meal",
+   "name_ko": "보드게임과 저녁 식사",
+   "steps": [
+    "act_boardgame",
+    "act_meal_casual"
+   ],
+   "travel_min": [
+    10
+   ]
+  },
+  {
+   "id": "course_workshop_dessert",
+   "name_ko": "공방 체험과 디저트",
+   "steps": [
+    "act_workshop",
+    "act_dessert_cafe"
+   ],
+   "travel_min": [
+    15
+   ]
+  },
+  {
+   "id": "course_meal_movie",
+   "name_ko": "식사 후 영화",
+   "steps": [
+    "act_meal_casual",
+    "act_movie"
+   ],
+   "travel_min": [
+    10
+   ]
+  },
+  {
+   "id": "course_market_night",
+   "name_ko": "시장 구경과 야경 산책",
+   "steps": [
+    "act_market",
+    "act_night_view"
+   ],
+   "travel_min": [
+    20
+   ]
+  },
+  {
+   "id": "course_picnic_river",
+   "name_ko": "피크닉과 강변 산책",
+   "steps": [
+    "act_picnic",
+    "act_riverside_walk"
+   ],
+   "travel_min": [
+    10
+   ]
+  },
+  {
+   "id": "course_bike_food",
+   "name_ko": "자전거 타고 새로운 음식 도전",
+   "steps": [
+    "act_bike",
+    "act_meal_new"
+   ],
+   "travel_min": [
+    15
+   ]
+  },
+  {
+   "id": "course_home",
+   "name_ko": "함께 요리하고 집에서 영화",
+   "steps": [
+    "act_home_cook",
+    "act_home_movie"
+   ],
+   "travel_min": [
+    0
+   ]
+  },
+  {
+   "id": "course_book_walk",
+   "name_ko": "북카페와 공원 산책",
+   "steps": [
+    "act_bookstore",
+    "act_park_walk"
+   ],
+   "travel_min": [
+    10
+   ]
+  },
+  {
+   "id": "course_fun",
+   "name_ko": "오락실, 즉석 사진, 코인노래방",
+   "steps": [
+    "act_bowling",
+    "act_photo",
+    "act_karaoke"
+   ],
+   "travel_min": [
+    5,
+    5
+   ]
+  },
+  {
+   "id": "course_daytrip",
+   "name_ko": "근교 나들이와 디저트",
+   "steps": [
+    "act_day_trip",
+    "act_dessert_cafe"
+   ],
+   "travel_min": [
+    20
+   ]
+  },
+  {
+   "id": "course_walk_photo",
+   "name_ko": "공원 산책과 즉석 사진",
+   "steps": [
+    "act_park_walk",
+    "act_photo"
+   ],
+   "travel_min": [
+    10
+   ]
+  }
+ ]
+}
