@@ -182,6 +182,107 @@ function showCheer(result, reused) {
       homeButton())));
 }
 // ---------- 아래 서비스는 다음 단계에서 연결한다 ----------
-export async function openAdvice() { ctx.showHome("상황별 타로는 곧 연결돼요."); }
 export async function openDate() { ctx.showHome("데이트 코스 추천은 곧 연결돼요."); }
 export async function openPreferences() { ctx.showHome("활동 선호 수정은 곧 연결돼요."); }
+// ---------- 상황별 타로 · 관계 조언 ----------
+export async function openAdvice(errorText) {
+  if (!(await currentProfile())) return;
+  situationForm({
+    title: "상황별 타로 · 관계 조언",
+    intro: "지금의 상황을 알려 주면 나의 기본 캐릭터와 성향을 바탕으로 돌아볼 관점과 대화 방법을 정리해 드려요. 다음 단계에서 카드를 뽑거나 카드 없이 받을 수 있어요.",
+    submitLabel: "다음: 카드 선택",
+    errorText: typeof errorText === "string" ? errorText : null,
+    onSubmit: cardStep,
+  });
+}
+
+function cardStep(situation) {
+  render(h("section", { class: "panel" },
+    h("h2", {}, "오늘의 상황 카드"),
+    h("p", { class: "muted" }, "상황 카드는 지금을 돌아볼 관점을 하나 더해 줄 뿐이에요. 나의 기본 캐릭터와는 별개이고, 미래나 상대의 마음을 정하지 않아요."),
+    h("div", { class: "row" },
+      h("button", { class: "btn primary", onclick: () => pickCards(situation) }, "카드 뽑기"),
+      h("button", { class: "btn", onclick: () => requestAdvice(situation, null) }, "카드 없이 조언 받기"),
+      h("button", { class: "btn", onclick: () => openAdvice() }, "상황 다시 입력하기"))));
+}
+
+async function pickCards(situation) {
+  if (!memory.cards) {
+    render(loadingPanel("카드를 섞고 있어요…"));
+    try {
+      const r = await api("/api/cards");
+      if (!r.ok) throw new Error("cards");
+      memory.cards = r.body.cards;
+    } catch (e) {
+      render(h("section", { class: "panel" }, notice("error", "카드 목록을 불러오지 못했어요. 카드 없이 조언을 받을 수도 있어요."),
+        h("div", { class: "row" },
+          h("button", { class: "btn", onclick: () => pickCards(situation) }, "다시 시도"),
+          h("button", { class: "btn", onclick: () => requestAdvice(situation, null) }, "카드 없이 조언 받기"))));
+      return;
+    }
+  }
+  const deck = [...memory.cards];
+  for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  const choices = deck.slice(0, 5);
+  render(h("section", { class: "panel center" },
+    h("h2", {}, "마음이 가는 카드 한 장을 골라 주세요"),
+    h("div", { class: "card-grid" }, choices.map((c, i) =>
+      h("button", { class: "card-back", type: "button", "aria-label": `카드 ${i + 1}`,
+        onclick: () => revealCard(situation, c, Math.random() < 0.5 ? "upright" : "reversed") }, "✦"))),
+    h("div", { class: "row center" }, h("button", { class: "btn", onclick: () => cardStep(situation) }, "뒤로"))));
+}
+
+function revealCard(situation, card, orientation) {
+  render(h("section", { class: "panel center" },
+    h("h2", {}, "오늘의 상황 카드"),
+    h("div", { class: "situational-card" },
+      h("div", { class: "label" }, "오늘의 상황 카드"),
+      h("div", { class: "name" }, card.name_ko),
+      h("div", { class: "muted" }, `${card.name_en} · ${orientation === "upright" ? "정방향" : "역방향"}`)),
+    h("div", { class: "row center" },
+      h("button", { class: "btn primary", onclick: () => requestAdvice(situation, { card_id: card.card_id, orientation }) }, "이 카드로 조언 받기"),
+      h("button", { class: "btn", onclick: () => pickCards(situation) }, "다시 뽑기"))));
+}
+
+async function requestAdvice(situation, cardReading) {
+  const profile = await currentProfile();
+  if (!profile) return;
+  const body = { profile, situation };
+  if (cardReading) body.card_reading = cardReading;
+  const r = await callService("/api/service/advice", body, "나의 성향과 상황을 함께 살펴보고 있어요…");
+  if (handleFailure(r, (msg) => openAdvice(msg))) return;
+  if (r.body.situational_card) memory.lastCard = r.body.situational_card;
+  showAdvice(r.body, situation);
+}
+
+function listSection(title, items) {
+  return [h("h3", { class: "section-title" }, title), h("ul", { class: "list" }, items.map((t) => h("li", {}, t)))];
+}
+
+function showAdvice(result, situation) {
+  const adv = result.advice;
+  const card = result.situational_card;
+  const cardBox = card
+    ? h("div", { class: "situational-card" },
+        h("div", { class: "label" }, "오늘의 상황 카드"),
+        h("div", { class: "name" }, card.name_ko),
+        h("div", { class: "muted" }, `${card.orientation_ko} · 테마: ${card.theme_label}`),
+        h("p", {}, card.meaning))
+    : h("div", { class: "situational-card" },
+        h("div", { class: "label" }, "오늘의 상황 카드"),
+        h("div", { class: "name" }, "카드 없음"),
+        h("p", { class: "muted" }, "카드를 뽑지 않고 성향과 현재 상황만으로 만든 조언이에요."));
+  render(h("section", { class: "panel" },
+    h("h2", { class: "center" }, "상황별 타로 · 관계 조언"),
+    sourceBadge(result),
+    h("div", { class: "pair" }, characterCard(result.base_character, "나의 기본 캐릭터", true), cardBox),
+    adv.card_insight ? h("div", { class: "info-block" }, h("strong", {}, "카드가 건네는 관점 "), adv.card_insight) : null,
+    listSection("나를 돌아보는 관점", adv.perspectives),
+    listSection("이렇게 말해 보면 어떨까요", adv.conversation_methods),
+    h("blockquote", { class: "message" }, adv.message),
+    notice("info", adv.disclaimer),
+    h("div", { class: "row" },
+      h("button", { class: "btn primary", onclick: () => cardStep(situation) }, card ? "다른 카드로 다시 보기" : "카드 뽑고 다시 보기"),
+      h("button", { class: "btn", onclick: () => openAdvice() }, "상황 다시 입력하기"),
+      homeButton())));
+}

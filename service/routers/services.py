@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from service import cards
 from service.ai import factory
 from service.content import service_options
-from service.services import cheer
+from service.services import advice, cheer
 
 router = APIRouter()
 
@@ -35,3 +35,7 @@ def get_cards():
 @router.post("/api/service/cheer")
 def service_cheer(payload: Any = Body(...)):
     return _respond(cheer.handle(payload))
+
+@router.post("/api/service/advice")
+def service_advice(payload: Any = Body(...)):
+    return _respond(advice.handle(payload))

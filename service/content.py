@@ -109,7 +109,7 @@ def compose_advice(payload: dict[str, Any], detail: str = "full") -> dict[str, A
         if axes:
             methods.insert(0, c["directions"][axes[0]["letter"]]["method"])
         return {
-            "perspectives": [_clip(p_status, 300)],
+            "perspectives": [_clip(f"지금 {emo['phrase']}이 드는군요. {p_status}", 300)],
             "conversation_methods": [_clip(m, 300) for m in methods[:2]],
             "message": _clip(f"{name} 캐릭터에게 맞춘 기본 조언이에요. {c['closing']}", 500),
             "card_insight": _clip(card_line, 300) if card_line else None,
