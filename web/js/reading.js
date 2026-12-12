@@ -1,0 +1,497 @@
+// 타로 리딩 흐름: 상담 입력 → 배열법 안내 → 셔플(선택: 덱 나누기) → 78장에서 직접 선택 → 공개 → 리딩.
+// 카드는 브라우저에서 무작위로 섞이고 사용자가 고른다. 서버와 AI는 카드를 고르지 않는다.
+// 고민과 결과는 이 페이지의 메모리에만 두고 저장하지 않는다.
+import { h, render, notice, postJson, loadingPanel, sourceBadge, cardImage, cardBack, sleep } from "/js/dom.js";
+import * as data from "/js/data.js";
+
+const AI_TIMEOUT_MS = 45000; // 서버의 AI 최대 대기(잠정 30초)보다 길게
+let ctx = null;
+const R = { kind: null, spread: null, inputs: {}, deck: [], shuffles: 0, cut: false, picked: [], locked: false, cards: null };
+const resultCache = new Map();
+
+export function setupReading(c) { ctx = c; }
+
+// 편향 없는 정수 난수(거부 표본추출)와 Fisher–Yates 셔플.
+function randInt(n) {
+  const limit = Math.floor(0x100000000 / n) * n;
+  const buf = new Uint32Array(1);
+  do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
+  return buf[0] % n;
+}
+export function shuffleInPlace(arr) {
+  for (let i = arr.length - 1; i > 0; i--) { const j = randInt(i + 1); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+  return arr;
+}
+
+function loadProfile() {
+  try {
+    const p = ctx.store.load();
+    if (!p) { ctx.showIntro("먼저 성향 테스트로 프로필을 만들어 주세요."); return null; }
+    return p;
+  } catch (e) {
+    render(h("section", { class: "page" }, h("h2", {}, "프로필을 불러오지 못했어요"), notice("error", "저장된 프로필을 읽을 수 없어요. (프로필 저장 문제)"),
+      h("div", { class: "row" }, h("button", { class: "btn primary", onclick: () => ctx.startTest("first") }, "성향 테스트 다시 하기"))));
+    return null;
+  }
+}
+
+function selectField(id, label, values, current, placeholder, required) {
+  return h("label", { class: "field", for: id },
+    h("span", { class: "field-label" }, label, h("span", { class: required ? "req" : "opt" }, required ? "필수" : "선택")),
+    h("select", { id, name: id }, h("option", { value: "" }, placeholder),
+      values.map((v) => {
+        const value = typeof v === "string" ? v : String(v.id);
+        return h("option", { value, ...(value === String(current ?? "") ? { selected: "selected" } : {}) }, typeof v === "string" ? v : v.name_ko);
+      })));
+}
+
+function textArea(id, label, value, max, placeholder) {
+  const ta = h("textarea", { id, name: id, rows: "4", placeholder });
+  ta.value = value || "";
+  const counter = h("div", { class: "counter" }, `${ta.value.length} / ${max}자`);
+  ta.addEventListener("input", () => { counter.textContent = `${ta.value.length} / ${max}자`; counter.classList.toggle("over", ta.value.length > max); });
+  return h("label", { class: "field", for: id }, h("span", { class: "field-label" }, label, h("span", { class: "opt" }, "선택")), ta, counter);
+}
+
+function privacyNotice(status) {
+  return notice("info", (status?.external_ai
+    ? "적어 주신 상황과 고민은 리딩을 만들기 위해 외부 AI(Gemini)로 전송돼요. "
+    : "지금은 외부 AI로 보내지 않는 모드예요. AI 모드에서는 입력이 외부 AI로 전송될 수 있어요. ") +
+    "이름, 연락처, 학교처럼 누군지 알 수 있는 정보는 적지 말아 주세요. 고민과 결과는 저장하지 않아요.");
+}
+
+const fmtMin = (m) => { const hh = Math.floor(m / 60), mm = m % 60; return hh ? `${hh}시간${mm ? ` ${mm}분` : ""}` : `${mm}분`; };
+const won = (n) => `${Number(n).toLocaleString("ko-KR")}원`;
+
+const QUESTION_IDEAS = [
+  "좋아하는 사람에게 어떻게 마음을 표현하면 좋을까?",
+  "반복되는 갈등에서 내가 돌아볼 부분은 무엇일까?",
+  "관계에서 느끼는 불안을 어떻게 이해하면 좋을까?",
+  "서로에게 부담을 주지 않고 대화를 시작하려면 어떻게 해야 할까?",
+];
+const COMFORT_STYLES = [
+  { id: "listen", name_ko: "판단 없이 들어 주기" }, { id: "empathy", name_ko: "따뜻한 공감" },
+  { id: "solution", name_ko: "현실적인 방법" }, { id: "space", name_ko: "혼자 쉴 시간" },
+];
+const INTRO = {
+  love: ["사랑과 관계", "지금의 관계와 고민을 알려 주세요. 질문이 분명할수록 카드를 읽기 쉬워져요."],
+  comfort: ["마음의 위로", "지금의 감정과, 오늘 받고 싶은 위로의 모양을 알려 주세요."],
+  date: ["우리의 데이트", "예산과 시간, 꼭 지키고 싶은 조건을 먼저 알려 주세요. 조건은 카드보다 언제나 우선해요."],
+};
+
+export async function openReading(kind, errorText) {
+  if (typeof errorText !== "string") errorText = null;
+  const profile = loadProfile();
+  if (!profile) return;
+  let opts, acts, spreads, status;
+  try { [opts, acts, spreads, status] = await Promise.all([data.serviceOptions(), data.activityOptions(), data.spreads(), data.aiStatus()]); }
+  catch (e) { render(h("section", { class: "page" }, h("h2", {}, "상담을 준비하지 못했어요"), notice("error", "서버가 켜져 있는지 확인해 주세요."))); return; }
+  R.kind = kind;
+  R.spread = spreads.spreads[kind];
+  const v = (R.inputs[kind] ||= {});
+  const fields = [];
+  if (kind === "love") {
+    const q = h("input", { id: "question", type: "text", maxlength: "200", placeholder: "예: 서운한 마음을 어떻게 꺼내면 좋을까?" });
+    q.value = v.question || "";
+    fields.push(selectField("relationship_status", "관계 상태", opts.relationship_statuses, v.relationship_status, "선택해 주세요", true),
+      selectField("emotion", "지금의 감정", opts.emotions, v.emotion, "선택해 주세요", true),
+      h("div", { class: "field" }, h("label", { class: "field-label", for: "question" }, "카드에게 묻고 싶은 질문", h("span", { class: "opt" }, "선택")), q,
+        h("div", { class: "suggestions", "aria-label": "질문 예시" }, QUESTION_IDEAS.map((idea) =>
+          h("button", { class: "suggestion", type: "button", onclick: () => { q.value = idea; q.focus(); } }, idea))),
+        h("span", { class: "hint" }, "'그 사람이 나를 좋아할까?'처럼 상대의 마음을 맞히는 질문보다, 내가 할 수 있는 것에 대한 질문이 리딩에 더 잘 맞아요.")),
+      textArea("worry", "지금 상황을 조금 더 알려 주세요", v.worry, opts.worry_max_length, "예: 요즘 연락이 줄어서 서운한데, 먼저 말을 꺼내기가 망설여져요."));
+  } else if (kind === "comfort") {
+    fields.push(selectField("emotion", "지금의 감정", opts.emotions, v.emotion, "선택해 주세요", true),
+      h("fieldset", { class: "field", style: { border: "0", padding: "0", margin: "0" } },
+        h("legend", { class: "field-label" }, "오늘 받고 싶은 위로", h("span", { class: "opt" }, "선택")),
+        h("div", { class: "choices two" },
+          [{ id: "", name_ko: "평소 선호대로" }, ...COMFORT_STYLES].map((s) => h("label", { class: "choice" },
+            h("input", { type: "radio", name: "comfort_style", value: s.id, checked: (v.comfort_style || "") === s.id }), s.name_ko)))),
+      textArea("worry", "마음에 걸리는 일이 있다면", v.worry, opts.worry_max_length, "적지 않아도 괜찮아요."));
+  } else {
+    const budget = h("input", { id: "budget_krw", type: "number", min: "0", step: "1000", inputmode: "numeric", placeholder: "예: 30000" });
+    budget.value = v.budget_krw ?? "";
+    fields.push(h("label", { class: "field", for: "budget_krw" }, h("span", { class: "field-label" }, "1인당 예산(원)", h("span", { class: "req" }, "필수")), budget),
+      selectField("time_min", "함께할 수 있는 시간", opts.time_options_min.map((m) => ({ id: m, name_ko: fmtMin(m) })), v.time_min, "선택해 주세요", true),
+      selectField("companion", "누구와 함께하나요? (고르면 꼭 지켜요)", opts.companions, v.companion, "정하지 않음", false),
+      selectField("preferred_activity", "오늘 하고 싶은 활동", acts.options, v.preferred_activity, "정하지 않음", false),
+      h("label", { class: "check" }, h("input", { id: "must_activity", type: "checkbox", checked: v.must_activity }), "이 활동은 꼭 포함하기"),
+      selectField("mood", "원하는 분위기", opts.moods, v.mood, "정하지 않음", false),
+      h("label", { class: "check" }, h("input", { id: "must_mood", type: "checkbox", checked: v.must_mood }), "이 분위기는 꼭 맞추기"));
+  }
+  const form = h("form", { class: "form", novalidate: "novalidate" }, fields,
+    kind !== "date" ? privacyNotice(status) : notice("info", "비용은 1인당 추정치이고, 시간은 이동 시간을 포함한 추정치예요. 실제 상호나 가격을 보장하지 않아요."),
+    errorText ? notice("error", errorText) : null,
+    h("div", { class: "row" }, h("button", { class: "btn primary", type: "submit" }, "다음: 배열법 보기"),
+      h("button", { class: "btn ghost", type: "button", onclick: () => ctx.showHome() }, "홈으로")));
+  form.addEventListener("submit", (ev) => { ev.preventDefault(); submitIntake(kind, form, opts); });
+  render(h("section", { class: "page" }, h("div", { class: "eyebrow" }, "상담 주제"), h("h1", {}, INTRO[kind][0]), h("p", { class: "muted" }, INTRO[kind][1]), form));
+}
+
+function submitIntake(kind, form, opts) {
+  const val = (id) => form.querySelector("#" + id)?.value ?? "";
+  const v = R.inputs[kind];
+  const problems = [];
+  if (kind === "love") {
+    Object.assign(v, { relationship_status: val("relationship_status"), emotion: val("emotion"), question: val("question").trim(), worry: val("worry") });
+    if (!v.relationship_status) problems.push("관계 상태");
+    if (!v.emotion) problems.push("지금의 감정");
+  } else if (kind === "comfort") {
+    Object.assign(v, { emotion: val("emotion"), worry: val("worry"), comfort_style: form.querySelector('input[name="comfort_style"]:checked')?.value || "" });
+    if (!v.emotion) problems.push("지금의 감정");
+  } else {
+    Object.assign(v, { budget_krw: val("budget_krw"), time_min: val("time_min"), companion: val("companion"), preferred_activity: val("preferred_activity"),
+      mood: val("mood"), must_activity: form.querySelector("#must_activity").checked, must_mood: form.querySelector("#must_mood").checked });
+    const b = Number(v.budget_krw);
+    if (v.budget_krw === "" || !Number.isInteger(b) || b < 0) problems.push("1인당 예산(0 이상의 숫자)");
+    if (!v.time_min) problems.push("함께할 수 있는 시간");
+    if (v.must_activity && !v.preferred_activity) problems.push("꼭 포함할 활동");
+    if (v.must_mood && !v.mood) problems.push("꼭 맞출 분위기");
+  }
+  if (problems.length) { openReading(kind, `다음 항목을 확인해 주세요: ${problems.join(", ")}`); return; }
+  if ((v.worry || "").length > opts.worry_max_length) { openReading(kind, `고민은 ${opts.worry_max_length}자 이하로 적어 주세요. (지금 ${v.worry.length}자)`); return; }
+  spreadIntro();
+}
+
+function spreadIntro() {
+  const s = R.spread;
+  render(h("section", { class: "page" },
+    h("div", { class: "eyebrow" }, `배열법 · 카드 ${s.positions.length}장`),
+    h("h1", {}, s.name_ko),
+    h("p", {}, s.intro),
+    h("ol", { class: "positions" }, s.positions.map((p) => h("li", {}, h("div", {}, h("strong", {}, p.name_ko), h("div", { class: "muted" }, p.role))))),
+    notice("info", "78장의 덱을 직접 섞고, 펼쳐진 카드에서 마음이 가는 카드를 골라요. 섞을 때마다 각 카드의 방향(정방향·역방향)도 절반의 확률로 새로 정해져요. 카드는 무작위이며, AI나 서버가 대신 고르지 않아요."),
+    h("div", { class: "row" },
+      h("button", { class: "btn primary", onclick: prepareDeck }, "덱 준비하기"),
+      h("button", { class: "btn ghost", onclick: () => openReading(R.kind) }, "입력 고치기"))));
+}
+
+async function prepareDeck() {
+  let list;
+  try { list = (await data.cardList()).cards; } catch (e) {
+    render(h("section", { class: "page" }, h("h2", {}, "카드를 불러오지 못했어요"), notice("error", "잠시 뒤 다시 시도해 주세요."),
+      h("div", { class: "row" }, h("button", { class: "btn", onclick: prepareDeck }, "다시 시도"))));
+    return;
+  }
+  R.deck = list.map((c) => ({ ...c, orientation: "upright" }));
+  R.shuffles = 0; R.cut = false; R.picked = []; R.locked = false; R.cards = null;
+  shuffleStage();
+}
+
+function shuffleStage(message) {
+  const deck = h("div", { class: "deck", "aria-hidden": "true" }, Array.from({ length: 6 }, () => cardBack()));
+  const count = h("p", { class: "muted center", role: "status" }, R.shuffles ? `${R.shuffles}번 섞었어요${R.cut ? " · 덱을 나눴어요" : ""}` : "아직 섞지 않았어요");
+  const spreadBtn = h("button", { class: "btn primary", disabled: R.shuffles ? false : "disabled", onclick: () => pickStage() }, "카드 펼치기");
+  const cutBtn = h("button", { class: "btn", disabled: R.shuffles ? false : "disabled" }, "덱 나누기");
+  const doShuffle = async () => {
+    shuffleInPlace(R.deck);
+    for (const c of R.deck) c.orientation = randInt(2) === 1 ? "reversed" : "upright";
+    R.shuffles += 1;
+    deck.classList.remove("shuffling"); void deck.offsetWidth; deck.classList.add("shuffling");
+    count.textContent = `${R.shuffles}번 섞었어요${R.cut ? " · 덱을 나눴어요" : ""}`;
+    spreadBtn.disabled = false;
+    cutBtn.disabled = false;
+  };
+
+  const doCut = () => {
+    const k = 13 + randInt(52); // 덱을 무작위 지점에서 나눠 위아래를 바꾼다
+    R.deck = [...R.deck.slice(k), ...R.deck.slice(0, k)];
+    R.cut = true;
+    deck.classList.remove("cutting"); void deck.offsetWidth; deck.classList.add("cutting");
+    count.textContent = `${R.shuffles}번 섞었어요 · 덱을 나눴어요`;
+  };
+  cutBtn.addEventListener("click", doCut);
+  render(h("section", { class: "page" },
+    h("div", { class: "eyebrow" }, R.spread.name_ko),
+    h("h1", {}, "질문을 떠올리며 덱을 섞어 주세요"),
+    h("p", { class: "muted" }, "원하는 만큼 섞은 뒤 카드를 펼쳐요. 덱 나누기는 선택이에요."),
+    message ? notice("info", message) : null,
+    h("div", { class: "deck-stage" }, deck), count,
+    h("div", { class: "row center" },
+      h("button", { class: "btn", onclick: doShuffle }, "카드 섞기"),
+      cutBtn,
+      spreadBtn)));
+}
+
+function pickStage() {
+  if (R.locked) return;
+  const need = R.spread.positions.length;
+  const status = h("p", { class: "muted", role: "status" });
+  const slots = h("div", { class: "slots", style: { "--n": String(need) } });
+  const revealBtn = h("button", { class: "btn primary", disabled: "disabled", onclick: () => revealStage() }, "카드 공개하기");
+  const buttons = R.deck.map((c, i) => {
+    const b = h("button", { class: "pick", type: "button", "aria-label": `${i + 1}번째 카드`, "aria-pressed": "false" }, cardBack());
+    b.addEventListener("click", () => toggle(i));
+    return b;
+  });
+  function update() {
+    buttons.forEach((b, i) => {
+      const order = R.picked.indexOf(i);
+      b.classList.toggle("picked", order >= 0);
+      b.setAttribute("aria-pressed", order >= 0 ? "true" : "false");
+      b.setAttribute("aria-label", order >= 0 ? `${i + 1}번째 카드, ${order + 1}번 자리에 선택됨` : `${i + 1}번째 카드`);
+    });
+    const left = need - R.picked.length;
+    status.textContent = `남은 카드 ${R.deck.length - R.picked.length}장 · ` + (left > 0 ? `${left}장 더 골라 주세요` : "모두 골랐어요. 공개할 준비가 됐어요");
+    slots.replaceChildren(...R.spread.positions.map((p, k) => {
+      const idx = R.picked[k];
+      return h("div", { class: "slot" + (idx !== undefined ? " filled" : "") },
+        h("span", { class: "slot-name" }, `${k + 1}. ${p.name_ko}`),
+        idx !== undefined
+          ? [h("div", {}, `${idx + 1}번째 카드`), h("button", { class: "btn ghost", type: "button", onclick: () => toggle(idx) }, "선택 취소")]
+          : h("div", { class: "muted" }, "비어 있어요"));
+    }));
+    revealBtn.disabled = left !== 0;
+  }
+  function toggle(i) {
+    if (R.locked) return;
+    const at = R.picked.indexOf(i);
+    if (at >= 0) R.picked.splice(at, 1);
+    else if (R.picked.length < need) R.picked.push(i);
+    update();
+  }
+  render(h("section", { class: "page wide" },
+    h("div", { class: "eyebrow" }, R.spread.name_ko),
+    h("h1", {}, `마음이 가는 카드 ${need}장을 골라 주세요`),
+    h("p", { class: "muted" }, "옆으로 넘기며 78장 가운데 고를 수 있어요. 고른 순서대로 배열 자리에 놓이고, 공개하기 전까지는 선택을 취소할 수 있어요."),
+    h("div", { class: "track", role: "group", "aria-label": "펼쳐진 덱" }, buttons),
+    status, slots,
+    h("div", { class: "row" }, revealBtn,
+      h("button", { class: "btn ghost", onclick: () => { if (window.confirm("다시 섞으면 지금 고른 카드는 사라지고 새로운 리딩으로 시작해요. 다시 섞을까요?")) { R.picked = []; shuffleStage("새로운 리딩으로 다시 섞어요."); } } }, "다시 섞기"))));
+  update();
+}
+// ---------- 공개 ----------
+// 고른 카드와 방향은 여기서 고정되고, 해석 요청에도 그대로 쓰인다.
+const ORI_KO = { upright: "정방향", reversed: "역방향" };
+const cardAlt = (name, ori) => `${name} 카드 그림${ori === "reversed" ? " (역방향으로 뒤집혀 있음)" : ""}`;
+
+async function revealStage() {
+  if (R.locked || R.picked.length !== R.spread.positions.length) return;
+  R.locked = true;
+  R.cards = R.picked.map((i, k) => ({ position: k + 1, card_id: R.deck[i].card_id, orientation: R.deck[i].orientation }));
+  const items = R.cards.map((sel, k) => {
+    const c = R.deck[R.picked[k]];
+    const p = R.spread.positions[k];
+    const caption = h("div", { class: "card-caption" });
+    const el = h("div", { class: "flip-card", "data-card-id": sel.card_id, "data-orientation": sel.orientation },
+      h("div", { class: "pos-name" }, `${k + 1}. ${p.name_ko}`),
+      h("div", { class: "flip-inner" },
+        h("div", { class: "face back" }, cardBack()),
+        h("div", { class: "face front" }, cardImage(c.image_url, cardAlt(c.name_ko, sel.orientation), sel.orientation === "reversed", "", false))),
+      caption);
+    return { el, caption, c, sel, p };
+  });
+  const status = h("p", { class: "muted center", role: "status" }, "카드를 한 장씩 공개할게요.");
+  const below = h("div", {});
+  render(h("section", { class: "page wide" },
+    h("div", { class: "eyebrow" }, R.spread.name_ko),
+    h("h1", {}, "고른 카드를 공개해요"),
+    h("div", { class: "spread-row", style: { "--n": String(items.length) } }, items.map((x) => x.el)),
+    status, below));
+  for (const x of items) {
+    await sleep(450);
+    x.el.classList.add("flipped");
+    await sleep(500);
+    x.caption.replaceChildren(h("div", { class: "card-title" }, x.c.name_ko),
+      h("div", { class: "ori" + (x.sel.orientation === "reversed" ? " reversed" : "") }, ORI_KO[x.sel.orientation]));
+  }
+  status.textContent = "모든 카드를 공개했어요. 카드의 이야기를 엮고 있어요.";
+  await sleep(400);
+  requestReading(below);
+}
+
+function buildPayload(profile) {
+  const v = R.inputs[R.kind];
+  const situation = {};
+  if (R.kind === "love") {
+    situation.relationship_status = v.relationship_status;
+    situation.emotion = v.emotion;
+    if (v.question) situation.question = v.question;
+  } else if (R.kind === "comfort") {
+    situation.emotion = v.emotion;
+    if (v.comfort_style) situation.comfort_style = v.comfort_style;
+  }
+  if (R.kind !== "date" && v.worry && v.worry.trim()) situation.worry = v.worry.trim();
+  const body = { schema_version: "1", profile, spread_id: R.spread.id, situation, cards: R.cards };
+  if (R.kind === "date") {
+    body.request = {
+      budget_krw: Number(v.budget_krw), time_min: Number(v.time_min),
+      companion: v.companion || null, preferred_activity: v.preferred_activity || null, mood: v.mood || null,
+      mandatory_fields: [...(v.must_activity ? ["preferred_activity"] : []), ...(v.must_mood ? ["mood"] : [])],
+    };
+  }
+  return body;
+}
+
+function profileProblem(message) {
+  render(h("section", { class: "page" }, h("h2", {}, "프로필을 확인해 주세요"),
+    notice("error", message || "저장된 프로필을 불러오지 못했어요. (프로필 저장 문제)"),
+    h("div", { class: "row" },
+      h("button", { class: "btn primary", onclick: () => ctx.startTest("first") }, "성향 테스트 다시 하기"),
+      h("button", { class: "btn", onclick: () => ctx.showHome() }, "홈으로"))));
+}
+
+async function requestReading(slot) {
+  const profile = loadProfile();
+  if (!profile) return;
+  const body = buildPayload(profile);
+  const key = JSON.stringify(body);
+  if (resultCache.has(key)) { showResult(resultCache.get(key)); return; }
+  const target = slot || h("div", {});
+  if (!slot) render(h("section", { class: "page" }, h("h1", {}, "리딩을 준비하고 있어요"), target));
+  target.replaceChildren(loadingPanel("카드와 나의 성향을 함께 읽고 있어요…"));
+  let r;
+  try { r = await postJson(`/api/reading/${R.kind}`, body, AI_TIMEOUT_MS); }
+  catch (e) { r = { ok: false, status: 0, body: null }; }
+  if (r.ok && r.body?.success) {
+    if (!r.body.fallback_used) resultCache.set(key, r.body);
+    showResult(r.body);
+    return;
+  }
+  if (r.ok && r.body?.error?.code === "NO_MATCH") { showNoMatch(r.body); return; }
+  const err = r.body?.error;
+  if (err?.category === "PROFILE_ACCESS") { profileProblem(err.message); return; }
+  const fields = err?.details?.fields?.length ? ` (${err.details.fields.join(", ")})` : "";
+  const canRetry = !r.status || r.status >= 500;
+  target.replaceChildren(
+    notice("error", (err?.message || "리딩을 받지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.") + fields),
+    h("p", { class: "muted" }, canRetry ? "고른 카드는 그대로 두고 해석만 다시 요청할 수 있어요." : "입력을 고친 뒤 새로운 리딩으로 다시 시작해 주세요."),
+    h("div", { class: "row" },
+      canRetry ? h("button", { class: "btn primary", onclick: () => requestReading(target) }, "다시 요청하기") : null,
+      h("button", { class: "btn", onclick: () => openReading(R.kind) }, "입력 고치기"),
+      h("button", { class: "btn ghost", onclick: () => ctx.showHome() }, "홈으로")));
+}
+// ---------- 결과 ----------
+const KIND_LABEL = { love: "사랑과 관계", comfort: "마음의 위로", date: "우리의 데이트" };
+const eyebrowText = (kind, body) => [...new Set([KIND_LABEL[kind], body.spread?.name_ko].filter(Boolean))].join(" · ");
+
+function showResult(body) {
+  if (body.ai_source === "safety") return showSafety(body);
+  if (body.error?.code === "NO_MATCH") return showNoMatch(body);
+  const rd = body.reading;
+  const parts = [readingCards(body)];
+  if (rd.connection) parts.push(section("카드 사이의 흐름", h("p", {}, rd.connection)));
+  if (body.kind === "comfort") {
+    if (rd.message) parts.unshift(section("지금 나에게 필요한 메시지", h("p", { class: "quote" }, rd.message)));
+    parts.push(section("종합 리딩", h("p", {}, rd.synthesis)));
+    if (rd.small_action) parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
+  } else {
+    parts.push(section("종합 리딩", h("p", {}, rd.synthesis)));
+  }
+  if (body.kind === "date" && body.date) parts.push(...dateSections(body.date));
+  parts.push(section("다른 시각으로 보기", h("p", {}, rd.perspective)));
+  parts.push(section(body.kind === "date" ? "함께 해 보면 좋은 것" : "해 볼 수 있는 일", list(rd.actions)));
+  if (rd.conversation_examples?.length) {
+    parts.push(section("이렇게 말을 꺼내 볼 수 있어요", h("div", { class: "stack" }, rd.conversation_examples.map((t) => h("p", { class: "example" }, t)))));
+  }
+  if (body.kind === "date" && body.date?.conversation_topics?.length) parts.push(section("함께 나눌 이야기", list(body.date.conversation_topics)));
+  parts.push(section("스스로에게 묻기", list(rd.reflection_questions)));
+  render(h("section", { class: "page wide result", "data-kind": body.kind },
+    h("div", { class: "eyebrow" }, eyebrowText(body.kind, body)),
+    h("h1", {}, rd.title),
+    sourceBadge(body),
+    body.fallback_used ? notice("warn", body.error?.message || "AI 해석을 받지 못해 기본 리딩을 보여 드려요.") : null,
+    h("p", { class: "lead" }, rd.summary),
+    h("article", { class: "sheet" }, parts),
+    resultFooter(body)));
+}
+
+function section(title, ...content) {
+  return h("section", {}, h("h3", {}, title), content);
+}
+
+function list(items) {
+  return h("ul", {}, (items || []).map((t) => h("li", {}, t)));
+}
+
+// 공개한 카드 그대로(같은 ID, 같은 방향) 해석을 붙여 보여 준다.
+function readingCards(body) {
+  const byPos = new Map((body.reading?.cards || []).map((c) => [c.position, c]));
+  return section(body.cards.length > 1 ? "카드별 해석" : "카드 해석", h("div", { class: "reading-cards" }, body.cards.map((c) => {
+    const r = byPos.get(c.position) || {};
+    const reversed = c.orientation === "reversed";
+    return h("div", { class: "reading-card", "data-card-id": c.card_id, "data-orientation": c.orientation },
+      cardImage(c.image_url, cardAlt(c.name_ko, c.orientation), reversed),
+      h("div", {},
+        h("div", { class: "pos" }, `${c.position}. ${c.position_name}`),
+        h("h3", {}, `${c.name_ko} · ${c.orientation_ko}`),
+        r.symbol ? h("p", { class: "muted" }, r.symbol) : null,
+        h("p", {}, r.interpretation || c.meaning)));
+  })));
+}
+
+function resultFooter(body) {
+  return h("div", {},
+    h("p", { class: "muted", style: { marginTop: "var(--sp-5)" } }, body.disclaimer),
+    h("div", { class: "row" },
+      h("button", { class: "btn primary", onclick: () => openReading(body.kind) }, "새로운 리딩 시작하기"),
+      h("button", { class: "btn", onclick: () => ctx.showHome() }, "다른 상담 고르기")));
+}
+// 비용과 시간은 서버가 카탈로그에서 다시 읽은 값이다(AI가 만든 숫자를 쓰지 않는다).
+function courseBlock(course, title) {
+  const steps = [];
+  course.steps.forEach((s, i) => {
+    if (i > 0 && course.travel_min?.[i - 1]) steps.push(h("li", { class: "travel" }, `이동 약 ${fmtMin(course.travel_min[i - 1])}`));
+    steps.push(h("li", {},
+      h("div", {}, h("strong", {}, s.name_ko), h("span", { class: "muted" }, ` · ${s.kind_ko}`), s.description ? h("div", { class: "muted" }, s.description) : null),
+      h("div", { class: "muted" }, `${won(s.cost_per_person_krw)} · ${fmtMin(s.duration_min)}`)));
+  });
+  return h("div", { class: "course" },
+    title ? h("div", { class: "eyebrow" }, title) : null,
+    h("h3", {}, course.name_ko),
+    h("ol", { class: "course-steps" }, steps),
+    h("div", { class: "totals meta" },
+      h("div", {}, h("b", {}, won(course.total_cost_per_person_krw)), "1인당 예상 비용"),
+      h("div", {}, h("b", {}, fmtMin(course.total_duration_min)), "이동 포함 예상 시간"),
+      h("div", {}, h("b", {}, fmtMin(course.travel_min_total || 0)), "이동 시간")),
+    course.reasons?.length ? h("div", { class: "chips" }, course.reasons.map((r) => h("span", { class: "chip" }, r))) : null);
+}
+
+function dateSections(d) {
+  const out = [];
+  out.push(section(d.theme ? `오늘의 데이트 테마 · ${d.theme}` : "추천 코스",
+    h("p", { class: "muted" }, `조건: 1인당 ${won(d.budget_krw)} 이하 · ${fmtMin(d.time_min)} 이내(이동 포함)`),
+    courseBlock(d.course)));
+  if (d.picks?.length) {
+    out.push(section("카드와 어울리는 활동", h("div", { class: "reading-cards" }, d.picks.map((p) =>
+      h("div", { class: "pick-reason" },
+        h("div", { class: "pos" }, `${p.position}. ${p.position_name} · ${p.card_name_ko}(${p.orientation_ko})`),
+        h("h3", {}, p.activity.name_ko),
+        h("p", { class: "muted" }, `${won(p.activity.cost_per_person_krw)} · ${fmtMin(p.activity.duration_min)}`),
+        h("p", {}, p.reason))))));
+  }
+  if (d.alternatives?.length) out.push(section("다른 선택지", d.alternatives.map((c) => courseBlock(c))));
+  out.push(h("p", { class: "muted" }, d.notice));
+  return out;
+}
+
+function showNoMatch(body) {
+  const d = body.date || {};
+  const c = d.closest;
+  render(h("section", { class: "page result", "data-kind": "date" },
+    h("div", { class: "eyebrow" }, eyebrowText("date", body)),
+    h("h1", {}, "조건에 맞는 코스를 찾지 못했어요"),
+    sourceBadge(body),
+    notice("warn", d.notice || "조건을 만족하는 코스가 없습니다."),
+    h("p", {}, `입력한 조건: 1인당 ${won(d.budget_krw ?? 0)} 이하 · ${fmtMin(d.time_min ?? 0)} 이내(이동 포함)`),
+    c ? h("p", { class: "muted" }, `가장 가까운 코스는 '${c.name_ko}'(1인당 ${won(c.total_cost_per_person_krw)}, ${fmtMin(c.total_duration_min)})예요. 조건을 자동으로 바꾸지는 않아요.`) : null,
+    h("p", { class: "muted" }, "조건을 지키는 코스가 없어 AI에게 묻지 않았어요. 카드 해석은 조건에 맞는 코스가 있을 때 함께 보여 드려요."),
+    h("div", { class: "row" },
+      h("button", { class: "btn primary", onclick: () => openReading("date") }, "조건 바꾸기"),
+      h("button", { class: "btn", onclick: () => ctx.showHome() }, "다른 상담 고르기"))));
+}
+
+function showSafety(body) {
+  const s = body.safety || {};
+  render(h("section", { class: "page result", "data-kind": body.kind },
+    h("h1", {}, "지금은 당신의 안전이 먼저예요"),
+    sourceBadge(body),
+    h("div", { class: "safety", role: "alert" },
+      h("p", {}, s.message),
+      h("ul", { class: "resources" }, (s.resources || []).map((x) => h("li", {},
+        h("strong", {}, x.name), " ",
+        /^[\d-]+$/.test(x.contact) ? h("a", { href: `tel:${x.contact}` }, x.contact) : h("span", {}, x.contact),
+        x.note ? h("span", { class: "muted" }, ` · ${x.note}`) : null)))),
+    h("p", { class: "muted" }, "이번에는 카드 해석을 하지 않았어요. 마음이 조금 가라앉은 뒤에 언제든 다시 찾아와 주세요."),
+    h("div", { class: "row" }, h("button", { class: "btn", onclick: () => ctx.showHome() }, "홈으로"))));
+}

@@ -1,191 +1,249 @@
-<!doctype html><meta charset="utf-8"><title>E2E services</title>
+<!doctype html><meta charset="utf-8"><title>E2E reading</title>
 <iframe id="f" src="about:blank" style="width:420px;height:900px"></iframe>
 <pre id="result">running</pre>
 <script type="module">
+  // 새 리딩 흐름(상담 입력 → 배열법 → 셔플 → 직접 선택 → 공개 → 리딩)을 Stub 모드에서 점검한다.
   const failures = [];
   const fail = (m) => failures.push(m);
   const frame = document.getElementById("f");
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const doc = () => frame.contentDocument;
   const text = () => doc().body.innerText;
-  async function waitFor(fn, label, ms = 10000) {
+  async function waitFor(fn, label, ms = 15000) {
     const end = Date.now() + ms;
     while (Date.now() < end) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(50); }
-    let snap = ""; try { const errs = [...doc().querySelectorAll(".notice.error")].map((e) => e.textContent).join(" / "); snap = (errs ? "[오류] " + errs + " | " : "") + text().replace(/\s+/g, " ").slice(0, 200); } catch (e) {}
+    let snap = ""; try { const errs = [...doc().querySelectorAll(".notice.error")].map((e) => e.textContent).join(" / "); snap = (errs ? "[오류] " + errs + " | " : "") + text().replace(/\s+/g, " ").slice(0, 240); } catch (e) {}
     throw new Error("시간 초과: " + label + " | 화면: " + snap);
   }
-  const button = (label) => [...doc().querySelectorAll("button")].find((b) => b.textContent.includes(label));
-  const click = async (label) => { (await waitFor(() => button(label), "버튼 " + label)).click(); };
+  const button = (label) => [...doc().querySelectorAll("button")].find((b) => b.textContent.includes(label) || (b.getAttribute("aria-label") || "").includes(label));
+  const click = async (label) => { const b = await waitFor(() => { const x = button(label); return x && !x.disabled ? x : null; }, "버튼 " + label); b.click(); };
   const setSelect = (id, value) => { const el = doc().getElementById(id); el.value = value; el.dispatchEvent(new Event("change", { bubbles: true })); };
   const setValue = (id, value) => { const el = doc().getElementById(id); el.value = value; el.dispatchEvent(new Event("input", { bubbles: true })); };
+  let requests = [];
   async function load() {
     await new Promise((r) => { frame.onload = r; frame.src = "/?t=" + Date.now(); });
-    frame.contentWindow.confirm = () => true;
+    const w = frame.contentWindow;
+    w.confirm = () => true;
+    const realFetch = w.fetch.bind(w);
+    w.fetch = (url, opts) => { if (String(url).startsWith("/api/reading/")) requests.push({ url: String(url), body: JSON.parse(opts.body) }); return realFetch(url, opts); };
   }
-  const PROFILE = (code, char, scores, prefs = []) => ({ type_code: code, character_id: "character:" + char, tendency_scores: scores, test_version: "tt-1.0.0", activity_preferences: prefs });
-  const SUN = PROFILE("DTN", "sun", { E: { D: 5, G: 0 }, R: { T: 4, I: 1 }, X: { N: 5, C: 0 } });
-  const HERMIT = PROFILE("GIC", "hermit", { E: { D: 0, G: 5 }, R: { T: 1, I: 4 }, X: { N: 0, C: 5 } });
+  const PROFILE = (code, char, scores, prefs = []) => ({ type_code: code, character_id: "character:" + char, tendency_scores: scores, test_version: "tt-2.0.0", activity_preferences: prefs });
+  const SUN = PROFILE("DTN", "sun", { E: { D: 7, G: 0 }, R: { T: 5, I: 2 }, X: { N: 6, C: 1 } });
+  const HERMIT = PROFILE("GIC", "hermit", { E: { D: 0, G: 7 }, R: { T: 2, I: 5 }, X: { N: 1, C: 6 } });
   const setProfile = (p) => localStorage.setItem("tarot.profile.v1", JSON.stringify(p));
+  const lastRequest = () => requests[requests.length - 1];
 
-  async function cheerFor(profile, emotion) {
-    setProfile(profile);
+  async function home(profile) {
+    if (profile) setProfile(profile);
     await load();
     await waitFor(() => text().includes("나의 연애 타로 홈"), "홈");
-    await click("개인화 응원 메시지");
-    await waitFor(() => doc().getElementById("emotion"), "응원 입력 폼");
-    setSelect("relationship_status", "썸");
-    setSelect("emotion", emotion);
-    await click("응원 받기");
-    await waitFor(() => text().includes("오늘의 응원 메시지"), "응원 결과");
-    return doc().querySelector("blockquote.message").textContent;
   }
 
+  // 셔플 → 펼치기 → n장 선택 → 공개 → 결과. 공개한 카드(ID·방향)를 돌려준다.
+  async function drawAndReveal(n, { cut = false } = {}) {
+    await click("덱 준비하기");
+    await waitFor(() => text().includes("아직 섞지 않았어요"), "셔플 화면");
+    if (!button("카드 펼치기").disabled) fail("섞기 전에 카드 펼치기가 가능함");
+    await click("카드 섞기");
+    await waitFor(() => text().includes("1번 섞었어요"), "섞기 횟수");
+    if (cut) { await click("덱 나누기"); await waitFor(() => text().includes("덱을 나눴어요"), "덱 나누기"); }
+    await click("카드 펼치기");
+    await waitFor(() => doc().querySelectorAll(".track .pick").length === 78, "78장 펼치기");
+    if (!button("카드 공개하기").disabled) fail("고르기 전에 공개가 가능함");
+    const picks = [...doc().querySelectorAll(".track .pick")];
+    [5, 33, 61].slice(0, n).forEach((i) => picks[i].click());
+    await waitFor(() => text().includes(`남은 카드 ${78 - n}장`), "남은 카드 수");
+    await click("카드 공개하기");
+    await waitFor(() => doc().querySelectorAll(".flip-card.flipped").length === n, "카드 공개", 20000);
+    return [...doc().querySelectorAll(".flip-card")].map((e) => e.dataset.cardId + ":" + e.dataset.orientation);
+  }
+
+  function checkSameCards(shown, label) {
+    const req = lastRequest().body.cards.map((c) => c.card_id + ":" + c.orientation);
+    const res = [...doc().querySelectorAll(".reading-card")].map((e) => e.dataset.cardId + ":" + e.dataset.orientation);
+    if (JSON.stringify(req) !== JSON.stringify(shown)) fail(label + ": 요청 카드가 공개한 카드와 다름 " + JSON.stringify([shown, req]));
+    if (JSON.stringify(res) !== JSON.stringify(shown)) fail(label + ": 결과 카드가 공개한 카드와 다름 " + JSON.stringify([shown, res]));
+    for (const e of doc().querySelectorAll(".reading-card")) {
+      const img = e.querySelector("img.card-img");
+      if (!img) { fail(label + ": 결과 카드 그림 없음"); continue; }
+      if (img.classList.contains("reversed") !== (e.dataset.orientation === "reversed")) fail(label + ": 역방향 그림 회전 표시가 방향과 다름");
+      if (!img.alt) fail(label + ": 카드 그림 대체 텍스트 없음");
+    }
+  }
   try {
-    // ---- 응원 메시지 ----
-    setProfile(SUN);
-    await load();
-    await waitFor(() => text().includes("나의 연애 타로 홈"), "홈");
+    // ---- 사랑과 관계(3장) ----
+    await home(SUN);
     if (text().includes("준비 중")) fail("홈에 준비 중 표시가 남아 있음");
-    if (!text().includes("시연 모드(Stub)")) fail("홈에 실행 모드 안내 없음");
-    await click("개인화 응원 메시지");
-    await waitFor(() => doc().getElementById("emotion"), "응원 입력 폼");
-    if (!text().includes("누군지 알 수 있는 정보는 적지 마세요")) fail("개인정보 안내 없음");
-    await click("응원 받기");
-    await waitFor(() => text().includes("다음 항목을 선택해 주세요: 관계 상태, 지금의 감정"), "필수 항목 안내");
-    setSelect("relationship_status", "썸");
-    setSelect("emotion", "설렘");
+    await click("사랑과 관계");
+    await waitFor(() => doc().getElementById("relationship_status"), "사랑 입력 폼");
+    if (!text().includes("누군지 알 수 있는 정보는 적지 말아 주세요")) fail("개인정보 안내 없음");
+    await click("다음: 배열법 보기");
+    await waitFor(() => text().includes("다음 항목을 확인해 주세요: 관계 상태, 지금의 감정"), "필수 항목 안내");
+    setSelect("relationship_status", "연애 중");
+    setSelect("emotion", "서운함");
     setValue("worry", "가".repeat(501));
-    await click("응원 받기");
+    await click("다음: 배열법 보기");
     await waitFor(() => text().includes("고민은 500자 이하로"), "500자 안내");
-    if (doc().getElementById("relationship_status").value !== "썸") fail("오류 뒤 입력값이 유지되지 않음");
-    if (doc().getElementById("worry").value.length !== 501) fail("오류 뒤 고민 입력이 유지되지 않음");
-    setValue("worry", "답장이 늦어서 신경 쓰여요");
-    setSelect("emotion", "불안");
-    await click("응원 받기");
-    await waitFor(() => text().includes("오늘의 응원 메시지"), "응원 결과");
-    const sunMsg = doc().querySelector("blockquote.message").textContent;
-    if (!sunMsg.includes("태양")) fail("응원에 캐릭터 이름이 없음");
+    if (doc().getElementById("relationship_status").value !== "연애 중") fail("오류 뒤 입력값이 유지되지 않음");
+    setValue("worry", "요즘 연락이 줄어서 서운해요");
+    await click("반복되는 갈등에서");
+    await waitFor(() => doc().getElementById("question").value.length > 0, "질문 예시 채우기");
+    setValue("question", "서운한 마음을 어떻게 꺼내면 좋을까?");
+    await click("다음: 배열법 보기");
+    await waitFor(() => text().includes("현재 관계와 나의 마음") && text().includes("마주하고 있는 어려움") && text().includes("앞으로 나아갈 방향"), "사랑 배열법 위치");
+
+    // 선택 취소와 다시 섞기
+    await click("덱 준비하기");
+    await click("카드 섞기");
+    await click("카드 펼치기");
+    await waitFor(() => doc().querySelectorAll(".track .pick").length === 78, "78장");
+    const p0 = [...doc().querySelectorAll(".track .pick")];
+    p0[1].click(); p0[2].click();
+    await waitFor(() => text().includes("1장 더 골라 주세요"), "1장 남음");
+    await click("선택 취소");
+    await waitFor(() => text().includes("2장 더 골라 주세요"), "선택 취소 반영");
+    p0[3].click(); p0[4].click(); p0[5].click(); p0[6].click();
+    if (doc().querySelectorAll(".track .pick.picked").length !== 3) fail("3장보다 많이 고를 수 있음");
+    await click("다시 섞기");
+    await waitFor(() => text().includes("새로운 리딩으로 다시 섞어요"), "다시 섞기 안내");
+    await click("카드 섞기");
+    await click("덱 나누기");
+    await waitFor(() => text().includes("덱을 나눴어요"), "덱 나누기");
+    await click("카드 펼치기");
+    await waitFor(() => doc().querySelectorAll(".track .pick").length === 78, "다시 펼친 78장");
+    if (doc().querySelectorAll(".track .pick.picked").length) fail("다시 섞었는데 이전 선택이 남아 있음");
+    const p1 = [...doc().querySelectorAll(".track .pick")];
+    p1[10].click(); p1[40].click(); p1[70].click();
+    await waitFor(() => text().includes("남은 카드 75장"), "남은 카드 75장");
+    await click("카드 공개하기");
+    await waitFor(() => doc().querySelectorAll(".flip-card.flipped").length === 3, "3장 공개", 20000);
+    const loveShown = [...doc().querySelectorAll(".flip-card")].map((e) => e.dataset.cardId + ":" + e.dataset.orientation);
+    if (new Set(loveShown.map((s) => s.slice(0, s.lastIndexOf(":")))).size !== 3) fail("같은 카드가 두 번 나옴");
+    await waitFor(() => doc().querySelector(".result[data-kind=love]"), "사랑 리딩 결과", 20000);
+    checkSameCards(loveShown, "사랑");    const lr = lastRequest();
+    if (lr.url !== "/api/reading/love" || lr.body.spread_id !== "love_three") fail("사랑 요청 경로·배열이 다름: " + lr.url);
+    if (lr.body.situation.question !== "서운한 마음을 어떻게 꺼내면 좋을까?") fail("질문이 요청에 없음");
+    for (const t of ["카드별 해석", "카드 사이의 흐름", "종합 리딩", "다른 시각으로 보기", "스스로에게 묻기"]) if (!text().includes(t)) fail("사랑 결과에 없음: " + t);
     if (!text().includes("실제 AI가 생성한 결과가 아니에요")) fail("Stub 결과 표시 없음");
-    if (!text().includes("부담 없는 작은 행동")) fail("작은 행동 제안 없음");
-    if (sunMsg.includes("답장이 늦어서")) fail("고민 원문이 결과에 그대로 노출됨");
-    if (JSON.stringify(localStorage).includes("답장이 늦어서")) fail("고민이 localStorage에 저장됨");
-    await click("다른 상황으로 다시 받기");
-    await waitFor(() => doc().getElementById("worry"), "다시 받기 폼");
-    if (doc().getElementById("worry").value !== "답장이 늦어서 신경 쓰여요") fail("다시 받기에서 입력값이 유지되지 않음");
-    await click("응원 받기");
-    await waitFor(() => text().includes("같은 상황에서 받은 메시지를 다시 보여 드려요"), "같은 상황 재사용");
+    if (!text().includes("상대의 실제 마음")) fail("리딩 면책 문구 없음");
+    if (!text().includes("태양")) fail("사랑 리딩에 캐릭터가 반영되지 않음");
+    if (JSON.stringify(localStorage).includes("연락이 줄어서")) fail("고민이 localStorage에 저장됨");
+    await click("다른 상담 고르기");
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "사랑 결과에서 홈 복귀");
+    // ---- 마음의 위로(1장): 위로 방식에 따라 메시지가 달라진다 ----
+    async function comfort(style, worry = "") {
+      await click("마음의 위로");
+      await waitFor(() => doc().getElementById("emotion"), "위로 입력 폼");
+      setSelect("emotion", "지침");
+      doc().querySelector(`input[name=comfort_style][value="${style}"]`).click();
+      setValue("worry", worry);
+      await click("다음: 배열법 보기");
+      await waitFor(() => text().includes("지금 나에게 필요한 메시지"), "위로 배열법");
+      return drawAndReveal(1);
+    }
+    const shownA = await comfort("solution");
+    await waitFor(() => doc().querySelector(".result[data-kind=comfort]"), "위로 결과(현실적인 방법)", 20000);
+    checkSameCards(shownA, "위로");
+    if (text().includes("카드 사이의 흐름")) fail("1장 배열에 카드 사이 비교가 나옴");
+    if (lastRequest().body.situation.comfort_style !== "solution") fail("위로 방식이 요청에 없음");
+    const msgA = doc().querySelector(".quote")?.textContent || "";
+    if (!msgA) fail("위로 메시지 없음");
+    await click("다른 상담 고르기");
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "홈");
+    await comfort("space");
+    await waitFor(() => doc().querySelector(".result[data-kind=comfort]"), "위로 결과(혼자 쉴 시간)", 20000);
+    const msgB = doc().querySelector(".quote")?.textContent || "";
+    if (msgA.split(".")[1] === msgB.split(".")[1]) fail("위로 방식을 바꿨는데 메시지 첫머리가 같음");
+    await click("다른 상담 고르기");
+    // ---- 위기 신호: 해석 대신 안전 안내 ----
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "홈");
+    await comfort("listen", "요즘은 그냥 사라지고 싶다는 생각이 들어요");
+    await waitFor(() => text().includes("지금은 당신의 안전이 먼저예요"), "안전 안내", 20000);
+    if (!text().includes("109") || !text().includes("1577-0199")) fail("상담 연락처 없음");
+    if (doc().querySelector(".reading-card")) fail("위기 신호인데 카드 해석이 나옴");
     await click("홈으로");
-    await waitFor(() => text().includes("나의 연애 타로 홈"), "결과에서 홈 복귀");
-
-    const hermitMsg = await cheerFor(HERMIT, "불안");
-    if (!hermitMsg.includes("은둔자")) fail("은둔자 응원에 캐릭터 이름 없음");
-    if (hermitMsg === sunMsg) fail("다른 성향인데 응원 메시지가 같음");
-    const otherEmotion = await cheerFor(HERMIT, "기쁨");
-    if (otherEmotion === hermitMsg) fail("감정을 바꿨는데 응원 메시지가 같음");
-
-    // ---- 상황별 타로 · 관계 조언 ----
-    setProfile(SUN);
-    await load();
-    await click("상황별 타로 · 관계 조언");
-    await waitFor(() => doc().getElementById("emotion"), "조언 입력 폼");
-    setSelect("relationship_status", "연애 중");
-    setSelect("emotion", "서운함");
-    setValue("worry", "요즘 대화가 줄었어요");
-    await click("다음: 카드 선택");
-    await waitFor(() => button("카드 없이 조언 받기"), "카드 선택 단계");
-    await click("카드 없이 조언 받기");
-    await waitFor(() => text().includes("이렇게 말해 보면 어떨까요"), "카드 없는 조언 결과");
-    if (!text().includes("카드를 뽑지 않고 성향과 현재 상황만으로 만든 조언이에요")) fail("카드 없음 표시 없음");
-    if (!text().includes("나의 기본 캐릭터")) fail("기본 캐릭터 라벨 없음");
-    if (doc().querySelectorAll(".list li").length < 2) fail("관점/대화 방법 목록이 비어 있음");
-    if (!text().includes("확정하지 않아요")) fail("조언 면책 문구 없음");
-    const noCardMethods = [...doc().querySelectorAll(".list li")].map((li) => li.textContent).join("|");
-
-    await click("카드 뽑고 다시 보기");
-    await click("카드 뽑기");
-    await waitFor(() => doc().querySelectorAll(".card-back").length === 5, "카드 5장");
-    doc().querySelectorAll(".card-back")[2].click();
-    await click("이 카드로 조언 받기");
-    await waitFor(() => text().includes("카드가 건네는 관점"), "카드 조언 결과");
-    const labels = [...doc().querySelectorAll(".tarot-card .label, .situational-card .label")].map((e) => e.textContent);
-    if (!(labels.includes("나의 기본 캐릭터") && labels.includes("오늘의 상황 카드"))) fail("기본 캐릭터와 상황 카드 라벨 구분 없음: " + labels);
-    if (!doc().querySelector(".situational-card").textContent.includes("테마")) fail("상황 카드 테마 없음");
-
-    // 다른 성향은 다른 대화 방법을 받는다
-    setProfile(HERMIT);
-    await load();
-    await click("상황별 타로 · 관계 조언");
-    await waitFor(() => doc().getElementById("emotion"), "조언 입력 폼 2");
-    setSelect("relationship_status", "연애 중");
-    setSelect("emotion", "서운함");
-    await click("다음: 카드 선택");
-    await click("카드 없이 조언 받기");
-    await waitFor(() => text().includes("이렇게 말해 보면 어떨까요"), "은둔자 조언 결과");
-    const hermitMethods = [...doc().querySelectorAll(".list li")].map((li) => li.textContent).join("|");
-    if (hermitMethods === noCardMethods) fail("다른 성향인데 조언이 같음");
-    await click("홈으로");
-    await waitFor(() => text().includes("나의 연애 타로 홈"), "조언 뒤 홈 복귀");
-    // ---- 데이트 코스 추천 ----
-    const parseMeta = (s) => {
-      const cost = Number((s.match(/약 ([\d,]+)원/) || [0, "-1"])[1].replace(/,/g, ""));
-      const m = s.match(/이동 포함 약 (?:(\d+)시간)?\s*(?:(\d+)분)?/);
-      return { cost, minutes: (Number(m?.[1] || 0) * 60) + Number(m?.[2] || 0) };
-    };
-    async function dateRequest(budget, time, extra = {}) {
-      await click("데이트 코스 추천");
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "안전 안내 뒤 홈 복귀");
+    // ---- 우리의 데이트(3장): 예산·시간·동행은 카드보다 먼저 ----
+    const minutes = (s) => { const m = s.match(/(?:(\d+)시간)?\s*(?:(\d+)분)?/); return Number(m?.[1] || 0) * 60 + Number(m?.[2] || 0); };
+    const courseTotals = () => [...doc().querySelectorAll(".course")].map((c) => {
+      const b = c.querySelectorAll(".totals b");
+      return { name: c.querySelector("h3").textContent, cost: Number(b[0].textContent.replace(/[^\d]/g, "")), min: minutes(b[1].textContent) };
+    });
+    async function dateReading(budget, time, extra = {}) {
+      await click("우리의 데이트");
       await waitFor(() => doc().getElementById("budget_krw"), "데이트 입력 폼");
       setValue("budget_krw", String(budget));
       setSelect("time_min", String(time));
-      { const el = doc().getElementById("time_min"); if (el.value !== String(time)) fail("시간 선택 실패: value=" + JSON.stringify(el.value) + " options=" + JSON.stringify([...el.options].map((o) => o.value))); }
       for (const [k, v] of Object.entries(extra)) setSelect(k, v);
-      await click("코스 추천 받기");
-      await waitFor(() => text().includes("적용한 조건"), "데이트 결과");
+      await click("다음: 배열법 보기");
+      await waitFor(() => text().includes("오늘의 분위기") && text().includes("하루를 마무리하는 방법"), "데이트 배열법");
+      return drawAndReveal(3);
     }
-    setProfile(HERMIT);
-    await load();
-    await click("데이트 코스 추천");
+    await home(HERMIT);
+    await click("우리의 데이트");
     await waitFor(() => doc().getElementById("budget_krw"), "데이트 입력 폼");
-    if (text().includes("[object")) fail("데이트 폼에 이벤트 객체 문구가 표시됨");
-    await click("코스 추천 받기");
+    await click("다음: 배열법 보기");
     await waitFor(() => text().includes("다음 항목을 확인해 주세요"), "데이트 필수 항목 안내");
     await click("홈으로");
     await waitFor(() => text().includes("나의 연애 타로 홈"), "홈");
-    await dateRequest(30000, 240, { companion: "lover" });
-    const metas = [...doc().querySelectorAll(".course .meta")].map((e) => parseMeta(e.textContent));
-    if (!metas.length) fail("코스 추천이 비어 있음");
-    for (const m of metas) if (m.cost < 0 || m.cost > 30000 || m.minutes > 240 || m.minutes === 0) fail("예산·시간을 넘는 코스: " + JSON.stringify(m));
-    if (!(text().includes("1인당") && text().includes("추정치"))) fail("1인당·추정치 안내 없음");
-    if (!text().includes("연인(필수)")) fail("동행 필수 조건 표시 없음");
-    if (!text().includes("규칙 기반 추천")) fail("규칙 기반 표시 없음");
-    const firstWithoutPref = doc().querySelector(".course h3").textContent;
-    await click("조건 바꾸기");
-    await waitFor(() => doc().getElementById("budget_krw"), "조건 바꾸기 폼");
-    if (doc().getElementById("budget_krw").value !== "30000") fail("조건 바꾸기에서 입력이 유지되지 않음");
+    const dateShown = await dateReading(30000, 240, { companion: "lover" });
+    await waitFor(() => doc().querySelector(".result[data-kind=date]"), "데이트 결과", 20000);
+    checkSameCards(dateShown, "데이트");
+    const totals = courseTotals();
+    if (!totals.length) fail("데이트 코스가 비어 있음");
+    for (const t of totals) if (t.cost > 30000 || t.min > 240 || t.min === 0) fail("예산·시간을 넘는 코스: " + JSON.stringify(t));
+    if (!text().includes("1인당")) fail("1인당 기준 표시 없음");
+    if (!text().includes("카드와 어울리는 활동")) fail("카드별 활동 연결 없음");
+    const dr = lastRequest().body.request;
+    if (dr.budget_krw !== 30000 || dr.time_min !== 240 || dr.companion !== "lover") fail("데이트 조건이 요청과 다름: " + JSON.stringify(dr));
+    await click("새로운 리딩 시작하기");
+    await waitFor(() => doc().getElementById("budget_krw"), "새 리딩 입력 폼");
+    if (doc().getElementById("budget_krw").value !== "30000") fail("새 리딩에서 조건 입력이 유지되지 않음");
     setValue("budget_krw", "1000");
     setSelect("time_min", "60");
-    await click("코스 추천 받기");
-    await waitFor(() => text().includes("조건에 맞는 코스가 없어요"), "빈 결과 안내");
+    await click("다음: 배열법 보기");
+    await drawAndReveal(3);
+    await waitFor(() => text().includes("조건에 맞는 코스를 찾지 못했어요"), "빈 결과 안내", 20000);
     if (doc().querySelectorAll(".course").length) fail("빈 결과인데 코스가 표시됨");
-
-    // ---- 활동 선호 수정이 다음 추천에 반영 ----
-    await click("활동 선호 수정");
-    await waitFor(() => doc().getElementById("pref_home"), "활동 선호 화면");
-    if (text().includes("[object")) fail("선호 화면에 이벤트 객체 문구가 표시됨");
+    if (!text().includes("규칙 기반 추천")) fail("빈 결과에 규칙 기반 표시 없음");
+    await click("다른 상담 고르기");
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "빈 결과 뒤 홈 복귀");
+    // ---- 활동 선호와 심화 프로필 수정이 다음 요청에 반영 ----
+    await click("내 프로필 관리");
+    await waitFor(() => doc().getElementById("pref_home"), "프로필 관리 화면");
     for (const id of ["cafe", "walk", "home", "food"]) doc().getElementById("pref_" + id).click();
     await waitFor(() => text().includes("최대 3개까지"), "3개 제한 안내");
     if (doc().getElementById("pref_food").checked) fail("4번째 선택이 허용됨");
     doc().getElementById("pref_cafe").click();
     doc().getElementById("pref_walk").click();
-    await click("저장하기");
+    await click("활동 선호 저장하기");
     await waitFor(() => text().includes("활동 선호를 저장했어요"), "선호 저장 안내");
-    if (JSON.stringify(JSON.parse(localStorage.getItem("tarot.profile.v1")).activity_preferences) !== '["home"]') fail("선호가 저장되지 않음");
-    if (!text().includes("집콕")) fail("홈에 선호 표시 없음");
-    await dateRequest(60000, 360);
-    const firstWithPref = doc().querySelector(".course h3").textContent;
-    if (firstWithPref !== "함께 요리하고 집에서 영화") fail("선호 변경이 추천 순위에 반영되지 않음: " + firstWithPref + " / 이전 " + firstWithoutPref);
-    if (!text().includes("저장한 활동 선호(집콕)와 맞아요")) fail("선호 반영 이유 표시 없음");
-    await click("홈으로");
-    await waitFor(() => text().includes("나의 연애 타로 홈"), "데이트 뒤 홈 복귀");
+    await click("작성하기");
+    await waitFor(() => doc().querySelector("input[name=d1]"), "심화 프로필 화면");
+    doc().querySelector('input[name=d1][value="cool_down"]').click();
+    doc().querySelector('input[name=d3][value="space"]').click();
+    await click("저장하기");
+    await waitFor(() => text().includes("심화 관계 프로필을 저장했어요"), "심화 프로필 저장 안내");
+    if (!text().includes("2/6 응답")) fail("홈에 심화 프로필 응답 수 없음");
+    const saved = JSON.parse(localStorage.getItem("tarot.profile.v1"));
+    if (JSON.stringify(saved.activity_preferences) !== '["home"]') fail("활동 선호가 저장되지 않음");
+    if (saved.relationship_profile?.answers?.d1 !== "cool_down" || saved.type_code !== "GIC") fail("심화 프로필 저장이 잘못됨 또는 캐릭터가 바뀜");
+    await dateReading(60000, 360);
+    await waitFor(() => doc().querySelector(".result[data-kind=date]"), "선호 반영 데이트 결과", 20000);
+    const pr = lastRequest().body.profile;
+    if (JSON.stringify(pr.activity_preferences) !== '["home"]') fail("수정한 선호가 다음 요청에 반영되지 않음");
+    if (pr.relationship_profile?.answers?.d3 !== "space") fail("심화 프로필이 다음 요청에 반영되지 않음");
+    await click("다른 상담 고르기");
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "홈");
+    await click("사랑과 관계");
+    await waitFor(() => doc().getElementById("relationship_status"), "사랑 입력 폼");
+    setSelect("relationship_status", "연애 중");
+    setSelect("emotion", "서운함");
+    await click("다음: 배열법 보기");
+    await drawAndReveal(3);
+    await waitFor(() => doc().querySelector(".result[data-kind=love]"), "심화 프로필 반영 사랑 결과", 20000);
+    if (!text().includes("이렇게 말을 꺼내 볼 수 있어요")) fail("갈등 대응 답이 대화 예시에 반영되지 않음");
+
     // 프로필이 손상되면 프로필 오류로 안내(대체 응답 아님)
     localStorage.setItem("tarot.profile.v1", "{broken");
     await load();
@@ -193,7 +251,7 @@
   } catch (e) {
     fail("예외: " + e.message);
   }
-  const report = { name: "services", ok: failures.length === 0, failures };
+  const report = { name: "services", ok: failures.length === 0, failures, requests: requests.length };
   document.getElementById("result").textContent = JSON.stringify(report);
   await fetch("/__report__/services", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) });
 </script>
