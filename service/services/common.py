@@ -15,7 +15,7 @@ from service.profile import ProfileError, validate_profile
 SCHEMA_VERSION = "1"
 
 SOURCE_LABELS = {
-    "stub": "시연용 Stub 결과예요. 외부 AI 없이 규칙 기반으로 만들었으며 실제 AI가 생성한 결과가 아니에요.",
+    "stub": "체험용 기본 해석이에요. 외부 AI 없이 규칙 기반으로 만들었으며 실제 AI가 생성한 결과가 아니에요.",
     "gemini": "AI(Gemini)가 생성한 결과예요.",
     "fallback": "AI 결과 대신 보여 드리는 기본 결과예요.",
     "rules": "규칙 기반 추천이에요. AI를 사용하지 않아요.",

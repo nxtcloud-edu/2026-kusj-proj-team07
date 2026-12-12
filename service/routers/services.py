@@ -68,3 +68,15 @@ def post_reading(kind: str, payload: Any = Body(...)):
     from service import reading
 
     return _respond(reading.handle(kind, payload))
+
+
+@router.get("/api/reading/topics")
+def get_reading_topics():
+    from service.reading_topics import TOPICS
+    return {"topics": TOPICS}
+
+
+@router.post("/api/reading/guest/{kind}")
+def post_guest_reading(kind: str, payload: Any = Body(...)):
+    from service import reading
+    return _respond(reading.handle(kind, payload, guest=True))

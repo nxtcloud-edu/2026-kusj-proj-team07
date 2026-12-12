@@ -188,11 +188,15 @@ def test_gemini_client_uses_single_attempt_and_ms_timeout(monkeypatch):
             seen["http_options"] = http_options
             self.models = FakeModels(FakeClient.behavior)
 
+        def close(self):
+            seen["closed"] = seen.get("closed", 0) + 1
+
     monkeypatch.setattr(genai, "Client", FakeClient)
     client = GeminiClient("dummy")
 
     FakeClient.behavior = lambda: type("R", (), {"text": json.dumps(GOOD_CHEER, ensure_ascii=False)})()
     assert client.generate(REQ, 7.5) == GOOD_CHEER
+    assert seen["closed"] == 1
     assert seen["http_options"].timeout == 7500
     assert seen["http_options"].retry_options.attempts == 1
     assert json.loads(seen["contents"]) == REQ.payload

@@ -61,7 +61,7 @@ def card_symbol(c: dict) -> str:
 def card_interpretation(c: dict, payload: dict) -> str:
     sit = payload.get("situation") or {}
     text = (f"'{c['position_name']}' 자리에 {card_name(c)} 카드가 놓였어요. 이 카드가 건네는 관점: {c['meaning']}. "
-            f"{T.POSITION_LINK[c['position_key']]}, '{_theme_label(c['theme'])}' 테마가 지금의 나와 이어져요.")
+            f"{c['position_role'] if payload.get('topic') else T.POSITION_LINK[c['position_key']]}, '{_theme_label(c['theme'])}' 테마가 지금의 나와 이어져요.")
     key = c["position_key"]
     if key == "current" and sit.get("relationship_status"):
         text += f" {sit['relationship_status']} 관계에서 {_emo(sit.get('emotion'))['phrase']}이 드는 지금의 나를 먼저 인정해 주세요."
@@ -110,9 +110,9 @@ def comfort_style(payload: dict) -> str:
 def synthesis(kind: str, cards: list[dict], payload: dict) -> str:
     user = payload.get("user", {})
     ax = axes(payload)
-    who = f"{user.get('character_name', '나만의')} 캐릭터인 당신은 " + (axis_line(ax[0]) if ax else "자신만의 속도가 있는 편이에요") + "."
+    who = f"{user.get('character_name', '나만의')} 캐릭터인 당신은 " + (axis_line(ax[0]) if ax else "자신만의 속도가 있는 편이에요") + "." if ax else "지금 선택한 카드와 적어 준 상황을 바탕으로 살펴볼게요."
     if kind == "love":
-        text = (f"{who} 현재 자리의 {card_name(cards[0])}, 어려움 자리의 {card_name(cards[1])}, 방향 자리의 {card_name(cards[2])} 카드를 이어 보면, "
+        text = (f"{who} {cards[0]['position_name']} 자리의 {card_name(cards[0])}, {cards[1]['position_name']} 자리의 {card_name(cards[1])}, {cards[2]['position_name']} 자리의 {card_name(cards[2])} 카드를 이어 보면, "
                 f"지금의 마음에서 출발해 어려움을 이해하고 '{_theme_label(cards[2]['theme'])}' 쪽으로 한 걸음 옮겨 보는 흐름으로 읽혀요. "
                 "이 흐름은 정해진 결과가 아니라 내가 고를 수 있는 하나의 방향이에요.")
     elif kind == "comfort":
@@ -136,6 +136,8 @@ def perspective(kind: str, payload: dict) -> str:
         return T.VALUES[value]
     if security in T.SECURITY:
         return T.SECURITY[security]
+    if not axes(payload):
+        return "내가 관찰한 사실과 바라는 마음을 구분하고, 서로 편안한 속도를 대화로 확인해 보세요."
     return _dir(_letter(payload, 1, "T"))["perspective"]
 
 
@@ -143,6 +145,8 @@ def actions(kind: str, payload: dict) -> list[str]:
     sit = payload.get("situation") or {}
     if kind == "comfort":
         return [T.COMFORT[comfort_style(payload)]["action"], _emo(sit.get("emotion"))["action"]]
+    if not axes(payload):
+        return ["서로 원하는 것 한 가지씩을 말하고, 부담 없는 작은 행동부터 함께 정해 보세요."]
     if kind == "date":
         return [_dir(_letter(payload, 2, "N"))["action"]]
     conflict, reconnect = _rp(payload, "d1"), _rp(payload, "d2")
@@ -181,6 +185,12 @@ def compose_reading(kind: str, payload: dict, detail: str = "full") -> dict[str,
         "actions": [_clip(a, 200) for a in actions(kind, payload)][:3],
         "reflection_questions": [T.REFLECTION[c["position_key"]] for c in cards][:3],
     }
+    topic = payload.get("topic")
+    if topic:
+        out["title"] = _clip(f"{topic['name_ko']} · {cards[-1]['name_ko']} 카드의 관점", 60)
+        out["summary"] = _clip(topic["question"] + " " + topic["action"], 300)
+        out["actions"] = [topic["action"]] + out["actions"][:2]
+        out["reflection_questions"] = [p["role"] + " — 나에게는 어떤 의미일까요?" for p in topic["positions"]]
     if detail == "basic":
         out["actions"] = out["actions"][:1]
         out["reflection_questions"] = out["reflection_questions"][:1]
@@ -189,7 +199,7 @@ def compose_reading(kind: str, payload: dict, detail: str = "full") -> dict[str,
     elif kind == "comfort":
         emo = _emo(sit.get("emotion"))
         name = (payload.get("user") or {}).get("character_name", "")
-        out["message"] = _clip(f"{name} 캐릭터인 당신에게. {T.COMFORT[comfort_style(payload)]['opener']} {emo['cheer']} "
+        out["message"] = _clip(f"{(name + ' 캐릭터인 당신에게. ') if name else '지금 이 카드를 고른 당신에게. '}{T.COMFORT[comfort_style(payload)]['opener']} {emo['cheer']} "
                                f"오늘의 카드가 건네는 관점({cards[0]['meaning']})을 떠올리며, 지금의 {emo['phrase']}을 서두르지 말고 그 곁에 놓아 두세요.", 500)
         out["small_action"] = _clip(T.COMFORT[comfort_style(payload)]["action"], 200)
     else:
@@ -204,11 +214,11 @@ def pick_date(payload: dict) -> dict[str, Any]:
     course = None
     if cand["courses"]:
         course = max(cand["courses"], key=lambda c: (sum(t in c["themes"] for t in card_themes), -cand["courses"].index(c)))
-    pool = (course["steps"] if course else []) + [a for a in cand["activities"]]
+    pool = course["steps"] if course else []
     picks, used = [], set()
     for c in cards:
         match = next((a for a in pool if a["id"] not in used and c["theme"] in a["themes"]), None)
-        match = match or next((a for a in pool if a["id"] not in used), None)
+        match = match or next((a for a in pool if a["id"] not in used), None) or (pool[(c["position"] - 1) % len(pool)] if pool else None)
         if not match:
             continue
         used.add(match["id"])

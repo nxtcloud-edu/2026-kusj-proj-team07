@@ -16,7 +16,7 @@ from service.config import load_settings
 MODES = ("stub", "blocked", "gemini")
 
 MODE_LABELS = {
-    "stub": "시연 모드(Stub): 외부 AI를 쓰지 않고 규칙 기반으로 만든 결과예요. 실제 AI가 생성한 결과가 아니에요.",
+    "stub": "체험 모드: 외부 AI를 쓰지 않고 규칙 기반으로 만든 결과예요. 실제 AI가 생성한 결과가 아니에요.",
     "blocked": "차단 모드: 외부 AI를 호출하지 않아요. AI가 필요한 결과는 기본 결과로 보여 드려요.",
     "gemini": "AI 모드: 입력 내용이 응답 생성을 위해 외부 AI(Gemini)로 전송돼요.",
 }

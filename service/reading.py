@@ -49,7 +49,7 @@ def _text(raw: dict, key: str, limit: int) -> str | None:
 
 
 def parse_situation(kind: str, raw: Any) -> dict[str, Any]:
-    raw = raw or {}
+    raw = {} if raw is None else raw
     if not isinstance(raw, dict):
         raise ServiceError("INVALID_REQUEST", "상황 입력 형식이 올바르지 않아요.", {"fields": ["situation"]})
     check_keys(raw, {"relationship_status", "emotion", "worry", "question", "comfort_style"}, "situation")
@@ -78,11 +78,11 @@ def parse_cards(raw: Any, spread: dict) -> list[dict[str, Any]]:
             raise ServiceError("INVALID_REQUEST", "카드 입력 형식이 올바르지 않아요.", {"fields": ["cards"]})
         check_keys(item, {"position", "card_id", "orientation"}, "cards[]")  # 의미·테마는 받지 않는다
         pos, cid, ori = item.get("position"), item.get("card_id"), item.get("orientation")
-        if pos not in positions or pos in seen_pos:
+        if type(pos) is not int or pos not in positions or pos in seen_pos:
             raise ServiceError("INVALID_REQUEST", "배열 위치가 올바르지 않아요.", {"fields": ["cards.position"]})
         if not isinstance(cid, str) or cid not in card_data.id_to_name() or cid in seen_ids:
             raise ServiceError("INVALID_REQUEST", "알 수 없거나 중복된 카드예요.", {"fields": ["cards.card_id"]})
-        if ori not in card_data.ORIENTATION_KO:
+        if not isinstance(ori, str) or ori not in card_data.ORIENTATION_KO:
             raise ServiceError("INVALID_REQUEST", "카드 방향이 올바르지 않아요.", {"fields": ["cards.orientation"]})
         seen_pos.add(pos)
         seen_ids.add(cid)
@@ -134,12 +134,12 @@ def validate_ai(kind: str, result: ReadingAIResult, cards: list[dict], candidate
         if data.get("course_id") not in course_ids or not data.get("date_theme"):
             raise AICallError("INVALID_RESPONSE", reason="UNKNOWN_COURSE")
         chosen = next(c for c in candidates["courses"] if c["id"] == data["course_id"])
-        allowed = {a["id"] for a in candidates["activities"]} | {s["id"] for s in chosen["steps"]}
+        allowed = {s["id"] for s in chosen["steps"]}
         positions = {c["position"] for c in cards}
         picks = data.get("activity_picks") or []
         if not picks or any(p["activity_id"] not in allowed or p["position"] not in positions for p in picks):
             raise AICallError("INVALID_RESPONSE", reason="UNKNOWN_ACTIVITY")
-        if len({p["position"] for p in picks}) != len(picks):
+        if len({p["position"] for p in picks}) != len(picks) or {p["position"] for p in picks} != positions:
             raise AICallError("INVALID_RESPONSE", reason="DUPLICATE_POSITION")
     return data
 
@@ -221,24 +221,36 @@ def empty(kind: str) -> dict:
             "reading": None, "date": None, "safety": None, "disclaimer": DISCLAIMER, "error": None}
 
 
-def handle(kind: str, raw: Any) -> tuple[int, dict]:
+def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
     from service.catalog import CatalogUnavailable, get_repository
     from service.date_recommender import DateQuery, recommend
     from service.services import date as date_service
     from service.services.common import SOURCE_LABELS, base_character, error_payload, load_profile, require_object
 
+    daily = kind == "daily" and guest
+    if daily:
+        kind = "comfort"
     if kind not in KINDS:
         body = empty(kind)
         body["error"] = error_payload("INVALID_REQUEST", "알 수 없는 상담 유형이에요.", {"fields": ["kind"]})
         return 404, body
     try:
         payload = require_object(raw)
-        check_keys(payload, {"schema_version", "profile", "spread_id", "situation", "cards"} | ({"request"} if kind == "date" else set()), "request")
+        check_keys(payload, {"schema_version", "spread_id", "situation", "cards", "topic_id"} | (set() if guest else {"profile"}) | ({"request"} if kind == "date" else set()), "request")
+        if daily:
+            check_keys(payload, {"schema_version", "spread_id", "cards"}, "request")
         spread = spread_for(kind)
+        topic = None
+        if "topic_id" in payload:
+            from service.reading_topics import for_id
+            topic = for_id(payload["topic_id"]) if isinstance(payload["topic_id"], str) and kind == "love" else None
+            if topic is None:
+                raise ServiceError("INVALID_REQUEST", "상담 주제가 올바르지 않아요.", {"fields": ["topic_id"]})
+            spread = {**spread, "name_ko": topic["name_ko"], "intro": topic["question"], "positions": topic["positions"]}
         if payload.get("spread_id") != spread["id"]:
             raise ServiceError("INVALID_REQUEST", "배열법이 올바르지 않아요.", {"fields": ["spread_id"]})
-        profile, character = load_profile(payload)
-        sit = parse_situation(kind, payload.get("situation"))
+        profile, character = (None, None) if guest else load_profile(payload)
+        sit = {} if daily else parse_situation(kind, payload.get("situation"))
         cards = parse_cards(payload.get("cards"), spread)
         req = date_service.parse_request(payload.get("request")) if kind == "date" else None
     except ServiceError as e:
@@ -247,7 +259,7 @@ def handle(kind: str, raw: Any) -> tuple[int, dict]:
         return e.status, body
 
     body = empty(kind)
-    body.update(success=True, base_character=base_character(character),
+    body.update(success=True, base_character=base_character(character) if character else None,
                 spread={k: spread[k] for k in ("id", "name_ko", "intro", "positions")},
                 cards=[{k: c[k] for k in PUBLIC_CARD_KEYS} for c in cards])
     if is_crisis(sit):
@@ -258,8 +270,10 @@ def handle(kind: str, raw: Any) -> tuple[int, dict]:
         return 200, body
 
     ai_payload = {"reading_kind": kind, "spread": {"id": spread["id"], "name_ko": spread["name_ko"]}, "cards": ai_cards(cards),
-                  "user": user_payload(profile, character, kind),
-                  "relationship_profile": relationship_profile.summary(profile.relationship_profile), "situation": sit}
+                  "user": user_payload(profile, character, kind) if profile else {},
+                  "relationship_profile": relationship_profile.summary(profile.relationship_profile) if profile else {}, "situation": sit}
+    if topic:
+        ai_payload["topic"] = topic
     candidates = query = repo = names = None
     if kind == "date":
         try:
@@ -267,8 +281,8 @@ def handle(kind: str, raw: Any) -> tuple[int, dict]:
         except CatalogUnavailable:
             body.update(success=False, error=error_payload("INTERNAL_ERROR", "추천 카탈로그를 불러오지 못했어요."))
             return 503, body
-        query = DateQuery(budget_krw=req["budget_krw"], time_min=req["time_min"], type_code=profile.type_code,
-                          tendency_scores=profile.tendency_scores, activity_preferences=tuple(profile.activity_preferences),
+        query = DateQuery(budget_krw=req["budget_krw"], time_min=req["time_min"], type_code=profile.type_code if profile else "",
+                          tendency_scores=profile.tendency_scores if profile else {}, activity_preferences=tuple(profile.activity_preferences) if profile else (),
                           companion=req["companion"], preferred_activity=req["preferred_activity"], mood=req["mood"],
                           mandatory=req["mandatory"], card_themes=tuple(c["theme"] for c in cards))
         names = date_service._names()
@@ -284,7 +298,22 @@ def handle(kind: str, raw: Any) -> tuple[int, dict]:
         ai_payload["request"] = {k: req[k] for k in ("budget_krw", "time_min", "companion", "preferred_activity", "mood")} | {
             "mandatory_fields": sorted(req["mandatory"]), "cost_basis": "per_person"}
 
-    data, source, error = run_ai(kind, ai_payload, cards, candidates)
+    if daily:
+        from service.reading_content import compose_reading
+        data = compose_reading("comfort", ai_payload, "basic")
+        card = cards[0]
+        data.update(title=f"오늘의 연애 타로 · {card['name_ko']}",
+                    summary=f"오늘은 '{card['meaning']}'의 관점으로 관계를 돌아보세요.",
+                    message=f"{card['name_ko']}의 상징({', '.join(card['symbols_ko'][:2])})을 보며, 오늘 내가 관계에서 소중히 여기고 싶은 것을 떠올려 보세요.",
+                    small_action="오늘 고마웠던 일 하나를 떠올리고, 전하고 싶다면 짧은 감사의 말을 건네 보세요.")
+        data.update(synthesis="오늘의 카드 상징을 내 일상에 비추어 보고, 와닿는 부분만 가볍게 가져가세요.",
+                    perspective="카드는 하루를 결정하지 않아요. 오늘의 선택은 나에게 있어요.",
+                    actions=[data["small_action"]])
+        data = validate_ai("comfort", ReadingAIResult.model_validate(data), cards, None)
+        source, error = "rules", None
+        body["daily"] = True
+    else:
+        data, source, error = run_ai(kind, ai_payload, cards, candidates)
     if kind == "date":
         try:
             body["date"] = date_output(data, candidates, repo, query, names, cards)
@@ -296,4 +325,6 @@ def handle(kind: str, raw: Any) -> tuple[int, dict]:
             source, error = "fallback", error_payload("AI_CALL_ERROR", ai_flow.FALLBACK_MESSAGE, e.details())
     reading = {k: v for k, v in data.items() if k not in ("course_id", "activity_picks", "date_theme", "conversation_topics")}
     body.update(ai_source=source, source_label=SOURCE_LABELS[source], fallback_used=source == "fallback", reading=reading, error=error)
+    if daily:
+        body["source_label"] = "오늘의 기본 카드 메시지예요. AI를 호출하지 않아요."
     return 200, body

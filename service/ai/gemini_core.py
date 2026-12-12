@@ -62,6 +62,8 @@ class GeminiClient:
             if isinstance(e, TimeoutError) or "timeout" in type(e).__name__.lower():
                 raise AICallError("TIMEOUT") from None
             raise AICallError("UPSTREAM", reason="NETWORK") from None
+        finally:
+            client.close()
         text = getattr(response, "text", None)
         if not text:
             raise AICallError("EMPTY")

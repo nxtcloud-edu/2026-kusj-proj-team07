@@ -65,6 +65,8 @@ def violations(item: Activity | Course, q: DateQuery, *, check_budget_time: bool
 
 
 def _letter_scores(q: DateQuery) -> dict[str, int]:
+    if not q.type_code:
+        return {}  # 게스트는 성향 점수를 만들어 내지 않는다
     return {q.type_code[i]: int(q.tendency_scores[axis][q.type_code[i]]) for i, axis in enumerate(AXIS_ORDER)}
 
 
