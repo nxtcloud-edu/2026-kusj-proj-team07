@@ -109,6 +109,7 @@ def main() -> int:
         run_page(browser, "profile_store", "profile_store.test.html"),
         run_page(browser, "e2e", "e2e.html"),
         run_page(browser, "services", "e2e_services.html", timeout=240),
+        run_page(browser, "guest", "e2e_guest.html", timeout=180),
     ]
     server.should_exit = True
     thread.join(timeout=5)

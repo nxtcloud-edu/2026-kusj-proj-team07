@@ -1,3 +1,4 @@
+import { shareControls } from "/js/share.js";
 // 내 프로필 관리: 선택 분포, 활동 선호(0~3개), 선택형 심화 관계 프로필.
 import { h, render, notice, characterHero, axisBars } from "/js/dom.js";
 import * as data from "/js/data.js";
@@ -61,6 +62,7 @@ export async function showProfile(message, errorText, draftPrefs) {
     characterHero(character, "내 프로필", h("p", { class: "muted" },
       profile.test_version === "tt-2.0.0" ? "21문항 검사 결과예요." : "이전 15문항 검사 결과예요. 점수는 새 검사 기준으로 바꾸지 않고 그대로 써요.")),
     h("hr", { class: "divider" }),
+    shareControls(character),
     h("h2", {}, "선택 분포"),
     axisBars(profile.tendency_scores, perAxis, data.DIR_LABEL),
     h("hr", { class: "divider" }),

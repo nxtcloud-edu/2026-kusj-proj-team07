@@ -1,0 +1,132 @@
+<!doctype html><meta charset="utf-8"><title>Guest and daily checks</title>
+<iframe id="f" src="about:blank" style="width:390px;height:900px"></iframe><pre id="result">running</pre>
+<script type="module">
+import { DailyStore, DAILY_KEY, koreaDate } from "/js/daily_store.js";
+import { publicCharacter, characterImage } from "/js/share.js";
+const failures = [];
+const assert = (ok, label) => { if (!ok) throw new Error(label); };
+const frame = document.getElementById("f");
+const doc = () => frame.contentDocument;
+const text = () => doc().body.innerText;
+const pause = ms => new Promise(r => setTimeout(r, ms));
+async function wait(fn, label, ms = 15000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if (fn()) return; await pause(40); }
+  throw new Error(label + " | " + text().slice(0, 300));
+}
+async function click(label) {
+  let b;
+  await wait(() => { b = [...doc().querySelectorAll("button,a")].find(x => (x.textContent.includes(label) || x.getAttribute("aria-label")?.includes(label)) && !x.disabled); return b; }, label);
+  b.click();
+}
+let requests = [];
+async function load() {
+  await new Promise(r => { frame.onload = r; frame.src = "/?guest-check=" + Date.now(); });
+  const w = frame.contentWindow;
+  const real = w.fetch.bind(w);
+  w.fetch = (url, options) => { if (options?.method === "POST") requests.push({ url, body: JSON.parse(options.body) }); return real(url, options); };
+  w.addEventListener("error", e => failures.push("브라우저 오류: " + e.message));
+  w.addEventListener("unhandledrejection", e => failures.push("비동기 오류: " + String(e.reason)));
+}
+function set(id, value) { const e = doc().getElementById(id); e.value = value; e.dispatchEvent(new Event("change", { bubbles: true })); }
+function noOverflow(label) { assert(doc().documentElement.scrollWidth <= frame.clientWidth + 2, label + " 가로 넘침"); }
+async function loveForm(topic) {
+  await click("사랑과 관계");
+  await wait(() => doc().getElementById("topic_id"), "주제 입력");
+  assert(doc().querySelectorAll("#topic_id option[value]:not([value=''])").length === 6, "여섯 주제");
+  set("topic_id", topic); set("relationship_status", "연애 중"); set("emotion", "불안");
+  set("worry", "<img src=x onerror=alert(1)>실제 개인정보 없는 테스트 고민");
+  await click("다음: 배열법 보기");
+  await click("바로 섞고 고르기");
+  await wait(() => doc().querySelectorAll(".track .pick").length === 78, "78장");
+  noOverflow("모바일 덱");
+  const picks = [...doc().querySelectorAll(".pick")];
+  assert(picks.filter(b => b.tabIndex === 0).length === 1, "덱 단일 탭 진입");
+  picks[0].focus();
+  picks[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+  assert(doc().activeElement === picks[1], "방향키 카드 이동");
+  [1, 22, 64].forEach(i => picks[i].click());
+  assert(doc().querySelectorAll(".slot.filled").length === 3, "선택 슬롯");
+  await click("카드 공개하기");
+}
+try {
+  // 단위 검증: KST 날짜 경계, 최소 저장, 손상/저장 차단, 다음 날 새 카드.
+  assert(koreaDate(new Date("2026-12-13T14:59:59Z")) === "2026-12-13", "KST 자정 이전");
+  assert(koreaDate(new Date("2026-12-13T15:00:00Z")) === "2026-12-14", "KST 자정 이후");
+  const cards = [{ card_id: "one" }, { card_id: "two" }];
+  let value = null, draws = 0, now = new Date("2026-12-13T00:00:00Z");
+  const storage = { getItem: () => value, setItem: (key, v) => { assert(key === DAILY_KEY, "저장 키"); value = v; } };
+  const store = new DailyStore(() => storage, () => now);
+  const draw = list => { draws++; return { ...list[draws % 2], orientation: "upright", worry: "저장 금지", response: "저장 금지" }; };
+  const first = store.get(cards, draw).card;
+  assert(Object.keys(JSON.parse(value)).sort().join() === "card_id,date,orientation", "최소 저장 필드");
+  assert(new DailyStore(() => storage, () => now).get(cards, draw).card.card_id === first.card_id && draws === 1, "새로고침 복원");
+  now = new Date("2026-12-13T15:00:00Z"); store.get(cards, draw); assert(draws === 2, "날짜 변경 재선택");
+  value = "broken"; const damaged = store.get(cards, draw); assert(damaged.card.date === koreaDate(now), "손상 저장 복구");
+  const blocked = new DailyStore(() => { throw new Error("blocked"); }, () => now);
+  const a = blocked.get(cards, draw); const b = blocked.get(cards, draw);
+  assert(!a.persistent && a.card.card_id === b.card.card_id, "저장 불가 메모리 유지");
+
+  // 모바일 게스트 사랑: 실제 API 요청과 결과, 주제, 개인정보 미저장.
+  localStorage.removeItem("tarot.profile.v1"); localStorage.removeItem(DAILY_KEY);
+  await load(); await click("바로 타로 보기"); await loveForm("breakup");
+  await wait(() => doc().querySelector(".result[data-kind='love']"), "게스트 결과");
+  const req = requests.at(-1);
+  assert(req.url === "/api/reading/guest/love" && !("profile" in req.body), "게스트 API와 프로필 없음");
+  assert(req.body.topic_id === "breakup", "주제 전달");
+  const resultCards = [...doc().querySelectorAll(".reading-card")];
+  assert(resultCards.every((c, i) => c.dataset.cardId === req.body.cards[i].card_id && c.dataset.orientation === req.body.cards[i].orientation), "선택과 결과 일치");
+  assert(!text().includes("캐릭터인 당신"), "게스트 성향 미생성");
+  assert(!doc().querySelector("img[src='x']"), "고민 XSS 미실행");
+  assert(!localStorage.getItem("tarot.profile.v1"), "게스트 프로필 미저장");
+  noOverflow("모바일 결과");
+
+  // 공개 도중 화면 이동: 늦은 요청/결과가 현재 화면을 덮지 않는다.
+  await click("다른 상담 고르기"); await loveForm("contact");
+  const count = requests.length;
+  doc().querySelector('[data-nav="home"]').click();
+  await pause(1800);
+  assert(!doc().querySelector(".result") && requests.length === count, "이탈한 리딩 요청 취소");
+
+  // 오늘의 카드 반복·새로고침. 입력/프로필을 보내지 않고 같은 카드 유지.
+  await click("오늘의 카드 보기"); await click("오늘의 카드 펼치기");
+  await wait(() => doc().querySelector(".result[data-kind='comfort']"), "오늘 결과");
+  const dailyCard = requests.at(-1).body.cards[0];
+  assert(requests.at(-1).url === "/api/reading/guest/daily", "오늘 전용 경로");
+  assert(!("situation" in requests.at(-1).body) && !("profile" in requests.at(-1).body), "오늘 최소 입력");
+  assert(text().includes("AI를 호출하지 않아요"), "오늘 출처 표시");
+  assert(![...doc().querySelectorAll("button")].some(x => x.textContent.includes("새로운 리딩 시작")), "오늘 재추첨 유도 없음");
+  await load(); await click("오늘의 연애 타로"); await click("오늘의 카드 다시 보기");
+  await wait(() => doc().querySelector(".result"), "오늘 복원 결과");
+  assert(JSON.stringify(requests.at(-1).body.cards[0]) === JSON.stringify(dailyCard), "오늘 새로고침 카드 유지");
+  assert(!JSON.stringify(localStorage).includes("테스트 고민"), "고민 영구 저장 없음");
+
+  // 손상된 프로필은 안내하고 명시적으로 게스트를 선택한다. 원본은 보존한다.
+  localStorage.setItem("tarot.profile.v1", "{broken"); await load();
+  await wait(() => text().includes("프로필 저장 문제"), "손상 프로필 안내");
+  await click("바로 타로 보기"); await click("마음의 위로");
+  await wait(() => doc().getElementById("emotion"), "손상 프로필 이후 게스트 폼");
+  assert(localStorage.getItem("tarot.profile.v1") === "{broken", "손상 프로필 보존");
+
+  // 캐릭터 공유 8종 실제 이미지 생성과 개인정보 허용 목록.
+  const characters = (await (await fetch("/api/characters")).json()).characters;
+  for (const c of characters) {
+    const dirty = { ...c, worry: "공유 금지", relationship_profile: { private: true }, scores: "공유 금지" };
+    assert(Object.keys(publicCharacter(dirty)).sort().join() === "image,name,tagline", "공유 허용 목록");
+    const blob = await characterImage(dirty);
+    assert(blob.type === "image/png" && blob.size > 10000, "8종 공유 PNG");
+  }
+  const profile = { type_code: "DTN", character_id: "character:sun", tendency_scores: { E: { D: 7, G: 0 }, R: { T: 7, I: 0 }, X: { N: 7, C: 0 } }, test_version: "tt-2.0.0", activity_preferences: [] };
+  localStorage.setItem("tarot.profile.v1", JSON.stringify(profile));
+  frame.style.width = "1280px"; await load();
+  await wait(() => text().includes("나의 연애 타로 홈"), "기존 사용자 자동 홈");
+  noOverflow("데스크톱 홈");
+  await click("내 프로필 관리"); await click("캐릭터 공유 이미지 만들기");
+  await wait(() => doc().querySelector("a[download]"), "공유 다운로드 링크");
+  assert(doc().querySelector("a[download]").href.startsWith("blob:"), "브라우저 내 공유 이미지");
+  noOverflow("데스크톱 공유");
+} catch (e) { failures.push(e.stack || String(e)); }
+const report = { name: "guest", ok: !failures.length, failures };
+document.getElementById("result").textContent = JSON.stringify(report);
+await fetch("/__report__/guest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) });
+</script>

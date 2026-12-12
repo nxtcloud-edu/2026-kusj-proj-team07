@@ -279,3 +279,21 @@ textarea { min-height: 104px; resize: vertical; }
   .course-steps li { grid-template-columns: 1fr; gap: var(--sp-1); }
   .course-steps li > div:last-child { text-align: left; }
 }
+
+/* 고른 카드가 배열 자리에 놓인 상태와 상세 읽기 */
+.slot .card-back-face { width: 42px; height: 72px; margin: 8px auto; }
+.slot.filled { animation: settle .2s ease-out; }
+@keyframes settle { from { opacity: .4; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
+.sheet summary { color: var(--paper-ink); }
+.reading-card > div, .topic-body { min-width: 0; overflow-wrap: anywhere; }
+.track { border-radius: var(--r-l); background: radial-gradient(ellipse, #28352e 0, #171e22 80%); }
+@media (max-width: 600px) { .hero-fan { height: 210px; } .hero-fan img { width: 100px; } }
+
+.daily-back { width: 120px; height: 207px; margin: 24px auto; }
+
+.share-preview img { width: min(100%, 320px); height: auto; display: block; margin: 16px auto; border-radius: 12px; }
+
+.track { scrollbar-width: thin; scrollbar-color: #b8a576 #19252a; }
+.slot .btn { padding: 8px; min-height: 44px; white-space: nowrap; }
+@media (max-width: 600px) { .track .pick { margin-right: -26px; } .slot { padding: 8px; } }

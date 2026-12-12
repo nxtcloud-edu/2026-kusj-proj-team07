@@ -25,7 +25,7 @@
     const w = frame.contentWindow;
     w.confirm = () => true;
     const realFetch = w.fetch.bind(w);
-    w.fetch = (url, opts) => { if (String(url).startsWith("/api/reading/")) requests.push({ url: String(url), body: JSON.parse(opts.body) }); return realFetch(url, opts); };
+    w.fetch = (url, opts) => { if (opts?.method === "POST" && String(url).startsWith("/api/reading/")) requests.push({ url: String(url), body: JSON.parse(opts.body) }); return realFetch(url, opts); };
   }
   const PROFILE = (code, char, scores, prefs = []) => ({ type_code: code, character_id: "character:" + char, tendency_scores: scores, test_version: "tt-2.0.0", activity_preferences: prefs });
   const SUN = PROFILE("DTN", "sun", { E: { D: 7, G: 0 }, R: { T: 5, I: 2 }, X: { N: 6, C: 1 } });
@@ -90,7 +90,7 @@
     await waitFor(() => doc().getElementById("question").value.length > 0, "질문 예시 채우기");
     setValue("question", "서운한 마음을 어떻게 꺼내면 좋을까?");
     await click("다음: 배열법 보기");
-    await waitFor(() => text().includes("현재 관계와 나의 마음") && text().includes("마주하고 있는 어려움") && text().includes("앞으로 나아갈 방향"), "사랑 배열법 위치");
+    await waitFor(() => text().includes("현재의 마음") && text().includes("돌아볼 지점") && text().includes("선택할 방향"), "사랑 배열법 위치");
 
     // 선택 취소와 다시 섞기
     await click("덱 준비하기");

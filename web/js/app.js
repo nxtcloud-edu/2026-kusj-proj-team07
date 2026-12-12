@@ -1,11 +1,13 @@
+import { shareControls } from "/js/share.js";
 import { ProfileStore, ProfileStoreError, MAX_SAVE_RETRIES, CURRENT_TEST_VERSION } from "/js/profile_store.js";
 import { h, render, notice, api, characterCard, characterHero, axisBars, cardImage } from "/js/dom.js";
 import * as data from "/js/data.js";
-import { setupReading, openReading } from "/js/reading.js";
+import { setupReading, openReading, cancelReading, openDaily } from "/js/reading.js";
 import { setupProfile, showProfile, openDeepProfile } from "/js/profile_page.js";
 
 const store = new ProfileStore(() => window.localStorage);
 
+let guest = false;
 const state = {
   questionnaire: null,
   answers: {},        // { q01: "a", ... }
@@ -17,7 +19,7 @@ const state = {
 };
 
 document.querySelectorAll("[data-nav]").forEach((b) =>
-  b.addEventListener("click", () => (b.dataset.nav === "profile" ? showProfile() : showHome())));
+  b.addEventListener("click", () => { cancelReading(); return b.dataset.nav === "profile" ? showProfile() : showHome(); }));
 
 async function loadQuestionnaire() {
   if (state.questionnaire) return state.questionnaire;
@@ -27,15 +29,18 @@ async function loadQuestionnaire() {
 
 // ---------- 랜딩 ----------
 function showIntro(message) {
+  cancelReading();
   const fan = h("div", { class: "hero-fan", "aria-hidden": "true" });
   render(h("section", { class: "page wide" },
     h("div", { class: "hero" },
       h("div", {},
         h("div", { class: "eyebrow" }, "Love Arcana"),
         h("h1", {}, "카드 한 장으로 시작하는, 나와 관계에 대한 대화"),
-        h("p", { class: "lead" }, "21개의 질문으로 나의 연애 성향을 먼저 알아보고, 그다음부터는 지금의 고민에 맞춰 카드를 직접 뽑아 상담을 받아요."),
+        h("p", { class: "lead" }, "지금 떠오르는 마음으로 카드를 골라 보세요. 테스트 없이 시작하거나, 나의 연애 성향을 알아본 뒤 더 나다운 이야기를 이어갈 수 있어요."),
+        h("button", { class: "btn ghost", onclick: openDaily }, "오늘의 연애 타로 · 한 장 뽑기"),
         message ? notice("info", message) : null,
-        h("div", { class: "row" }, h("button", { class: "btn primary", onclick: () => startTest("first") }, "테스트 시작하기")),
+        h("div", { class: "row" }, h("button", { class: "btn primary", onclick: showGuestHome }, "바로 타로 보기"),
+          h("button", { class: "btn", onclick: () => startTest("first") }, "테스트 시작하기 · 나의 연애 타로 캐릭터")),
         h("p", { class: "muted", style: { marginTop: "12px" } }, "약 4분 · 연애 경험이 없어도 '만약 ~라면'을 떠올리며 답할 수 있어요 · 결과는 이 브라우저에만 저장돼요")),
       fan),
     h("div", { class: "steps" },
@@ -52,6 +57,8 @@ function showIntro(message) {
 
 // ---------- 성향 테스트 ----------
 async function startTest(mode) {
+  cancelReading();
+  guest = false;
   state.mode = mode;
   state.answers = {};
   state.index = 0;
@@ -131,6 +138,7 @@ function showResult(errorText) {
     h("div", { class: "stack" },
       h("div", {}, h("h3", {}, "관계에서 드러날 수 있는 장점"), h("p", {}, p.character.strength)),
       h("div", {}, h("h3", {}, "함께 돌아볼 수 있는 관점"), h("p", {}, p.character.tip))),
+    shareControls(p.character),
     notice("info", p.disclaimer),
     errorText ? notice("error", errorText) : null,
     h("div", { class: "row" },
@@ -180,6 +188,8 @@ const TOPICS = [
 ];
 
 async function showHome(message) {
+  cancelReading();
+  if (guest) { showGuestHome(); return; }
   let profile;
   try {
     profile = store.load();
@@ -205,6 +215,7 @@ async function showHome(message) {
     h("h1", {}, "오늘은 어떤 이야기를 꺼내 볼까요?"),
     characterCard(character, "나의 기본 캐릭터"),
     legacy ? notice("info", "이전 15문항 검사로 만든 프로필이에요. 그대로 계속 쓸 수 있고, 21문항으로 늘어난 새 검사를 해 볼 수도 있어요.") : null,
+    dailyEntry(),
     h("div", { class: "topics" }, TOPICS.map((t) =>
       h("button", { class: "topic", type: "button", onclick: () => openReading(t.kind), "aria-label": `${t.title} 상담 시작` },
         h("div", { class: "topic-art" }, h("img", { src: t.card, alt: "", loading: "lazy", width: "360", height: "621" })),
@@ -235,7 +246,27 @@ function resetProfile() {
 }
 
 // ---------- 시작 ----------
-const ctx = { store, showHome, showIntro, startTest, resetProfile };
+function dailyEntry() {
+  return h("div", { class: "profile-strip" }, h("div", { class: "symbol", "aria-hidden": "true" }, "✶"),
+    h("div", {}, h("strong", {}, "오늘의 연애 타로"), h("div", { class: "muted" }, "하루 한 장, 지금의 관계를 위한 작은 힌트")),
+    h("button", { class: "btn", onclick: openDaily }, "오늘의 카드 보기"));
+}
+function showGuestHome() {
+  cancelReading();
+  // 사용자가 명시적으로 선택한 게스트 모드. 손상된 프로필은 삭제하지 않는다.
+  guest = true;
+  render(h("section", { class: "page wide" },
+    h("div", { class: "eyebrow" }, "지금의 마음에서 시작하기"),
+    h("h1", {}, "어떤 이야기를 꺼내 볼까요?"),
+    h("p", { class: "lead" }, "성향 정보 없이, 고른 카드와 지금의 상황만으로 함께 살펴봐요."),
+    dailyEntry(),
+    h("div", { class: "topics" }, TOPICS.map(t => h("button", { class: "topic", onclick: () => openReading(t.kind), "aria-label": `${t.title} 상담 시작` },
+      h("div", { class: "topic-art" }, h("img", { src: t.card, alt: "", width: 360, height: 621 })),
+      h("div", { class: "topic-body" }, h("h3", {}, t.title), h("p", {}, t.desc))))),
+    h("div", { class: "row" }, h("button", { class: "btn", onclick: () => { guest = false; showHome(); } }, "내 프로필로 돌아가기"),
+      h("button", { class: "btn ghost", onclick: () => startTest("first") }, "나의 연애 타로 캐릭터 알아보기"))));
+}
+const ctx = { store, showHome, showIntro, startTest, resetProfile, showGuestHome, guestMode: () => guest };
 setupReading(ctx);
 setupProfile(ctx);
 showHome();

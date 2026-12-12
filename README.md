@@ -3,6 +3,8 @@ LOVE ARCANA: 대학생 대상 개인화 타로 연애 상담 서비스의 개발
 
 `feature/full-mvp`에서 다음 흐름이 로컬(Stub 모드)로 동작합니다.
 
+- 게스트 진입: 성향 검사 없이 타로를 이용할 수 있습니다. 사랑과 관계에는 썸·새 인연·연락/고백·이별/재회·커플·자유 질문이 있습니다.
+- 오늘의 연애 타로: 한국 시간 기준 하루 한 장을 유지하며 AI 호출 없이 카드 메시지를 제공합니다. 캐릭터 결과는 개인정보 없는 PNG로 저장할 수 있습니다.
 - 성향 테스트 `tt-2.0.0`: 21문항(3축 × 7문항, 한쪽 4번 이상이면 그 방향) → 8종 기본 타로 캐릭터. 축별 선택 수를 저장하지만 검증된 측정값으로 제시하지 않습니다. 이전 15문항 프로필(`tt-1.0.0`)도 점수 변환 없이 그대로 씁니다.
 - 심화 관계 프로필 `rp-1.0.0`(선택): 갈등 대응·정서적 욕구·관계 가치관 6문항. 건너뛰기·나중에 수정 가능, 캐릭터에 영향 없음, 답하지 않은 항목은 추론하지 않음.
 - 타로 리딩 3종: 사랑과 관계(3장), 마음의 위로(1장), 우리의 데이트(3장). 상담 입력 → 배열법 안내 → 78장 셔플(선택: 덱 나누기) → 뒷면 카드에서 직접 선택 → 순서대로 공개 → 리딩. 카드는 브라우저가 `crypto.getRandomValues`로 섞고 사용자가 고르며, 서버와 AI는 카드를 고르지 않습니다. 공개 뒤 카드와 방향은 바뀌지 않습니다.
@@ -18,12 +20,12 @@ Rider–Waite–Smith 타로(1909, 그림 Pamela Colman Smith) 78장 스캔을 W
 
 | `AI_MODE` | 동작 | 결과 표시 |
 | --- | --- | --- |
-| `stub` (기본) | 외부 AI 없이 규칙 기반 문장으로 응답 | "시연용 Stub 결과… 실제 AI가 생성한 결과가 아니에요" |
+| `stub` (기본) | 외부 AI 없이 규칙 기반 문장으로 응답 | "체험용 기본 해석… 실제 AI가 생성한 결과가 아니에요" |
 | `blocked` | 외부 AI 호출 금지, AI 단계는 실패로 처리 | "AI 결과 대신 보여 드리는 기본 결과예요" |
 | `gemini` | 실제 Gemini 호출 (별도 승인 후 사용) | "AI(Gemini)가 생성한 결과예요" |
 
 - `gemini`는 `DISABLE_EXTERNAL_AI=1`이거나 `GEMINI_API_KEY`가 없으면 자동으로 `blocked`가 됩니다.
-- 리딩 한 번에 AI 호출은 한 번이며, 응답은 구조화 스키마로 받고 서버가 카드 ID·위치·데이트 후보를 검증합니다. 검증에 실패하면 기본 리딩으로 대신합니다.
+- 리딩 한 번에 공통 AI 모듈을 한 번 실행하며(실패 시 아래 정책으로 재시도), 응답은 구조화 스키마로 받고 서버가 카드 ID·위치·데이트 후보를 검증합니다. 검증에 실패하면 기본 리딩으로 대신합니다.
 - 재시도는 공통 AI 모듈 한 곳에서만 합니다(최대 2회 시도, 백오프 포함 총 30초, 429는 재시도 안 함). 설치된 google-genai 3.8.0은 `HttpOptions.timeout`이 밀리초 단위이고, 코어는 `HttpRetryOptions(attempts=1)`로 SDK 재시도를 끕니다.
 ## 실행 (Windows PowerShell)
 
@@ -52,6 +54,9 @@ $env:AI_MODE = "stub"
 | GET | `/api/profile/deep-questions` | 심화 관계 프로필 6문항 |
 | GET | `/api/spreads`, `/api/cards`, `/api/cards/{card_id}` | 배열법, 78장 목록(그림 주소·출처 포함), 카드 한 장 |
 | POST | `/api/reading/{love,comfort,date}` | `{schema_version:"1", profile, spread_id, situation, cards:[{position, card_id, orientation}], request?}` |
+| GET | `/api/reading/topics` | 여섯 연애 주제와 배열 역할 |
+| POST | `/api/reading/guest/{love,comfort,date}` | 프로필 필드 없이 요청. 나머지 조건 검증 동일 |
+| POST | `/api/reading/guest/daily` | 한 장 카드만 전달. AI 호출 없는 오늘의 메시지 |
 | POST | `/api/service/cheer`, `/advice`, `/date` | 이전 서비스 API(호환용) |
 | GET | `/api/service/status`, `/api/service/options` | 실행 모드, 선택지 |
 
@@ -70,3 +75,8 @@ $env:AI_MODE = "stub"
 ```
 
 브라우저 검사는 설치된 Chrome 또는 Edge를 임시 프로필로 띄워 Stub 모드에서 ProfileStore, 성향 테스트(저장·복원·초기화·재검사), 리딩 흐름을 확인합니다. 리딩 흐름 검사는 필수 입력, 셔플·덱 나누기·선택 취소·다시 섞기, 공개한 카드와 요청·결과 카드의 ID·방향 일치, 역방향 그림 회전, 위로 방식별 메시지, 위기 안내, 데이트 예산·시간 준수와 빈 결과, 활동 선호·심화 프로필 수정의 다음 요청 반영, 손상된 프로필 안내를 다룹니다. 실제 연결 검사 `scripts/live_gemini_check.py`는 유료 호출이 가능한 수동 도구이며 자동 검사에 포함되지 않습니다.
+
+
+최근 로컬 개선의 API 예시, 검증 범위와 미검증 항목은 [로컬 완료 기록](docs/LOCAL_COMPLETION.md)을 참고하세요.
+오늘의 카드는 `tarot.daily.v1`에 날짜·카드 ID·방향만 저장하며 저장소가 차단되면 현재 페이지 메모리만 사용합니다.
+브라우저 검사에는 `guest` 검사(390px/1280px, KST 날짜·저장 오류, 공유 PNG 8종, 게스트·주제·이탈 흐름)도 포함됩니다.

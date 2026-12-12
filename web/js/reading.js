@@ -2,12 +2,18 @@
 // 카드는 브라우저에서 무작위로 섞이고 사용자가 고른다. 서버와 AI는 카드를 고르지 않는다.
 // 고민과 결과는 이 페이지의 메모리에만 두고 저장하지 않는다.
 import { h, render, notice, postJson, loadingPanel, sourceBadge, cardImage, cardBack, sleep } from "/js/dom.js";
+import { DailyStore, koreaDate } from "/js/daily_store.js";
 import * as data from "/js/data.js";
 
 const AI_TIMEOUT_MS = 45000; // 서버의 AI 최대 대기(잠정 30초)보다 길게
 let ctx = null;
 const R = { kind: null, spread: null, inputs: {}, deck: [], shuffles: 0, cut: false, picked: [], locked: false, cards: null };
 const resultCache = new Map();
+const dailyStore = new DailyStore();
+let epoch = 0;
+let pending = false;
+export function cancelReading() { epoch++; pending = false; R.inputs = {}; resultCache.clear(); }
+
 
 export function setupReading(c) { ctx = c; }
 
@@ -25,13 +31,12 @@ export function shuffleInPlace(arr) {
 
 function loadProfile() {
   try {
-    const p = ctx.store.load();
-    if (!p) { ctx.showIntro("먼저 성향 테스트로 프로필을 만들어 주세요."); return null; }
-    return p;
+    if (ctx.guestMode()) return null;
+    return ctx.store.load();
   } catch (e) {
     render(h("section", { class: "page" }, h("h2", {}, "프로필을 불러오지 못했어요"), notice("error", "저장된 프로필을 읽을 수 없어요. (프로필 저장 문제)"),
-      h("div", { class: "row" }, h("button", { class: "btn primary", onclick: () => ctx.startTest("first") }, "성향 테스트 다시 하기"))));
-    return null;
+      h("div", { class: "row" }, h("button", { class: "btn primary", onclick: () => ctx.startTest("first") }, "성향 테스트 다시 하기"), h("button", { class: "btn", onclick: ctx.showGuestHome }, "프로필 없이 이용하기"))));
+    return undefined;
   }
 }
 
@@ -82,22 +87,43 @@ const INTRO = {
 export async function openReading(kind, errorText) {
   if (typeof errorText !== "string") errorText = null;
   const profile = loadProfile();
-  if (!profile) return;
-  let opts, acts, spreads, status;
-  try { [opts, acts, spreads, status] = await Promise.all([data.serviceOptions(), data.activityOptions(), data.spreads(), data.aiStatus()]); }
-  catch (e) { render(h("section", { class: "page" }, h("h2", {}, "상담을 준비하지 못했어요"), notice("error", "서버가 켜져 있는지 확인해 주세요."))); return; }
+  if (profile === undefined) return;
+  const token = ++epoch;
+  pending = false;
+  R.daily = false;
+  let opts, acts, spreads, status, topics;
+  try { [opts, acts, spreads, status, topics] = await Promise.all([data.serviceOptions(), data.activityOptions(), data.spreads(), data.aiStatus(), data.readingTopics()]); }
+  catch (e) { if (token !== epoch) return; render(h("section", { class: "page" }, h("h2", {}, "상담을 준비하지 못했어요"), notice("error", "서버가 켜져 있는지 확인해 주세요."))); return; }
+  if (token !== epoch) return;
   R.kind = kind;
   R.spread = spreads.spreads[kind];
   const v = (R.inputs[kind] ||= {});
   const fields = [];
   if (kind === "love") {
+    const topic = topics.topics.find(t => t.id === (v.topic_id || "free"));
+    R.topic = topic;
+    R.spread = { ...R.spread, name_ko: topic.name_ko, intro: topic.question, positions: topic.positions };
+    const topicHelp = h("p", { class: "hint" }, topic.question);
+    const suggestions = h("div", { class: "suggestions", "aria-label": "질문 예시" });
+    const updateSuggestions = t => suggestions.replaceChildren(...[t.question, ...QUESTION_IDEAS.slice(0, 2)].map(idea => h("button", { class: "suggestion", type: "button", onclick: () => { q.value = idea; q.focus(); } }, idea)));
+    const choose = selectField("topic_id", "어떤 이야기가 궁금한가요?", topics.topics, topic.id, "주제 선택", true);
+    choose.querySelector('option[value=""]').remove();
+    choose.querySelector("select").addEventListener("change", ev => {
+      const t = topics.topics.find(t => t.id === ev.target.value);
+      if (!t) return;
+      v.topic_id = t.id; R.topic = t;
+      R.spread = { ...spreads.spreads.love, name_ko: t.name_ko, intro: t.question, positions: t.positions };
+      topicHelp.textContent = t.question; q.placeholder = t.question; updateSuggestions(t);
+    });
+    fields.push(choose, topicHelp);
     const q = h("input", { id: "question", type: "text", maxlength: "200", placeholder: "예: 서운한 마음을 어떻게 꺼내면 좋을까?" });
     q.value = v.question || "";
+    q.placeholder = topic.question;
+    updateSuggestions(topic);
     fields.push(selectField("relationship_status", "관계 상태", opts.relationship_statuses, v.relationship_status, "선택해 주세요", true),
       selectField("emotion", "지금의 감정", opts.emotions, v.emotion, "선택해 주세요", true),
       h("div", { class: "field" }, h("label", { class: "field-label", for: "question" }, "카드에게 묻고 싶은 질문", h("span", { class: "opt" }, "선택")), q,
-        h("div", { class: "suggestions", "aria-label": "질문 예시" }, QUESTION_IDEAS.map((idea) =>
-          h("button", { class: "suggestion", type: "button", onclick: () => { q.value = idea; q.focus(); } }, idea))),
+        suggestions,
         h("span", { class: "hint" }, "'그 사람이 나를 좋아할까?'처럼 상대의 마음을 맞히는 질문보다, 내가 할 수 있는 것에 대한 질문이 리딩에 더 잘 맞아요.")),
       textArea("worry", "지금 상황을 조금 더 알려 주세요", v.worry, opts.worry_max_length, "예: 요즘 연락이 줄어서 서운한데, 먼저 말을 꺼내기가 망설여져요."));
   } else if (kind === "comfort") {
@@ -133,7 +159,7 @@ function submitIntake(kind, form, opts) {
   const v = R.inputs[kind];
   const problems = [];
   if (kind === "love") {
-    Object.assign(v, { relationship_status: val("relationship_status"), emotion: val("emotion"), question: val("question").trim(), worry: val("worry") });
+    Object.assign(v, { topic_id: val("topic_id") || "free", relationship_status: val("relationship_status"), emotion: val("emotion"), question: val("question").trim(), worry: val("worry") });
     if (!v.relationship_status) problems.push("관계 상태");
     if (!v.emotion) problems.push("지금의 감정");
   } else if (kind === "comfort") {
@@ -163,19 +189,27 @@ function spreadIntro() {
     notice("info", "78장의 덱을 직접 섞고, 펼쳐진 카드에서 마음이 가는 카드를 골라요. 섞을 때마다 각 카드의 방향(정방향·역방향)도 절반의 확률로 새로 정해져요. 카드는 무작위이며, AI나 서버가 대신 고르지 않아요."),
     h("div", { class: "row" },
       h("button", { class: "btn primary", onclick: prepareDeck }, "덱 준비하기"),
+      h("button", { class: "btn", onclick: () => prepareDeck(true) }, "바로 섞고 고르기"),
       h("button", { class: "btn ghost", onclick: () => openReading(R.kind) }, "입력 고치기"))));
 }
 
-async function prepareDeck() {
+async function prepareDeck(quick = false) {
+  const token = epoch;
   let list;
   try { list = (await data.cardList()).cards; } catch (e) {
     render(h("section", { class: "page" }, h("h2", {}, "카드를 불러오지 못했어요"), notice("error", "잠시 뒤 다시 시도해 주세요."),
       h("div", { class: "row" }, h("button", { class: "btn", onclick: prepareDeck }, "다시 시도"))));
     return;
   }
+  if (token !== epoch) return;
   R.deck = list.map((c) => ({ ...c, orientation: "upright" }));
   R.shuffles = 0; R.cut = false; R.picked = []; R.locked = false; R.cards = null;
-  shuffleStage();
+  if (quick === true) { randomizeDeck(); pickStage(); } else shuffleStage();
+}
+function randomizeDeck() {
+  shuffleInPlace(R.deck);
+  for (const c of R.deck) c.orientation = randInt(2) ? "reversed" : "upright";
+  R.shuffles += 1;
 }
 
 function shuffleStage(message) {
@@ -184,9 +218,7 @@ function shuffleStage(message) {
   const spreadBtn = h("button", { class: "btn primary", disabled: R.shuffles ? false : "disabled", onclick: () => pickStage() }, "카드 펼치기");
   const cutBtn = h("button", { class: "btn", disabled: R.shuffles ? false : "disabled" }, "덱 나누기");
   const doShuffle = async () => {
-    shuffleInPlace(R.deck);
-    for (const c of R.deck) c.orientation = randInt(2) === 1 ? "reversed" : "upright";
-    R.shuffles += 1;
+    randomizeDeck();
     deck.classList.remove("shuffling"); void deck.offsetWidth; deck.classList.add("shuffling");
     count.textContent = `${R.shuffles}번 섞었어요${R.cut ? " · 덱을 나눴어요" : ""}`;
     spreadBtn.disabled = false;
@@ -221,6 +253,15 @@ function pickStage() {
   const revealBtn = h("button", { class: "btn primary", disabled: "disabled", onclick: () => revealStage() }, "카드 공개하기");
   const buttons = R.deck.map((c, i) => {
     const b = h("button", { class: "pick", type: "button", "aria-label": `${i + 1}번째 카드`, "aria-pressed": "false" }, cardBack());
+    b.tabIndex = i === 0 ? 0 : -1;
+    b.addEventListener("keydown", ev => {
+      const offset = { ArrowRight: 1, ArrowLeft: -1, Home: -i, End: R.deck.length - 1 - i }[ev.key];
+      if (offset === undefined) return;
+      ev.preventDefault();
+      const next = buttons[(i + offset + buttons.length) % buttons.length];
+      buttons.forEach(x => x.tabIndex = -1); next.tabIndex = 0; next.focus();
+      next.scrollIntoView({ block: "nearest", inline: "center" });
+    });
     b.addEventListener("click", () => toggle(i));
     return b;
   });
@@ -238,7 +279,7 @@ function pickStage() {
       return h("div", { class: "slot" + (idx !== undefined ? " filled" : "") },
         h("span", { class: "slot-name" }, `${k + 1}. ${p.name_ko}`),
         idx !== undefined
-          ? [h("div", {}, `${idx + 1}번째 카드`), h("button", { class: "btn ghost", type: "button", onclick: () => toggle(idx) }, "선택 취소")]
+          ? [cardBack(), h("div", {}, `${idx + 1}번째 카드`), h("button", { class: "btn ghost", type: "button", "aria-label": `${k + 1}번 자리 선택 취소`, onclick: () => toggle(idx) }, "취소")]
           : h("div", { class: "muted" }, "비어 있어요"));
     }));
     revealBtn.disabled = left !== 0;
@@ -253,11 +294,11 @@ function pickStage() {
   render(h("section", { class: "page wide" },
     h("div", { class: "eyebrow" }, R.spread.name_ko),
     h("h1", {}, `마음이 가는 카드 ${need}장을 골라 주세요`),
-    h("p", { class: "muted" }, "옆으로 넘기며 78장 가운데 고를 수 있어요. 고른 순서대로 배열 자리에 놓이고, 공개하기 전까지는 선택을 취소할 수 있어요."),
+    h("p", { class: "muted" }, "옆으로 넘기거나 키보드 좌우 방향키로 78장 가운데 골라요. Enter로 선택해요. 고른 순서대로 배열 자리에 놓이고, 공개하기 전까지는 선택을 취소할 수 있어요."),
     h("div", { class: "track", role: "group", "aria-label": "펼쳐진 덱" }, buttons),
     status, slots,
     h("div", { class: "row" }, revealBtn,
-      h("button", { class: "btn ghost", onclick: () => { if (window.confirm("다시 섞으면 지금 고른 카드는 사라지고 새로운 리딩으로 시작해요. 다시 섞을까요?")) { R.picked = []; shuffleStage("새로운 리딩으로 다시 섞어요."); } } }, "다시 섞기"))));
+      h("button", { class: "btn ghost", onclick: () => { if (window.confirm("다시 섞으면 지금 고른 카드는 사라지고 새로운 리딩으로 시작해요. 다시 섞을까요?")) { R.picked = []; R.shuffles = 0; R.cut = false; shuffleStage("새로운 리딩으로 다시 섞어요."); } } }, "다시 섞기"))));
   update();
 }
 // ---------- 공개 ----------
@@ -267,6 +308,7 @@ const cardAlt = (name, ori) => `${name} 카드 그림${ori === "reversed" ? " (�
 
 async function revealStage() {
   if (R.locked || R.picked.length !== R.spread.positions.length) return;
+  const token = epoch;
   R.locked = true;
   R.cards = R.picked.map((i, k) => ({ position: k + 1, card_id: R.deck[i].card_id, orientation: R.deck[i].orientation }));
   const items = R.cards.map((sel, k) => {
@@ -289,14 +331,16 @@ async function revealStage() {
     h("div", { class: "spread-row", style: { "--n": String(items.length) } }, items.map((x) => x.el)),
     status, below));
   for (const x of items) {
-    await sleep(450);
+    await sleep(matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200);
+    if (token !== epoch) return;
     x.el.classList.add("flipped");
-    await sleep(500);
+    await sleep(matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 350);
+    if (token !== epoch) return;
     x.caption.replaceChildren(h("div", { class: "card-title" }, x.c.name_ko),
       h("div", { class: "ori" + (x.sel.orientation === "reversed" ? " reversed" : "") }, ORI_KO[x.sel.orientation]));
   }
   status.textContent = "모든 카드를 공개했어요. 카드의 이야기를 엮고 있어요.";
-  await sleep(400);
+  if (token !== epoch) return;
   requestReading(below);
 }
 
@@ -312,7 +356,8 @@ function buildPayload(profile) {
     if (v.comfort_style) situation.comfort_style = v.comfort_style;
   }
   if (R.kind !== "date" && v.worry && v.worry.trim()) situation.worry = v.worry.trim();
-  const body = { schema_version: "1", profile, spread_id: R.spread.id, situation, cards: R.cards };
+  const body = { schema_version: "1", ...(profile ? { profile } : {}), spread_id: R.spread.id, situation, cards: R.cards };
+  if (R.kind === "love") body.topic_id = v.topic_id || "free";
   if (R.kind === "date") {
     body.request = {
       budget_krw: Number(v.budget_krw), time_min: Number(v.time_min),
@@ -332,19 +377,25 @@ function profileProblem(message) {
 }
 
 async function requestReading(slot) {
-  const profile = loadProfile();
-  if (!profile) return;
-  const body = buildPayload(profile);
+  if (pending) return;
+  const token = epoch;
+  const profile = R.daily ? null : loadProfile();
+  if (profile === undefined) return;
+  if (R.daily && dailyStore.memory?.date !== koreaDate()) { openDaily(); return; }
+  const body = R.daily ? { schema_version: "1", spread_id: "comfort_one", cards: R.cards } : buildPayload(profile);
   const key = JSON.stringify(body);
   if (resultCache.has(key)) { showResult(resultCache.get(key)); return; }
   const target = slot || h("div", {});
   if (!slot) render(h("section", { class: "page" }, h("h1", {}, "리딩을 준비하고 있어요"), target));
-  target.replaceChildren(loadingPanel("카드와 나의 성향을 함께 읽고 있어요…"));
+  target.replaceChildren(loadingPanel("카드와 지금의 이야기를 함께 읽고 있어요…"));
   let r;
-  try { r = await postJson(`/api/reading/${R.kind}`, body, AI_TIMEOUT_MS); }
+  pending = true;
+  try { r = await postJson(`/api/reading/${profile ? "" : "guest/"}${R.daily ? "daily" : R.kind}`, body, AI_TIMEOUT_MS); }
   catch (e) { r = { ok: false, status: 0, body: null }; }
+  if (token !== epoch) return;
+  pending = false;
   if (r.ok && r.body?.success) {
-    if (!r.body.fallback_used) resultCache.set(key, r.body);
+    if (!r.body.fallback_used) { if (resultCache.size >= 5) resultCache.delete(resultCache.keys().next().value); resultCache.set(key, r.body); }
     showResult(r.body);
     return;
   }
@@ -370,27 +421,33 @@ function showResult(body) {
   if (body.error?.code === "NO_MATCH") return showNoMatch(body);
   const rd = body.reading;
   const parts = [readingCards(body)];
-  if (rd.connection) parts.push(section("카드 사이의 흐름", h("p", {}, rd.connection)));
-  if (body.kind === "comfort") {
-    if (rd.message) parts.unshift(section("지금 나에게 필요한 메시지", h("p", { class: "quote" }, rd.message)));
-    parts.push(section("종합 리딩", h("p", {}, rd.synthesis)));
-    if (rd.small_action) parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
+  if (body.daily) {
+    parts.push(section("오늘 생각해 볼 관계 메시지", h("p", {}, rd.message)));
+    parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
   } else {
-    parts.push(section("종합 리딩", h("p", {}, rd.synthesis)));
+    if (rd.connection) parts.push(section("카드 사이의 흐름", h("p", {}, rd.connection)));
+    if (body.kind === "comfort") {
+      if (rd.message) parts.unshift(section("지금 나에게 필요한 메시지", h("p", { class: "quote" }, rd.message)));
+      parts.push(section("종합 리딩", h("p", {}, rd.synthesis)));
+      if (rd.small_action) parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
+    } else {
+      parts.push(section("종합 리딩", h("p", {}, rd.synthesis)));
+    }
+    if (body.kind === "date" && body.date) parts.push(...dateSections(body.date));
+    parts.push(section("다른 시각으로 보기", h("p", {}, rd.perspective)));
+    parts.push(section(body.kind === "date" ? "함께 해 보면 좋은 것" : "해 볼 수 있는 일", list(rd.actions)));
+    if (rd.conversation_examples?.length) {
+      parts.push(section("이렇게 말을 꺼내 볼 수 있어요", h("div", { class: "stack" }, rd.conversation_examples.map((t) => h("p", { class: "example" }, t)))));
+    }
+    if (body.kind === "date" && body.date?.conversation_topics?.length) parts.push(section("함께 나눌 이야기", list(body.date.conversation_topics)));
+    parts.push(section("스스로에게 묻기", list(rd.reflection_questions)));
   }
-  if (body.kind === "date" && body.date) parts.push(...dateSections(body.date));
-  parts.push(section("다른 시각으로 보기", h("p", {}, rd.perspective)));
-  parts.push(section(body.kind === "date" ? "함께 해 보면 좋은 것" : "해 볼 수 있는 일", list(rd.actions)));
-  if (rd.conversation_examples?.length) {
-    parts.push(section("이렇게 말을 꺼내 볼 수 있어요", h("div", { class: "stack" }, rd.conversation_examples.map((t) => h("p", { class: "example" }, t)))));
-  }
-  if (body.kind === "date" && body.date?.conversation_topics?.length) parts.push(section("함께 나눌 이야기", list(body.date.conversation_topics)));
-  parts.push(section("스스로에게 묻기", list(rd.reflection_questions)));
   render(h("section", { class: "page wide result", "data-kind": body.kind },
     h("div", { class: "eyebrow" }, eyebrowText(body.kind, body)),
     h("h1", {}, rd.title),
     sourceBadge(body),
     body.fallback_used ? notice("warn", body.error?.message || "AI 해석을 받지 못해 기본 리딩을 보여 드려요.") : null,
+    body.daily ? notice("info", R.dailyNotice) : null,
     h("p", { class: "lead" }, rd.summary),
     h("article", { class: "sheet" }, parts),
     resultFooter(body)));
@@ -416,7 +473,7 @@ function readingCards(body) {
         h("div", { class: "pos" }, `${c.position}. ${c.position_name}`),
         h("h3", {}, `${c.name_ko} · ${c.orientation_ko}`),
         r.symbol ? h("p", { class: "muted" }, r.symbol) : null,
-        h("p", {}, r.interpretation || c.meaning)));
+        h("details", {}, h("summary", {}, "해석 자세히 보기"), h("p", {}, r.interpretation || c.meaning))));
   })));
 }
 
@@ -424,7 +481,8 @@ function resultFooter(body) {
   return h("div", {},
     h("p", { class: "muted", style: { marginTop: "var(--sp-5)" } }, body.disclaimer),
     h("div", { class: "row" },
-      h("button", { class: "btn primary", onclick: () => openReading(body.kind) }, "새로운 리딩 시작하기"),
+      body.daily ? null : h("button", { class: "btn primary", onclick: () => openReading(body.kind) }, "새로운 리딩 시작하기"),
+      !body.base_character ? h("button", { class: "btn", onclick: () => ctx.startTest("first") }, "나의 연애 타로 캐릭터 알아보기") : null,
       h("button", { class: "btn", onclick: () => ctx.showHome() }, "다른 상담 고르기")));
 }
 // 비용과 시간은 서버가 카탈로그에서 다시 읽은 값이다(AI가 만든 숫자를 쓰지 않는다).
@@ -453,14 +511,14 @@ function dateSections(d) {
     h("p", { class: "muted" }, `조건: 1인당 ${won(d.budget_krw)} 이하 · ${fmtMin(d.time_min)} 이내(이동 포함)`),
     courseBlock(d.course)));
   if (d.picks?.length) {
-    out.push(section("카드와 어울리는 활동", h("div", { class: "reading-cards" }, d.picks.map((p) =>
+    out.push(section("카드와 어울리는 활동", h("p", { class: "muted" }, "위 코스의 활동과 카드를 연결했어요. 같은 활동에 여러 카드의 관점이 담길 수 있으며, 별도 활동이나 추가 비용이 아니에요."), h("div", { class: "reading-cards" }, d.picks.map((p) =>
       h("div", { class: "pick-reason" },
         h("div", { class: "pos" }, `${p.position}. ${p.position_name} · ${p.card_name_ko}(${p.orientation_ko})`),
         h("h3", {}, p.activity.name_ko),
         h("p", { class: "muted" }, `${won(p.activity.cost_per_person_krw)} · ${fmtMin(p.activity.duration_min)}`),
         h("p", {}, p.reason))))));
   }
-  if (d.alternatives?.length) out.push(section("다른 선택지", d.alternatives.map((c) => courseBlock(c))));
+  if (d.alternatives?.length) out.push(h("details", {}, h("summary", {}, "다른 코스도 보기"), d.alternatives.map((c) => courseBlock(c))));
   out.push(h("p", { class: "muted" }, d.notice));
   return out;
 }
@@ -494,4 +552,30 @@ function showSafety(body) {
         x.note ? h("span", { class: "muted" }, ` · ${x.note}`) : null)))),
     h("p", { class: "muted" }, "이번에는 카드 해석을 하지 않았어요. 마음이 조금 가라앉은 뒤에 언제든 다시 찾아와 주세요."),
     h("div", { class: "row" }, h("button", { class: "btn", onclick: () => ctx.showHome() }, "홈으로"))));
+}
+
+export async function openDaily() {
+  cancelReading();
+  const token = epoch;
+  render(loadingPanel("오늘의 카드를 준비하고 있어요…"));
+  try {
+    const [cards, spreadData] = await Promise.all([data.cardList(), data.spreads()]);
+    if (token !== epoch) return;
+    R.kind = "comfort"; R.daily = true; R.spread = spreadData.spreads.comfort;
+    const daily = dailyStore.get(cards.cards, list => ({ ...list[randInt(list.length)], orientation: randInt(2) ? "upright" : "reversed" }));
+    R.cards = [{ position: 1, card_id: daily.card.card_id, orientation: daily.card.orientation }];
+    R.dailyNotice = `${daily.card.date} · 한국 시간 자정 기준. ` + (daily.persistent ? "같은 브라우저에서는 오늘의 카드가 유지돼요." : "저장소를 사용할 수 없어 이 화면을 닫기 전까지만 카드가 유지돼요.");
+    render(h("section", { class: "page daily-intro" },
+      h("div", { class: "eyebrow" }, "하루, 하나의 관점"), h("h1", {}, "오늘의 연애 타로"),
+      h("p", { class: "lead" }, "고민을 적지 않아도 괜찮아요. 카드 한 장과 함께 오늘의 관계를 돌아봐요."),
+      notice("info", R.dailyNotice),
+      h("div", { class: "daily-back", "aria-hidden": "true" }, cardBack()),
+      h("div", { class: "row" }, h("button", { class: "btn primary", onclick: () => requestReading() }, daily.reused ? "오늘의 카드 다시 보기" : "오늘의 카드 펼치기"),
+        h("button", { class: "btn", onclick: () => ctx.showHome() }, "홈으로")),
+      h("p", { class: "muted" }, "AI 호출 없이 준비된 카드 메시지를 보여 드려요. 날짜와 카드 ID·방향만 이 브라우저에 저장해요.")));
+  } catch {
+    if (token !== epoch) return;
+    render(h("section", { class: "page" }, h("h1", {}, "오늘의 카드를 불러오지 못했어요"),
+      h("button", { class: "btn", onclick: openDaily }, "다시 시도")));
+  }
 }

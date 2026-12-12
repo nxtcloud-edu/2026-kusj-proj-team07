@@ -33,3 +33,4 @@ export async function aiStatus() {
 
 export const DIR_LABEL = { D: "적극적으로 표현", G: "신중하게 표현", T: "함께하는 시간", I: "각자의 시간", N: "새로운 경험", C: "익숙한 편안함" };
 export const AXIS_NAME = { E: "감정 표현", R: "거리와 자율성", X: "경험 선호" };
+export const readingTopics = () => load("readingTopics", "/api/reading/topics");
