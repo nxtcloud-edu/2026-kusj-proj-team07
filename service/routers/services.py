@@ -29,7 +29,10 @@ def get_service_options():
 
 @router.get("/api/cards")
 def get_cards():
-    return {"total": 78, "cards": cards.card_list(), "themes": cards.meanings()["themes"], "note": cards.meanings()["note"]}
+    from service.card_images import attribution
+
+    return {"total": 78, "cards": cards.card_list(), "themes": cards.meanings()["themes"], "note": cards.meanings()["note"],
+            "image_attribution": attribution()}
 
 
 @router.post("/api/service/cheer")
@@ -44,3 +47,11 @@ def service_advice(payload: Any = Body(...)):
 @router.post("/api/service/date")
 def service_date(payload: Any = Body(...)):
     return _respond(date.handle(payload))
+
+
+@router.get("/api/cards/{card_id}")
+def get_card(card_id: str, orientation: str = "upright"):
+    """선택한 카드 한 장의 공개 정보. 해석 요청에도 같은 card_id와 orientation을 쓴다."""
+    if card_id not in cards.id_to_name() or orientation not in cards.ORIENTATION_KO:
+        return JSONResponse(status_code=404, content={"detail": "카드를 찾을 수 없어요."})
+    return cards.card_info(card_id, orientation)

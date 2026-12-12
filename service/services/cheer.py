@@ -41,4 +41,4 @@ def handle(payload: Any) -> tuple[int, dict]:
 
 
 def public_card(card: dict) -> dict:
-    return {k: card[k] for k in ("id", "card_id", "name_ko", "name_en", "orientation", "orientation_ko", "meaning", "theme", "theme_label")}
+    return {k: card[k] for k in ("id", "card_id", "name_ko", "name_en", "orientation", "orientation_ko", "meaning", "theme", "theme_label", "symbols_ko", "image_url")}

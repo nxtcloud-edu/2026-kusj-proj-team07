@@ -10,6 +10,7 @@ from functools import lru_cache
 from typing import Any
 
 from tarot_cards import MAJOR_ARCANA, RANKS, SUITS, TAROT_CARDS, normalize_card
+from service.card_images import image_url
 from service.tendency_core import DATA_DIR
 
 CARD_PREFIX = "card:"
@@ -57,12 +58,14 @@ def card_info(card_id: str, orientation: str) -> dict[str, Any]:
         "meaning": meaning or "카드의 기본 의미 정보가 아직 없어요.",
         "theme": theme,
         "theme_label": theme_label(theme),
+        "symbols_ko": list(entry.get("symbols_ko", [])),
+        "image_url": image_url(card_id),
     }
 
 
 def card_list() -> list[dict[str, str]]:
     cards = meanings()["cards"]
-    return [{"card_id": cid, "name_en": name, "name_ko": cards.get(cid, {}).get("name_ko", name)}
+    return [{"card_id": cid, "name_en": name, "name_ko": cards.get(cid, {}).get("name_ko", name), "image_url": image_url(cid)}
             for cid, name in id_to_name().items()]
 
 

@@ -14,546 +14,880 @@
    "name_ko": "바보",
    "meaning_upright_ko": "가벼운 마음으로 맞이하는 새로운 시작",
    "meaning_reversed_ko": "준비 없이 서두르고 싶은 마음은 없는지 돌아보기",
-   "theme": "adventure"
+   "theme": "adventure",
+   "symbols_ko": [
+    "절벽 끝에 선 여행자",
+    "흰 장미",
+    "곁을 따르는 작은 개"
+   ]
   },
   "card:major_01_the_magician": {
    "name_en": "The Magician",
    "name_ko": "마법사",
    "meaning_upright_ko": "지금 가진 것으로 시작해 볼 수 있는 힘",
    "meaning_reversed_ko": "말과 행동이 서로 어긋나지 않았는지 점검하기",
-   "theme": "conversation"
+   "theme": "conversation",
+   "symbols_ko": [
+    "하늘과 땅을 가리키는 손",
+    "테이블 위 네 가지 도구",
+    "무한대 표시"
+   ]
   },
   "card:major_02_the_high_priestess": {
    "name_en": "The High Priestess",
    "name_ko": "여사제",
    "meaning_upright_ko": "조용히 관찰하며 느끼는 직관",
    "meaning_reversed_ko": "말하지 못한 마음을 스스로 살펴보기",
-   "theme": "reflection"
+   "theme": "reflection",
+   "symbols_ko": [
+    "흑백의 두 기둥",
+    "발치의 초승달",
+    "반쯤 가려진 두루마리"
+   ]
   },
   "card:major_03_the_empress": {
    "name_en": "The Empress",
    "name_ko": "여황제",
    "meaning_upright_ko": "서로를 돌보는 넉넉한 애정",
    "meaning_reversed_ko": "주는 만큼 나 자신도 돌보고 있는지 살피기",
-   "theme": "romance"
+   "theme": "romance",
+   "symbols_ko": [
+    "열두 별 왕관",
+    "무르익은 밀밭",
+    "숲속을 흐르는 물"
+   ]
   },
   "card:major_04_the_emperor": {
    "name_en": "The Emperor",
    "name_ko": "황제",
    "meaning_upright_ko": "안정감과 분명한 나만의 기준",
    "meaning_reversed_ko": "통제하고 싶은 마음을 조금 내려놓기",
-   "theme": "reflection"
+   "theme": "reflection",
+   "symbols_ko": [
+    "돌 왕좌",
+    "숫양 장식",
+    "손에 쥔 홀"
+   ]
   },
   "card:major_05_the_hierophant": {
    "name_en": "The Hierophant",
    "name_ko": "교황",
    "meaning_upright_ko": "서로 지키고 싶은 약속과 신뢰",
    "meaning_reversed_ko": "남의 기준보다 나의 기준을 찾아보기",
-   "theme": "conversation"
+   "theme": "conversation",
+   "symbols_ko": [
+    "세 겹의 관",
+    "교차한 두 열쇠",
+    "축복하는 손"
+   ]
   },
   "card:major_06_the_lovers": {
    "name_en": "The Lovers",
    "name_ko": "연인",
    "meaning_upright_ko": "마음이 통하는 선택과 조화",
    "meaning_reversed_ko": "서로의 가치가 다른 지점을 살펴보기",
-   "theme": "romance"
+   "theme": "romance",
+   "symbols_ko": [
+    "두 사람을 내려다보는 천사",
+    "마주 선 두 사람",
+    "두 그루의 나무"
+   ]
   },
   "card:major_07_the_chariot": {
    "name_en": "The Chariot",
    "name_ko": "전차",
    "meaning_upright_ko": "원하는 방향으로 나아가려는 의지",
    "meaning_reversed_ko": "속도를 늦추고 방향을 다시 보기",
-   "theme": "adventure"
+   "theme": "adventure",
+   "symbols_ko": [
+    "별 장식 덮개의 전차",
+    "흑백의 스핑크스",
+    "앞을 향한 시선"
+   ]
   },
   "card:major_08_strength": {
    "name_en": "Strength",
    "name_ko": "힘",
    "meaning_upright_ko": "부드러운 용기와 인내",
    "meaning_reversed_ko": "스스로를 너무 다그치지 않기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "사자를 부드럽게 다루는 손",
+    "머리 위 무한대 표시",
+    "꽃 장식"
+   ]
   },
   "card:major_09_the_hermit": {
    "name_en": "The Hermit",
    "name_ko": "은둔자",
    "meaning_upright_ko": "혼자만의 시간과 깊은 성찰",
    "meaning_reversed_ko": "혼자 오래 머물기보다 손 내밀어 보기",
-   "theme": "reflection"
+   "theme": "reflection",
+   "symbols_ko": [
+    "별빛이 담긴 등불",
+    "지팡이",
+    "눈 덮인 산봉우리"
+   ]
   },
   "card:major_10_wheel_of_fortune": {
    "name_en": "Wheel of Fortune",
    "name_ko": "운명의 수레바퀴",
    "meaning_upright_ko": "흐름이 바뀌어 가는 시기",
    "meaning_reversed_ko": "내가 바꿀 수 있는 것에 집중하기",
-   "theme": "adventure"
+   "theme": "adventure",
+   "symbols_ko": [
+    "돌아가는 수레바퀴",
+    "바퀴 위 스핑크스",
+    "네 귀퉁이의 생물"
+   ]
   },
   "card:major_11_justice": {
    "name_en": "Justice",
    "name_ko": "정의",
    "meaning_upright_ko": "균형 잡힌 시선과 솔직한 판단",
    "meaning_reversed_ko": "한쪽으로 기운 마음은 없는지 돌아보기",
-   "theme": "conversation"
+   "theme": "conversation",
+   "symbols_ko": [
+    "저울",
+    "곧게 든 검",
+    "정면을 보는 시선"
+   ]
   },
   "card:major_12_the_hanged_man": {
    "name_en": "The Hanged Man",
    "name_ko": "매달린 사람",
    "meaning_upright_ko": "다른 각도에서 상황을 바라보기",
    "meaning_reversed_ko": "기다림이 길어질 때 나의 바람을 확인하기",
-   "theme": "reflection"
+   "theme": "reflection",
+   "symbols_ko": [
+    "거꾸로 매달린 사람",
+    "머리 뒤의 후광",
+    "T자 모양 나무"
+   ]
   },
   "card:major_13_death": {
    "name_en": "Death",
    "name_ko": "죽음",
    "meaning_upright_ko": "한 단계를 마무리하고 새롭게 시작하기",
    "meaning_reversed_ko": "놓아주기 어려운 마음을 인정하기",
-   "theme": "reflection"
+   "theme": "reflection",
+   "symbols_ko": [
+    "흰 장미 깃발",
+    "지평선의 해",
+    "천천히 걷는 백마"
+   ]
   },
   "card:major_14_temperance": {
    "name_en": "Temperance",
    "name_ko": "절제",
    "meaning_upright_ko": "서로의 속도를 맞추는 조화",
    "meaning_reversed_ko": "맞추느라 지친 마음은 없는지 살피기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "두 컵 사이를 흐르는 물",
+    "물과 땅을 딛은 두 발",
+    "펼친 날개"
+   ]
   },
   "card:major_15_the_devil": {
    "name_en": "The Devil",
    "name_ko": "악마",
    "meaning_upright_ko": "나를 묶어 두는 습관이나 집착을 알아차리기",
    "meaning_reversed_ko": "얽매인 마음에서 조금씩 벗어나기",
-   "theme": "reflection"
+   "theme": "reflection",
+   "symbols_ko": [
+    "느슨하게 걸린 사슬",
+    "거꾸로 된 별",
+    "횃불"
+   ]
   },
   "card:major_16_the_tower": {
    "name_en": "The Tower",
    "name_ko": "탑",
    "meaning_upright_ko": "예상 밖의 변화 속에서 진짜 마음을 보기",
    "meaning_reversed_ko": "미뤄 둔 변화가 무엇인지 살피기",
-   "theme": "reflection"
+   "theme": "reflection",
+   "symbols_ko": [
+    "번개 맞은 탑",
+    "떨어지는 왕관",
+    "흩날리는 불꽃"
+   ]
   },
   "card:major_17_the_star": {
    "name_en": "The Star",
    "name_ko": "별",
    "meaning_upright_ko": "희망과 회복의 기운",
    "meaning_reversed_ko": "작은 희망을 다시 찾아보기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "큰 별과 일곱 개의 작은 별",
+    "물을 붓는 사람",
+    "맑은 연못"
+   ]
   },
   "card:major_18_the_moon": {
    "name_en": "The Moon",
    "name_ko": "달",
    "meaning_upright_ko": "불확실함 속에서 흔들리는 마음",
    "meaning_reversed_ko": "오해를 풀고 마음을 선명하게 해 보기",
-   "theme": "reflection"
+   "theme": "reflection",
+   "symbols_ko": [
+    "밤하늘의 달",
+    "두 개의 탑",
+    "물가로 나오는 가재"
+   ]
   },
   "card:major_19_the_sun": {
    "name_en": "The Sun",
    "name_ko": "태양",
    "meaning_upright_ko": "밝은 에너지와 솔직한 기쁨",
    "meaning_reversed_ko": "기쁨을 미루지 않고 지금 누리기",
-   "theme": "romance"
+   "theme": "romance",
+   "symbols_ko": [
+    "환하게 빛나는 해",
+    "백마 탄 아이",
+    "해바라기"
+   ]
   },
   "card:major_20_judgement": {
    "name_en": "Judgement",
    "name_ko": "심판",
    "meaning_upright_ko": "지난 경험을 돌아보고 다시 시작하기",
    "meaning_reversed_ko": "스스로에게 조금 더 너그러워지기",
-   "theme": "reflection"
+   "theme": "reflection",
+   "symbols_ko": [
+    "나팔 부는 천사",
+    "일어나는 사람들",
+    "십자 깃발"
+   ]
   },
   "card:major_21_the_world": {
    "name_en": "The World",
    "name_ko": "세계",
    "meaning_upright_ko": "하나의 흐름을 완성하는 안정감",
    "meaning_reversed_ko": "마무리하지 못한 일을 차분히 정리하기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "월계관 고리",
+    "춤추는 사람",
+    "네 귀퉁이의 생물"
+   ]
   },
   "card:wands_01_ace_of_wands": {
    "name_en": "Ace of Wands",
    "name_ko": "완드 에이스",
    "meaning_upright_ko": "열정과 행동에서의 새로운 시작",
    "meaning_reversed_ko": "열정과 행동에서 시작을 망설이는 마음 살펴보기",
-   "theme": "adventure"
+   "theme": "adventure",
+   "symbols_ko": [
+    "구름에서 나온 손, 싹이 튼 나무 지팡이",
+    "수트 의미 · 열정과 행동"
+   ]
   },
   "card:wands_02_two_of_wands": {
    "name_en": "Two of Wands",
    "name_ko": "완드 2",
    "meaning_upright_ko": "열정과 행동에서의 선택과 균형",
    "meaning_reversed_ko": "열정과 행동에서 결정을 미루고 있는 부분 살펴보기",
-   "theme": "adventure"
+   "theme": "adventure",
+   "symbols_ko": [
+    "2개의 싹이 튼 나무 지팡이",
+    "수트 의미 · 열정과 행동"
+   ]
   },
   "card:wands_03_three_of_wands": {
    "name_en": "Three of Wands",
    "name_ko": "완드 3",
    "meaning_upright_ko": "열정과 행동에서의 함께 넓어지는 마음",
    "meaning_reversed_ko": "열정과 행동에서 함께하는 즐거움에서 멀어진 느낌 살펴보기",
-   "theme": "adventure"
+   "theme": "adventure",
+   "symbols_ko": [
+    "3개의 싹이 튼 나무 지팡이",
+    "수트 의미 · 열정과 행동"
+   ]
   },
   "card:wands_04_four_of_wands": {
    "name_en": "Four of Wands",
    "name_ko": "완드 4",
    "meaning_upright_ko": "열정과 행동에서의 잠시 멈추어 쉬어 가기",
    "meaning_reversed_ko": "열정과 행동에서 멈춤이 길어진 마음 살펴보기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "4개의 싹이 튼 나무 지팡이",
+    "수트 의미 · 열정과 행동"
+   ]
   },
   "card:wands_05_five_of_wands": {
    "name_en": "Five of Wands",
    "name_ko": "완드 5",
    "meaning_upright_ko": "열정과 행동에서의 아쉬움과 갈등을 돌아보기",
    "meaning_reversed_ko": "열정과 행동에서 지난 갈등을 놓아주기 살펴보기",
-   "theme": "adventure"
+   "theme": "adventure",
+   "symbols_ko": [
+    "5개의 싹이 튼 나무 지팡이",
+    "수트 의미 · 열정과 행동"
+   ]
   },
   "card:wands_06_six_of_wands": {
    "name_en": "Six of Wands",
    "name_ko": "완드 6",
    "meaning_upright_ko": "열정과 행동에서의 주고받는 따뜻한 마음",
    "meaning_reversed_ko": "열정과 행동에서 주고받는 균형이 기운 부분 살펴보기",
-   "theme": "adventure"
+   "theme": "adventure",
+   "symbols_ko": [
+    "6개의 싹이 튼 나무 지팡이",
+    "수트 의미 · 열정과 행동"
+   ]
   },
   "card:wands_07_seven_of_wands": {
    "name_en": "Seven of Wands",
    "name_ko": "완드 7",
    "meaning_upright_ko": "열정과 행동에서의 흔들리는 선택 앞에서 기준 세우기",
    "meaning_reversed_ko": "열정과 행동에서 기준이 흔들리는 마음 살펴보기",
-   "theme": "adventure"
+   "theme": "adventure",
+   "symbols_ko": [
+    "7개의 싹이 튼 나무 지팡이",
+    "수트 의미 · 열정과 행동"
+   ]
   },
   "card:wands_08_eight_of_wands": {
    "name_en": "Eight of Wands",
    "name_ko": "완드 8",
    "meaning_upright_ko": "열정과 행동에서의 꾸준히 나아가는 변화",
    "meaning_reversed_ko": "열정과 행동에서 변화가 더디게 느껴지는 마음 살펴보기",
-   "theme": "adventure"
+   "theme": "adventure",
+   "symbols_ko": [
+    "8개의 싹이 튼 나무 지팡이",
+    "수트 의미 · 열정과 행동"
+   ]
   },
   "card:wands_09_nine_of_wands": {
    "name_en": "Nine of Wands",
    "name_ko": "완드 9",
    "meaning_upright_ko": "열정과 행동에서의 스스로 이룬 만족과 여유",
    "meaning_reversed_ko": "열정과 행동에서 만족 뒤에 숨은 외로움 살펴보기",
-   "theme": "reflection"
+   "theme": "reflection",
+   "symbols_ko": [
+    "9개의 싹이 튼 나무 지팡이",
+    "수트 의미 · 열정과 행동"
+   ]
   },
   "card:wands_10_ten_of_wands": {
    "name_en": "Ten of Wands",
    "name_ko": "완드 10",
    "meaning_upright_ko": "열정과 행동에서의 하나의 흐름이 무르익음",
    "meaning_reversed_ko": "열정과 행동에서 무거워진 마음을 덜어내기 살펴보기",
-   "theme": "adventure"
+   "theme": "adventure",
+   "symbols_ko": [
+    "10개의 싹이 튼 나무 지팡이",
+    "수트 의미 · 열정과 행동"
+   ]
   },
   "card:wands_11_page_of_wands": {
    "name_en": "Page of Wands",
    "name_ko": "완드 시종",
    "meaning_upright_ko": "열정과 행동에서의 호기심 어린 첫걸음",
    "meaning_reversed_ko": "열정과 행동에서 서툰 표현을 다시 다듬기 살펴보기",
-   "theme": "adventure"
+   "theme": "adventure",
+   "symbols_ko": [
+    "시종, 싹이 튼 나무 지팡이",
+    "수트 의미 · 열정과 행동"
+   ]
   },
   "card:wands_12_knight_of_wands": {
    "name_en": "Knight of Wands",
    "name_ko": "완드 기사",
    "meaning_upright_ko": "열정과 행동에서의 적극적으로 다가가는 움직임",
    "meaning_reversed_ko": "열정과 행동에서 너무 서두르는 마음 살펴보기",
-   "theme": "adventure"
+   "theme": "adventure",
+   "symbols_ko": [
+    "말 탄 기사, 싹이 튼 나무 지팡이",
+    "수트 의미 · 열정과 행동"
+   ]
   },
   "card:wands_13_queen_of_wands": {
    "name_en": "Queen of Wands",
    "name_ko": "완드 여왕",
    "meaning_upright_ko": "열정과 행동에서의 따뜻하게 품어 주는 성숙함",
    "meaning_reversed_ko": "열정과 행동에서 나 자신을 먼저 돌보는 일 살펴보기",
-   "theme": "adventure"
+   "theme": "adventure",
+   "symbols_ko": [
+    "왕좌의 여왕, 싹이 튼 나무 지팡이",
+    "수트 의미 · 열정과 행동"
+   ]
   },
   "card:wands_14_king_of_wands": {
    "name_en": "King of Wands",
    "name_ko": "완드 왕",
    "meaning_upright_ko": "열정과 행동에서의 안정적으로 이끄는 책임감",
    "meaning_reversed_ko": "열정과 행동에서 통제보다 유연함이 필요한 부분 살펴보기",
-   "theme": "adventure"
+   "theme": "adventure",
+   "symbols_ko": [
+    "왕좌의 왕, 싹이 튼 나무 지팡이",
+    "수트 의미 · 열정과 행동"
+   ]
   },
   "card:cups_01_ace_of_cups": {
    "name_en": "Ace of Cups",
    "name_ko": "컵 에이스",
    "meaning_upright_ko": "감정과 관계에서의 새로운 시작",
    "meaning_reversed_ko": "감정과 관계에서 시작을 망설이는 마음 살펴보기",
-   "theme": "romance"
+   "theme": "romance",
+   "symbols_ko": [
+    "구름에서 나온 손, 물이 담긴 컵",
+    "수트 의미 · 감정과 관계"
+   ]
   },
   "card:cups_02_two_of_cups": {
    "name_en": "Two of Cups",
    "name_ko": "컵 2",
    "meaning_upright_ko": "감정과 관계에서의 선택과 균형",
    "meaning_reversed_ko": "감정과 관계에서 결정을 미루고 있는 부분 살펴보기",
-   "theme": "romance"
+   "theme": "romance",
+   "symbols_ko": [
+    "2개의 물이 담긴 컵",
+    "수트 의미 · 감정과 관계"
+   ]
   },
   "card:cups_03_three_of_cups": {
    "name_en": "Three of Cups",
    "name_ko": "컵 3",
    "meaning_upright_ko": "감정과 관계에서의 함께 넓어지는 마음",
    "meaning_reversed_ko": "감정과 관계에서 함께하는 즐거움에서 멀어진 느낌 살펴보기",
-   "theme": "romance"
+   "theme": "romance",
+   "symbols_ko": [
+    "3개의 물이 담긴 컵",
+    "수트 의미 · 감정과 관계"
+   ]
   },
   "card:cups_04_four_of_cups": {
    "name_en": "Four of Cups",
    "name_ko": "컵 4",
    "meaning_upright_ko": "감정과 관계에서의 잠시 멈추어 쉬어 가기",
    "meaning_reversed_ko": "감정과 관계에서 멈춤이 길어진 마음 살펴보기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "4개의 물이 담긴 컵",
+    "수트 의미 · 감정과 관계"
+   ]
   },
   "card:cups_05_five_of_cups": {
    "name_en": "Five of Cups",
    "name_ko": "컵 5",
    "meaning_upright_ko": "감정과 관계에서의 아쉬움과 갈등을 돌아보기",
    "meaning_reversed_ko": "감정과 관계에서 지난 갈등을 놓아주기 살펴보기",
-   "theme": "romance"
+   "theme": "romance",
+   "symbols_ko": [
+    "5개의 물이 담긴 컵",
+    "수트 의미 · 감정과 관계"
+   ]
   },
   "card:cups_06_six_of_cups": {
    "name_en": "Six of Cups",
    "name_ko": "컵 6",
    "meaning_upright_ko": "감정과 관계에서의 주고받는 따뜻한 마음",
    "meaning_reversed_ko": "감정과 관계에서 주고받는 균형이 기운 부분 살펴보기",
-   "theme": "romance"
+   "theme": "romance",
+   "symbols_ko": [
+    "6개의 물이 담긴 컵",
+    "수트 의미 · 감정과 관계"
+   ]
   },
   "card:cups_07_seven_of_cups": {
    "name_en": "Seven of Cups",
    "name_ko": "컵 7",
    "meaning_upright_ko": "감정과 관계에서의 흔들리는 선택 앞에서 기준 세우기",
    "meaning_reversed_ko": "감정과 관계에서 기준이 흔들리는 마음 살펴보기",
-   "theme": "romance"
+   "theme": "romance",
+   "symbols_ko": [
+    "7개의 물이 담긴 컵",
+    "수트 의미 · 감정과 관계"
+   ]
   },
   "card:cups_08_eight_of_cups": {
    "name_en": "Eight of Cups",
    "name_ko": "컵 8",
    "meaning_upright_ko": "감정과 관계에서의 꾸준히 나아가는 변화",
    "meaning_reversed_ko": "감정과 관계에서 변화가 더디게 느껴지는 마음 살펴보기",
-   "theme": "romance"
+   "theme": "romance",
+   "symbols_ko": [
+    "8개의 물이 담긴 컵",
+    "수트 의미 · 감정과 관계"
+   ]
   },
   "card:cups_09_nine_of_cups": {
    "name_en": "Nine of Cups",
    "name_ko": "컵 9",
    "meaning_upright_ko": "감정과 관계에서의 스스로 이룬 만족과 여유",
    "meaning_reversed_ko": "감정과 관계에서 만족 뒤에 숨은 외로움 살펴보기",
-   "theme": "reflection"
+   "theme": "reflection",
+   "symbols_ko": [
+    "9개의 물이 담긴 컵",
+    "수트 의미 · 감정과 관계"
+   ]
   },
   "card:cups_10_ten_of_cups": {
    "name_en": "Ten of Cups",
    "name_ko": "컵 10",
    "meaning_upright_ko": "감정과 관계에서의 하나의 흐름이 무르익음",
    "meaning_reversed_ko": "감정과 관계에서 무거워진 마음을 덜어내기 살펴보기",
-   "theme": "romance"
+   "theme": "romance",
+   "symbols_ko": [
+    "10개의 물이 담긴 컵",
+    "수트 의미 · 감정과 관계"
+   ]
   },
   "card:cups_11_page_of_cups": {
    "name_en": "Page of Cups",
    "name_ko": "컵 시종",
    "meaning_upright_ko": "감정과 관계에서의 호기심 어린 첫걸음",
    "meaning_reversed_ko": "감정과 관계에서 서툰 표현을 다시 다듬기 살펴보기",
-   "theme": "romance"
+   "theme": "romance",
+   "symbols_ko": [
+    "시종, 물이 담긴 컵",
+    "수트 의미 · 감정과 관계"
+   ]
   },
   "card:cups_12_knight_of_cups": {
    "name_en": "Knight of Cups",
    "name_ko": "컵 기사",
    "meaning_upright_ko": "감정과 관계에서의 적극적으로 다가가는 움직임",
    "meaning_reversed_ko": "감정과 관계에서 너무 서두르는 마음 살펴보기",
-   "theme": "romance"
+   "theme": "romance",
+   "symbols_ko": [
+    "말 탄 기사, 물이 담긴 컵",
+    "수트 의미 · 감정과 관계"
+   ]
   },
   "card:cups_13_queen_of_cups": {
    "name_en": "Queen of Cups",
    "name_ko": "컵 여왕",
    "meaning_upright_ko": "감정과 관계에서의 따뜻하게 품어 주는 성숙함",
    "meaning_reversed_ko": "감정과 관계에서 나 자신을 먼저 돌보는 일 살펴보기",
-   "theme": "romance"
+   "theme": "romance",
+   "symbols_ko": [
+    "왕좌의 여왕, 물이 담긴 컵",
+    "수트 의미 · 감정과 관계"
+   ]
   },
   "card:cups_14_king_of_cups": {
    "name_en": "King of Cups",
    "name_ko": "컵 왕",
    "meaning_upright_ko": "감정과 관계에서의 안정적으로 이끄는 책임감",
    "meaning_reversed_ko": "감정과 관계에서 통제보다 유연함이 필요한 부분 살펴보기",
-   "theme": "romance"
+   "theme": "romance",
+   "symbols_ko": [
+    "왕좌의 왕, 물이 담긴 컵",
+    "수트 의미 · 감정과 관계"
+   ]
   },
   "card:swords_01_ace_of_swords": {
    "name_en": "Ace of Swords",
    "name_ko": "소드 에이스",
    "meaning_upright_ko": "생각과 소통에서의 새로운 시작",
    "meaning_reversed_ko": "생각과 소통에서 시작을 망설이는 마음 살펴보기",
-   "theme": "conversation"
+   "theme": "conversation",
+   "symbols_ko": [
+    "구름에서 나온 손, 곧게 선 검",
+    "수트 의미 · 생각과 소통"
+   ]
   },
   "card:swords_02_two_of_swords": {
    "name_en": "Two of Swords",
    "name_ko": "소드 2",
    "meaning_upright_ko": "생각과 소통에서의 선택과 균형",
    "meaning_reversed_ko": "생각과 소통에서 결정을 미루고 있는 부분 살펴보기",
-   "theme": "conversation"
+   "theme": "conversation",
+   "symbols_ko": [
+    "2개의 곧게 선 검",
+    "수트 의미 · 생각과 소통"
+   ]
   },
   "card:swords_03_three_of_swords": {
    "name_en": "Three of Swords",
    "name_ko": "소드 3",
    "meaning_upright_ko": "생각과 소통에서의 함께 넓어지는 마음",
    "meaning_reversed_ko": "생각과 소통에서 함께하는 즐거움에서 멀어진 느낌 살펴보기",
-   "theme": "conversation"
+   "theme": "conversation",
+   "symbols_ko": [
+    "3개의 곧게 선 검",
+    "수트 의미 · 생각과 소통"
+   ]
   },
   "card:swords_04_four_of_swords": {
    "name_en": "Four of Swords",
    "name_ko": "소드 4",
    "meaning_upright_ko": "생각과 소통에서의 잠시 멈추어 쉬어 가기",
    "meaning_reversed_ko": "생각과 소통에서 멈춤이 길어진 마음 살펴보기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "4개의 곧게 선 검",
+    "수트 의미 · 생각과 소통"
+   ]
   },
   "card:swords_05_five_of_swords": {
    "name_en": "Five of Swords",
    "name_ko": "소드 5",
    "meaning_upright_ko": "생각과 소통에서의 아쉬움과 갈등을 돌아보기",
    "meaning_reversed_ko": "생각과 소통에서 지난 갈등을 놓아주기 살펴보기",
-   "theme": "conversation"
+   "theme": "conversation",
+   "symbols_ko": [
+    "5개의 곧게 선 검",
+    "수트 의미 · 생각과 소통"
+   ]
   },
   "card:swords_06_six_of_swords": {
    "name_en": "Six of Swords",
    "name_ko": "소드 6",
    "meaning_upright_ko": "생각과 소통에서의 주고받는 따뜻한 마음",
    "meaning_reversed_ko": "생각과 소통에서 주고받는 균형이 기운 부분 살펴보기",
-   "theme": "conversation"
+   "theme": "conversation",
+   "symbols_ko": [
+    "6개의 곧게 선 검",
+    "수트 의미 · 생각과 소통"
+   ]
   },
   "card:swords_07_seven_of_swords": {
    "name_en": "Seven of Swords",
    "name_ko": "소드 7",
    "meaning_upright_ko": "생각과 소통에서의 흔들리는 선택 앞에서 기준 세우기",
    "meaning_reversed_ko": "생각과 소통에서 기준이 흔들리는 마음 살펴보기",
-   "theme": "conversation"
+   "theme": "conversation",
+   "symbols_ko": [
+    "7개의 곧게 선 검",
+    "수트 의미 · 생각과 소통"
+   ]
   },
   "card:swords_08_eight_of_swords": {
    "name_en": "Eight of Swords",
    "name_ko": "소드 8",
    "meaning_upright_ko": "생각과 소통에서의 꾸준히 나아가는 변화",
    "meaning_reversed_ko": "생각과 소통에서 변화가 더디게 느껴지는 마음 살펴보기",
-   "theme": "conversation"
+   "theme": "conversation",
+   "symbols_ko": [
+    "8개의 곧게 선 검",
+    "수트 의미 · 생각과 소통"
+   ]
   },
   "card:swords_09_nine_of_swords": {
    "name_en": "Nine of Swords",
    "name_ko": "소드 9",
    "meaning_upright_ko": "생각과 소통에서의 스스로 이룬 만족과 여유",
    "meaning_reversed_ko": "생각과 소통에서 만족 뒤에 숨은 외로움 살펴보기",
-   "theme": "reflection"
+   "theme": "reflection",
+   "symbols_ko": [
+    "9개의 곧게 선 검",
+    "수트 의미 · 생각과 소통"
+   ]
   },
   "card:swords_10_ten_of_swords": {
    "name_en": "Ten of Swords",
    "name_ko": "소드 10",
    "meaning_upright_ko": "생각과 소통에서의 하나의 흐름이 무르익음",
    "meaning_reversed_ko": "생각과 소통에서 무거워진 마음을 덜어내기 살펴보기",
-   "theme": "conversation"
+   "theme": "conversation",
+   "symbols_ko": [
+    "10개의 곧게 선 검",
+    "수트 의미 · 생각과 소통"
+   ]
   },
   "card:swords_11_page_of_swords": {
    "name_en": "Page of Swords",
    "name_ko": "소드 시종",
    "meaning_upright_ko": "생각과 소통에서의 호기심 어린 첫걸음",
    "meaning_reversed_ko": "생각과 소통에서 서툰 표현을 다시 다듬기 살펴보기",
-   "theme": "conversation"
+   "theme": "conversation",
+   "symbols_ko": [
+    "시종, 곧게 선 검",
+    "수트 의미 · 생각과 소통"
+   ]
   },
   "card:swords_12_knight_of_swords": {
    "name_en": "Knight of Swords",
    "name_ko": "소드 기사",
    "meaning_upright_ko": "생각과 소통에서의 적극적으로 다가가는 움직임",
    "meaning_reversed_ko": "생각과 소통에서 너무 서두르는 마음 살펴보기",
-   "theme": "conversation"
+   "theme": "conversation",
+   "symbols_ko": [
+    "말 탄 기사, 곧게 선 검",
+    "수트 의미 · 생각과 소통"
+   ]
   },
   "card:swords_13_queen_of_swords": {
    "name_en": "Queen of Swords",
    "name_ko": "소드 여왕",
    "meaning_upright_ko": "생각과 소통에서의 따뜻하게 품어 주는 성숙함",
    "meaning_reversed_ko": "생각과 소통에서 나 자신을 먼저 돌보는 일 살펴보기",
-   "theme": "conversation"
+   "theme": "conversation",
+   "symbols_ko": [
+    "왕좌의 여왕, 곧게 선 검",
+    "수트 의미 · 생각과 소통"
+   ]
   },
   "card:swords_14_king_of_swords": {
    "name_en": "King of Swords",
    "name_ko": "소드 왕",
    "meaning_upright_ko": "생각과 소통에서의 안정적으로 이끄는 책임감",
    "meaning_reversed_ko": "생각과 소통에서 통제보다 유연함이 필요한 부분 살펴보기",
-   "theme": "conversation"
+   "theme": "conversation",
+   "symbols_ko": [
+    "왕좌의 왕, 곧게 선 검",
+    "수트 의미 · 생각과 소통"
+   ]
   },
   "card:pentacles_01_ace_of_pentacles": {
    "name_en": "Ace of Pentacles",
    "name_ko": "펜타클 에이스",
    "meaning_upright_ko": "일상과 안정에서의 새로운 시작",
    "meaning_reversed_ko": "일상과 안정에서 시작을 망설이는 마음 살펴보기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "구름에서 나온 손, 별이 새겨진 동전",
+    "수트 의미 · 일상과 안정"
+   ]
   },
   "card:pentacles_02_two_of_pentacles": {
    "name_en": "Two of Pentacles",
    "name_ko": "펜타클 2",
    "meaning_upright_ko": "일상과 안정에서의 선택과 균형",
    "meaning_reversed_ko": "일상과 안정에서 결정을 미루고 있는 부분 살펴보기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "2개의 별이 새겨진 동전",
+    "수트 의미 · 일상과 안정"
+   ]
   },
   "card:pentacles_03_three_of_pentacles": {
    "name_en": "Three of Pentacles",
    "name_ko": "펜타클 3",
    "meaning_upright_ko": "일상과 안정에서의 함께 넓어지는 마음",
    "meaning_reversed_ko": "일상과 안정에서 함께하는 즐거움에서 멀어진 느낌 살펴보기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "3개의 별이 새겨진 동전",
+    "수트 의미 · 일상과 안정"
+   ]
   },
   "card:pentacles_04_four_of_pentacles": {
    "name_en": "Four of Pentacles",
    "name_ko": "펜타클 4",
    "meaning_upright_ko": "일상과 안정에서의 잠시 멈추어 쉬어 가기",
    "meaning_reversed_ko": "일상과 안정에서 멈춤이 길어진 마음 살펴보기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "4개의 별이 새겨진 동전",
+    "수트 의미 · 일상과 안정"
+   ]
   },
   "card:pentacles_05_five_of_pentacles": {
    "name_en": "Five of Pentacles",
    "name_ko": "펜타클 5",
    "meaning_upright_ko": "일상과 안정에서의 아쉬움과 갈등을 돌아보기",
    "meaning_reversed_ko": "일상과 안정에서 지난 갈등을 놓아주기 살펴보기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "5개의 별이 새겨진 동전",
+    "수트 의미 · 일상과 안정"
+   ]
   },
   "card:pentacles_06_six_of_pentacles": {
    "name_en": "Six of Pentacles",
    "name_ko": "펜타클 6",
    "meaning_upright_ko": "일상과 안정에서의 주고받는 따뜻한 마음",
    "meaning_reversed_ko": "일상과 안정에서 주고받는 균형이 기운 부분 살펴보기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "6개의 별이 새겨진 동전",
+    "수트 의미 · 일상과 안정"
+   ]
   },
   "card:pentacles_07_seven_of_pentacles": {
    "name_en": "Seven of Pentacles",
    "name_ko": "펜타클 7",
    "meaning_upright_ko": "일상과 안정에서의 흔들리는 선택 앞에서 기준 세우기",
    "meaning_reversed_ko": "일상과 안정에서 기준이 흔들리는 마음 살펴보기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "7개의 별이 새겨진 동전",
+    "수트 의미 · 일상과 안정"
+   ]
   },
   "card:pentacles_08_eight_of_pentacles": {
    "name_en": "Eight of Pentacles",
    "name_ko": "펜타클 8",
    "meaning_upright_ko": "일상과 안정에서의 꾸준히 나아가는 변화",
    "meaning_reversed_ko": "일상과 안정에서 변화가 더디게 느껴지는 마음 살펴보기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "8개의 별이 새겨진 동전",
+    "수트 의미 · 일상과 안정"
+   ]
   },
   "card:pentacles_09_nine_of_pentacles": {
    "name_en": "Nine of Pentacles",
    "name_ko": "펜타클 9",
    "meaning_upright_ko": "일상과 안정에서의 스스로 이룬 만족과 여유",
    "meaning_reversed_ko": "일상과 안정에서 만족 뒤에 숨은 외로움 살펴보기",
-   "theme": "reflection"
+   "theme": "reflection",
+   "symbols_ko": [
+    "9개의 별이 새겨진 동전",
+    "수트 의미 · 일상과 안정"
+   ]
   },
   "card:pentacles_10_ten_of_pentacles": {
    "name_en": "Ten of Pentacles",
    "name_ko": "펜타클 10",
    "meaning_upright_ko": "일상과 안정에서의 하나의 흐름이 무르익음",
    "meaning_reversed_ko": "일상과 안정에서 무거워진 마음을 덜어내기 살펴보기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "10개의 별이 새겨진 동전",
+    "수트 의미 · 일상과 안정"
+   ]
   },
   "card:pentacles_11_page_of_pentacles": {
    "name_en": "Page of Pentacles",
    "name_ko": "펜타클 시종",
    "meaning_upright_ko": "일상과 안정에서의 호기심 어린 첫걸음",
    "meaning_reversed_ko": "일상과 안정에서 서툰 표현을 다시 다듬기 살펴보기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "시종, 별이 새겨진 동전",
+    "수트 의미 · 일상과 안정"
+   ]
   },
   "card:pentacles_12_knight_of_pentacles": {
    "name_en": "Knight of Pentacles",
    "name_ko": "펜타클 기사",
    "meaning_upright_ko": "일상과 안정에서의 적극적으로 다가가는 움직임",
    "meaning_reversed_ko": "일상과 안정에서 너무 서두르는 마음 살펴보기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "말 탄 기사, 별이 새겨진 동전",
+    "수트 의미 · 일상과 안정"
+   ]
   },
   "card:pentacles_13_queen_of_pentacles": {
    "name_en": "Queen of Pentacles",
    "name_ko": "펜타클 여왕",
    "meaning_upright_ko": "일상과 안정에서의 따뜻하게 품어 주는 성숙함",
    "meaning_reversed_ko": "일상과 안정에서 나 자신을 먼저 돌보는 일 살펴보기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "왕좌의 여왕, 별이 새겨진 동전",
+    "수트 의미 · 일상과 안정"
+   ]
   },
   "card:pentacles_14_king_of_pentacles": {
    "name_en": "King of Pentacles",
    "name_ko": "펜타클 왕",
    "meaning_upright_ko": "일상과 안정에서의 안정적으로 이끄는 책임감",
    "meaning_reversed_ko": "일상과 안정에서 통제보다 유연함이 필요한 부분 살펴보기",
-   "theme": "rest"
+   "theme": "rest",
+   "symbols_ko": [
+    "왕좌의 왕, 별이 새겨진 동전",
+    "수트 의미 · 일상과 안정"
+   ]
   }
  }
 }

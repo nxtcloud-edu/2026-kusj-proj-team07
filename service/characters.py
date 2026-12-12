@@ -3,6 +3,7 @@ import json
 from functools import lru_cache
 from typing import Any
 
+from service.card_images import character_card_id, character_image_url
 from service.tendency_core import CHARACTER_BY_CODE, CHARACTER_ID_PREFIX, DATA_DIR
 
 
@@ -14,14 +15,18 @@ def _raw() -> dict[str, Any]:
 def all_characters() -> list[dict[str, Any]]:
     out = []
     for slug, c in _raw()["characters"].items():
-        out.append({"id": CHARACTER_ID_PREFIX + slug, **c})
+        out.append(_with_image({"id": CHARACTER_ID_PREFIX + slug, **c}))
     return out
 
 
 def character_by_id(character_id: str) -> dict[str, Any] | None:
     slug = character_id.removeprefix(CHARACTER_ID_PREFIX)
     c = _raw()["characters"].get(slug)
-    return None if c is None else {"id": CHARACTER_ID_PREFIX + slug, **c}
+    return None if c is None else _with_image({"id": CHARACTER_ID_PREFIX + slug, **c})
+
+
+def _with_image(c: dict[str, Any]) -> dict[str, Any]:
+    return {**c, "image_card_id": character_card_id(c["id"]), "image_url": character_image_url(c["id"])}
 
 
 def disclaimer() -> str:

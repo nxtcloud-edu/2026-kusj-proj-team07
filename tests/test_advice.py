@@ -21,7 +21,9 @@ def test_advice_with_card(monkeypatch):
     body = r.json()
     assert r.status_code == 200 and set(body) == TOP_KEYS
     assert body["service"] == "advice" and body["ai_source"] == "stub" and body["card_drawn"] is True
-    assert body["base_character"] == {"id": "character:lovers", "name_ko": "연인", "type_code": "GTN"}
+    assert body["base_character"] == {"id": "character:lovers", "name_ko": "연인", "type_code": "GTN",
+                                      "image_url": "/img/cards/major_06_the_lovers.jpg", "image_card_id": "card:major_06_the_lovers"}
+    assert body["situational_card"]["image_url"] == "/img/cards/major_17_the_star.jpg"
     card = body["situational_card"]
     assert card["id"] == STAR["card_id"] and card["name_ko"] == "별" and card["orientation_ko"] == "정방향"
     assert card["meaning"] == cards.meanings()["cards"][STAR["card_id"]]["meaning_upright_ko"]

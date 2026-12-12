@@ -121,7 +121,8 @@ def parse_situation(raw: Any) -> dict[str, Any]:
 
 
 def base_character(character: dict) -> dict:
-    return {"id": character["id"], "name_ko": character["name_ko"], "type_code": character["type_code"]}
+    return {"id": character["id"], "name_ko": character["name_ko"], "type_code": character["type_code"],
+            "image_url": character.get("image_url"), "image_card_id": character.get("image_card_id")}
 
 
 def ai_payload(profile, character: dict, situation: dict | None, card: dict | None) -> dict[str, Any]:
