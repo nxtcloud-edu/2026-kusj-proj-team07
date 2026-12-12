@@ -1,0 +1,97 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>오늘의 데이트 코스</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="header">
+        <h1>💕 오늘의 데이트</h1>
+        <p>우리에게 어울리는 특별한 하루를 찾아볼까요?</p>
+    </header>
+
+    <main class="container">
+        <section class="intro">
+            <h2>나에게 맞는 데이트 코스 찾기</h2>
+            <p>당신의 취향을 알려주면 AI가 맞춤 코스를 추천해 드려요.</p>
+        </section>
+
+        <form id="courseForm">
+            <div class="form-group">
+                <label for="region">📍 데이트 지역</label>
+                <input type="text" id="region" placeholder="예: 서울 성수동" required>
+            </div>
+
+            <div class="form-group">
+                <label>🌷 나의 성향</label>
+                <div class="options">
+                    <label><input type="radio" name="personality" value="내향형" required> 내향형</label>
+                    <label><input type="radio" name="personality" value="외향형"> 외향형</label>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>✨ 원하는 데이트 분위기</label>
+                <select id="mood" required>
+                    <option value="">분위기를 선택해 주세요</option>
+                    <option value="조용하고 아늑한">조용하고 아늑한</option>
+                    <option value="로맨틱하고 감성적인">로맨틱하고 감성적인</option>
+                    <option value="활기차고 신나는">활기차고 신나는</option>
+                    <option value="자연스럽고 편안한">자연스럽고 편안한</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>🍽️ 선호하는 음식</label>
+                <select id="food" required>
+                    <option value="">음식 종류를 선택해 주세요</option>
+                    <option value="한식">한식</option>
+                    <option value="양식">양식</option>
+                    <option value="일식">일식</option>
+                    <option value="중식">중식</option>
+                    <option value="분위기 좋은 맛집">상관없음</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>💰 데이트 예산 (1인 기준)</label>
+                <select id="budget" required>
+                    <option value="">예산을 선택해 주세요</option>
+                    <option value="3만원 이하">3만원 이하</option>
+                    <option value="3~5만원">3~5만원</option>
+                    <option value="5~10만원">5~10만원</option>
+                    <option value="10만원 이상">10만원 이상</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>🌳 원하는 활동</label>
+                <div class="options">
+                    <label><input type="checkbox" name="activity" value="산책"> 산책</label>
+                    <label><input type="checkbox" name="activity" value="카페"> 카페</label>
+                    <label><input type="checkbox" name="activity" value="술집"> 술집</label>
+                    <label><input type="checkbox" name="activity" value="전시 및 체험"> 전시 및 체험</label>
+                </div>
+            </div>
+
+            <button type="submit" id="recommendButton">
+                나만의 데이트 코스 추천받기 💗
+            </button>
+        </form>
+
+        <section id="result" class="result" hidden>
+            <h2>💕 추천 결과</h2>
+            <div id="resultContent"></div>
+        </section>
+    </main>
+
+    <footer>
+        <p>오늘의 데이트, 우리만의 특별한 순간 ✨</p>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
