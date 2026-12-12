@@ -33,6 +33,11 @@ class DateQuery:
     mood: str | None = None
     mandatory: frozenset[str] = field(default_factory=frozenset)  # preferred_activity, mood (동행은 지정하면 항상 필수)
     card_theme: str | None = None
+    card_themes: tuple[str, ...] = ()  # 데이트 리딩의 세 장 테마(가장 낮은 우선순위)
+
+    @property
+    def themes(self) -> set[str]:
+        return set(self.card_themes) or ({self.card_theme} if self.card_theme else set())
 
 
 def _view(item: Activity | Course) -> dict[str, Any]:
@@ -71,7 +76,7 @@ def rank_parts(item: Activity | Course, q: DateQuery) -> dict[str, int]:
         "B": int(bool(q.mood) and q.mood in v["moods"]),
         "C1": len(set(q.activity_preferences) & v["types"]),
         "C2": sum(score for letter, score in letters.items() if letter in v["traits"]),
-        "D": int(bool(q.card_theme) and q.card_theme in v["themes"]),
+        "D": len(q.themes & v["themes"]),
     }
 
 
@@ -96,7 +101,8 @@ def _reasons(item, q: DateQuery, names: dict[str, dict[str, str]]) -> list[str]:
     if matched:
         out.append("성향과 어울려요: " + ", ".join(directions[m]["label"] for m in matched[:2]) + ".")
     if p["D"]:
-        out.append(f"오늘의 상황 카드 테마({names['theme'].get(q.card_theme, q.card_theme)})와 어울려요.")
+        matched_themes = [names['theme'].get(t, t) for t in sorted(q.themes & v["themes"])]
+        out.append(f"카드 테마({', '.join(matched_themes)})와 어울려요.")
     return out
 
 

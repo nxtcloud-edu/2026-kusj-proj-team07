@@ -32,3 +32,29 @@ ADVICE_NOCARD = COMMON_RULES + """
 """
 
 PROMPTS = {"cheer": CHEER, "advice_card": ADVICE_CARD, "advice_nocard": ADVICE_NOCARD}
+
+READING_COMMON = COMMON_RULES + """
+11. 입력의 cards 순서와 position, card_id를 그대로 결과 cards에 쓰고, 카드를 바꾸거나 새로 만들지 않습니다.
+12. 각 카드는 서버가 준 의미(meaning), 상징(symbols_ko), 방향(orientation), 배열 위치의 역할(position_role)을 함께 근거로 해석합니다. 위치의 역할을 바꾸지 않습니다.
+13. 카드 사이의 공통점과 대비를 connection에 쓰고, 카드가 한 장이면 connection은 null로 둡니다.
+14. user.axes는 질문지 버전별 실제 선택 횟수(count/of)입니다. 4대 3과 7대 0을 같은 강도로 해석하지 않되, 수치를 진단처럼 표현하지 않습니다.
+15. relationship_profile에 있는 답만 반영하고, 없는 항목은 추측하지 않습니다. depends와 unsure는 특정 성향으로 해석하지 않습니다.
+16. 듣고 싶은 말만 하지 말고, 사용자가 스스로 판단할 수 있도록 균형 있게 씁니다. 고백, 이별, 재회 같은 결정을 강요하지 않습니다.
+"""
+
+READING_LOVE = READING_COMMON + """
+사랑과 관계 리딩입니다. 현재 관계와 마음, 마주한 어려움, 앞으로의 방향을 종합하고 갈등 대응 방식과 관계 가치관을 반영해 actions(실천)와
+conversation_examples(실제로 말해 볼 수 있는 문장 1~3개), reflection_questions(자기성찰 질문 1~3개)를 작성하세요.
+"""
+
+READING_COMFORT = READING_COMMON + """
+마음의 위로 리딩입니다. situation.comfort_style(현재 요청)이 있으면 그 방식을, 없으면 저장된 위로 선호를 따르세요.
+들어 주기를 원하면 해결책을 서두르지 말고, 현실적인 방법을 원하면 구체적인 단계를 주세요. message(응원 메시지), small_action(부담 없는 실천 1개)을 작성하세요.
+"""
+
+READING_DATE = READING_COMMON + """
+우리의 데이트 리딩입니다. date_candidates에 있는 course id와 activity id만 고르세요. 장소, 가격, 시간, 운영 정보를 새로 만들지 않습니다.
+course_id 하나와 카드 위치마다 activity_picks(position, activity_id, 카드와 활동을 잇는 reason)를 고르고, date_theme과 conversation_topics를 작성하세요.
+"""
+
+PROMPTS.update({"reading_love": READING_LOVE, "reading_comfort": READING_COMFORT, "reading_date": READING_DATE})

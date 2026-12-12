@@ -23,6 +23,10 @@ class StubAIClient:
         self.calls.append(request)
         if request.purpose == "cheer":
             return compose_cheer(request.payload, "full")
+        if request.purpose.startswith("reading_"):
+            from service.reading_content import compose_reading
+
+            return compose_reading(request.purpose.removeprefix("reading_"), request.payload, "full")
         return compose_advice(request.payload, "full")
 
 

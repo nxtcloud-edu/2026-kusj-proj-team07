@@ -39,3 +39,78 @@ class GeminiAdviceSchema(BaseModel):
 
 RESULT_MODELS = {"cheer": CheerAIResult, "advice_card": AdviceAIResult, "advice_nocard": AdviceAIResult}
 GEMINI_SCHEMAS = {"cheer": GeminiCheerSchema, "advice_card": GeminiAdviceSchema, "advice_nocard": GeminiAdviceSchema}
+
+# ---------- 타로 리딩(사랑과 관계, 마음의 위로, 우리의 데이트) ----------
+Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+Para = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)]
+Interp = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
+
+
+class ReadingCardOut(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    position: int
+    card_id: str
+    symbol: Line
+    interpretation: Interp
+
+
+class ActivityPick(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    position: int
+    activity_id: str
+    reason: Line
+
+
+class ReadingAIResult(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    title: Title
+    summary: Line
+    cards: list[ReadingCardOut] = Field(min_length=1, max_length=3)
+    connection: Interp | None = None
+    synthesis: Para
+    perspective: Line
+    actions: list[Line] = Field(min_length=1, max_length=3)
+    reflection_questions: list[Line] = Field(min_length=1, max_length=3)
+    conversation_examples: list[Line] | None = Field(default=None, max_length=3)
+    message: Message | None = None
+    small_action: Line | None = None
+    date_theme: Title | None = None
+    course_id: str | None = None
+    activity_picks: list[ActivityPick] | None = Field(default=None, max_length=3)
+    conversation_topics: list[Line] | None = Field(default=None, max_length=3)
+
+
+class GeminiCardOut(BaseModel):
+    position: int
+    card_id: str
+    symbol: str
+    interpretation: str
+
+
+class GeminiPick(BaseModel):
+    position: int
+    activity_id: str
+    reason: str
+
+
+class GeminiReadingSchema(BaseModel):
+    title: str
+    summary: str
+    cards: list[GeminiCardOut]
+    connection: str | None = None
+    synthesis: str
+    perspective: str
+    actions: list[str]
+    reflection_questions: list[str]
+    conversation_examples: list[str] | None = None
+    message: str | None = None
+    small_action: str | None = None
+    date_theme: str | None = None
+    course_id: str | None = None
+    activity_picks: list[GeminiPick] | None = None
+    conversation_topics: list[str] | None = None
+
+
+for _k in ("reading_love", "reading_comfort", "reading_date"):
+    RESULT_MODELS[_k] = ReadingAIResult
+    GEMINI_SCHEMAS[_k] = GeminiReadingSchema

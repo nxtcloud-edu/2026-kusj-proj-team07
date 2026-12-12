@@ -1,0 +1,299 @@
+"""공통 타로 리딩 엔진: 사랑과 관계(love), 마음의 위로(comfort), 우리의 데이트(date).
+
+- 카드는 사용자가 브라우저에서 직접 뽑는다. 서버와 AI는 카드를 고르지 않는다.
+- 서버는 배열 위치, 카드 ID 중복, 방향을 검증하고 카드 의미·상징을 서버 데이터로 채운다.
+- AI 결과의 카드 ID·위치와 데이트 후보 ID를 다시 검증하고, 실패하면 규칙 기반 결과로 대신한다.
+- 위기 신호가 있으면 타로 해석을 하지 않고 안전한 도움을 먼저 안내한다.
+"""
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+from typing import Any
+
+from service import cards as card_data
+from service import reading_texts as T
+from service import relationship_profile
+from service.ai.errors import AICallError
+from service.ai.module import AIRequest
+from service.ai.prompts import PROMPTS
+from service.ai.schemas import ReadingAIResult
+from service.content import content, service_options
+from service.services import ai_flow
+from service.services.common import ServiceError, check_keys
+from service.tendency_core import AXES, AXIS_ORDER, DATA_DIR, questionnaire_for
+
+KINDS = ("love", "comfort", "date")
+COMFORT_STYLES = tuple(T.COMFORT)
+
+
+@lru_cache(maxsize=1)
+def spreads() -> dict[str, Any]:
+    return json.loads((DATA_DIR / "spreads.json").read_text(encoding="utf-8"))
+
+
+def spread_for(kind: str) -> dict[str, Any]:
+    return spreads()["spreads"][kind]
+
+
+def _text(raw: dict, key: str, limit: int) -> str | None:
+    v = raw.get(key)
+    if v is None:
+        return None
+    if not isinstance(v, str):
+        raise ServiceError("INVALID_REQUEST", "입력 형식이 올바르지 않아요.", {"fields": [f"situation.{key}"]})
+    v = v.strip()
+    if len(v) > limit:
+        raise ServiceError("INVALID_REQUEST", f"{limit}자 이하로 적어 주세요.", {"fields": [f"situation.{key}"]})
+    return v or None
+
+
+def parse_situation(kind: str, raw: Any) -> dict[str, Any]:
+    raw = raw or {}
+    if not isinstance(raw, dict):
+        raise ServiceError("INVALID_REQUEST", "상황 입력 형식이 올바르지 않아요.", {"fields": ["situation"]})
+    check_keys(raw, {"relationship_status", "emotion", "worry", "question", "comfort_style"}, "situation")
+    opts = service_options()
+    sit = {"relationship_status": _text(raw, "relationship_status", 30), "emotion": _text(raw, "emotion", 30),
+           "worry": _text(raw, "worry", opts["worry_max_length"]), "question": _text(raw, "question", 200),
+           "comfort_style": _text(raw, "comfort_style", 20)}
+    required = {"love": ("relationship_status", "emotion"), "comfort": ("emotion",), "date": ()}[kind]
+    missing = [k for k in required if not sit[k]]
+    if missing:
+        raise ServiceError("MISSING_FIELD", "필수 항목을 입력해 주세요.", {"fields": missing})
+    bad = [k for k, allowed in (("relationship_status", opts["relationship_statuses"]), ("emotion", opts["emotions"]),
+                                ("comfort_style", COMFORT_STYLES)) if sit[k] and sit[k] not in allowed]
+    if bad:
+        raise ServiceError("INVALID_REQUEST", "선택지에 없는 값이 있어요.", {"fields": bad})
+    return {k: v for k, v in sit.items() if v is not None}
+
+
+def parse_cards(raw: Any, spread: dict) -> list[dict[str, Any]]:
+    positions = {p["position"]: p for p in spread["positions"]}
+    if not isinstance(raw, list) or len(raw) != len(positions):
+        raise ServiceError("INVALID_REQUEST", f"카드 {len(positions)}장을 골라 주세요.", {"fields": ["cards"]})
+    out, seen_ids, seen_pos = [], set(), set()
+    for item in raw:
+        if not isinstance(item, dict):
+            raise ServiceError("INVALID_REQUEST", "카드 입력 형식이 올바르지 않아요.", {"fields": ["cards"]})
+        check_keys(item, {"position", "card_id", "orientation"}, "cards[]")  # 의미·테마는 받지 않는다
+        pos, cid, ori = item.get("position"), item.get("card_id"), item.get("orientation")
+        if pos not in positions or pos in seen_pos:
+            raise ServiceError("INVALID_REQUEST", "배열 위치가 올바르지 않아요.", {"fields": ["cards.position"]})
+        if not isinstance(cid, str) or cid not in card_data.id_to_name() or cid in seen_ids:
+            raise ServiceError("INVALID_REQUEST", "알 수 없거나 중복된 카드예요.", {"fields": ["cards.card_id"]})
+        if ori not in card_data.ORIENTATION_KO:
+            raise ServiceError("INVALID_REQUEST", "카드 방향이 올바르지 않아요.", {"fields": ["cards.orientation"]})
+        seen_pos.add(pos)
+        seen_ids.add(cid)
+        p = positions[pos]
+        out.append({**card_data.card_info(cid, ori), "position": pos, "position_key": p["key"],
+                    "position_name": p["name_ko"], "position_role": p["role"]})
+    return sorted(out, key=lambda c: c["position"])
+
+def is_crisis(sit: dict) -> bool:
+    text = " ".join(sit.get(k) or "" for k in ("worry", "question")).replace(" ", "")
+    return any(w.replace(" ", "") in text for w in T.CRISIS_WORDS)
+
+
+def user_payload(profile, character: dict, kind: str) -> dict[str, Any]:
+    qn = questionnaire_for(profile.test_version)
+    labels = content()["directions"]
+    ax = []
+    for i, axis in enumerate(AXIS_ORDER):
+        letter = profile.type_code[i]
+        ax.append({"axis": axis, "letter": letter, "label": labels[letter]["label"],
+                   "count": int(profile.tendency_scores[axis][letter]), "of": qn.per_axis,
+                   "other": AXES[axis][1] if letter == AXES[axis][0] else AXES[axis][0]})
+    user = {"character_id": profile.character_id, "character_name": character["name_ko"], "type_code": profile.type_code,
+            "test_version": profile.test_version, "axes": ax}
+    if kind == "date":
+        user["activity_preferences"] = list(profile.activity_preferences)
+    return user
+
+
+def ai_cards(cards: list[dict]) -> list[dict]:
+    keys = ("position", "position_name", "position_role", "position_key", "card_id", "name_ko", "name_en",
+            "orientation", "orientation_ko", "meaning", "symbols_ko", "theme")
+    return [{k: c[k] for k in keys} for c in cards]
+
+
+def validate_ai(kind: str, result: ReadingAIResult, cards: list[dict], candidates: dict | None) -> dict[str, Any]:
+    """AI(또는 Stub) 결과가 실제로 뽑은 카드와 위치, 검증된 후보만 쓰는지 확인한다."""
+    if [(c.position, c.card_id) for c in result.cards] != [(c["position"], c["card_id"]) for c in cards]:
+        raise AICallError("INVALID_RESPONSE", reason="CARD_MISMATCH")
+    data = result.model_dump()
+    if len(cards) == 1:
+        data["connection"] = None
+    if kind == "love" and not data.get("conversation_examples"):
+        raise AICallError("INVALID_RESPONSE", reason="MISSING_FIELD")
+    if kind == "comfort" and not (data.get("message") and data.get("small_action")):
+        raise AICallError("INVALID_RESPONSE", reason="MISSING_FIELD")
+    if kind == "date":
+        course_ids = {c["id"] for c in candidates["courses"]}
+        if data.get("course_id") not in course_ids or not data.get("date_theme"):
+            raise AICallError("INVALID_RESPONSE", reason="UNKNOWN_COURSE")
+        chosen = next(c for c in candidates["courses"] if c["id"] == data["course_id"])
+        allowed = {a["id"] for a in candidates["activities"]} | {s["id"] for s in chosen["steps"]}
+        positions = {c["position"] for c in cards}
+        picks = data.get("activity_picks") or []
+        if not picks or any(p["activity_id"] not in allowed or p["position"] not in positions for p in picks):
+            raise AICallError("INVALID_RESPONSE", reason="UNKNOWN_ACTIVITY")
+        if len({p["position"] for p in picks}) != len(picks):
+            raise AICallError("INVALID_RESPONSE", reason="DUPLICATE_POSITION")
+    return data
+
+
+def run_ai(kind: str, payload: dict, cards: list[dict], candidates: dict | None) -> tuple[dict, str, dict | None]:
+    from service.reading_content import compose_reading
+    from service.services.common import error_payload
+
+    purpose = f"reading_{kind}"
+    module = ai_flow.ai_module_factory()
+    try:
+        result = module.call(AIRequest(purpose=purpose, system_prompt=PROMPTS[purpose], payload=payload))
+        return validate_ai(kind, result, cards, candidates), module.source, None
+    except AICallError as e:
+        basic = validate_ai(kind, ReadingAIResult.model_validate(compose_reading(kind, payload, "basic")), cards, candidates)
+        return basic, "fallback", error_payload("AI_CALL_ERROR", ai_flow.FALLBACK_MESSAGE, e.details())
+
+def _step(a) -> dict:
+    return {"id": a.id, "name_ko": a.name_ko, "kind_ko": a.kind_ko, "themes": sorted(a.theme_tags), "moods": sorted(a.mood_tags),
+            "cost_per_person_krw": a.cost_per_person_krw, "duration_min": a.duration_min}
+
+
+def date_candidates(repo, query, rec: dict) -> dict:
+    """필수 조건을 이미 통과한 후보만 AI에 준다(코스 최대 6개, 활동 최대 8개)."""
+    from service.date_recommender import sort_key, violations
+
+    by_id = {c.id: c for c in repo.list_courses()}
+    courses = [by_id[i] for i in rec["candidate_course_ids"][:6]]
+    acts = sorted((a for a in repo.list_activities() if not violations(a, query)), key=lambda a: sort_key(a, query))[:8]
+    return {
+        "courses": [{"id": c.id, "name_ko": c.name_ko, "steps": [_step(s) for s in c.steps], "themes": sorted(c.theme_tags),
+                     "moods": sorted(c.mood_tags), "total_cost_per_person_krw": c.cost_per_person_krw,
+                     "total_duration_min": c.duration_min, "travel_min_total": c.travel_total_min, "rule_rank": i + 1}
+                    for i, c in enumerate(courses)],
+        "activities": [_step(a) for a in acts],
+    }
+
+
+def date_output(data: dict, candidates: dict, repo, query, names: dict, cards: list[dict]) -> dict:
+    """AI가 고른 ID를 카탈로그로 다시 풀어, 비용·시간은 항상 카탈로그 값으로 보여 준다."""
+    from service.date_recommender import _course_out, violations
+
+    course = next(c for c in repo.list_courses() if c.id == data["course_id"])
+    if violations(course, query):  # 이중 확인: 조건을 어기는 코스는 절대 보여 주지 않는다
+        raise AICallError("INVALID_RESPONSE", reason="COURSE_VIOLATES_CONDITIONS")
+    acts = {a.id: a for a in repo.list_activities()}
+    by_pos = {c["position"]: c for c in cards}
+    picks = []
+    for p in sorted(data.get("activity_picks") or [], key=lambda x: x["position"]):
+        a = acts[p["activity_id"]]
+        c = by_pos[p["position"]]
+        picks.append({"position": p["position"], "position_name": c["position_name"], "card_name_ko": c["name_ko"],
+                      "orientation_ko": c["orientation_ko"], "activity": _step(a), "description": a.description, "reason": p["reason"]})
+    others = [cid for cid in [x["id"] for x in candidates["courses"]] if cid != course.id][:2]
+    by_id = {c.id: c for c in repo.list_courses()}
+    return {
+        "cost_basis": "per_person", "estimates": True, "catalog_version": repo.catalog_version(),
+        "budget_krw": query.budget_krw, "time_min": query.time_min,
+        "applied": {"companion": query.companion, "preferred_activity": query.preferred_activity, "mood": query.mood,
+                    "mandatory_fields": sorted(query.mandatory | ({"companion"} if query.companion else set())),
+                    "activity_preferences": list(query.activity_preferences), "card_themes": sorted(query.themes)},
+        "theme": data.get("date_theme"),
+        "course": _course_out(course, query, names),
+        "picks": picks,
+        "alternatives": [_course_out(by_id[i], query, names) for i in others],
+        "conversation_topics": data.get("conversation_topics") or [],
+        "notice": repo.notice() + " 실제 상호나 실시간 장소 정보가 아닌 일반적인 데이트 활동 제안이에요.",
+    }
+
+DISCLAIMER = ("타로는 지금을 돌아보는 상징적인 도구예요. 미래, 상대의 실제 마음, 관계의 결과를 정하지 않으며, "
+              "중요한 결정은 나의 바람과 실제 대화를 바탕으로 내려 주세요.")
+PUBLIC_CARD_KEYS = ("position", "position_key", "position_name", "position_role", "card_id", "name_ko", "name_en",
+                    "orientation", "orientation_ko", "meaning", "symbols_ko", "theme", "theme_label", "image_url")
+
+
+def empty(kind: str) -> dict:
+    return {"schema_version": "1", "service": "reading", "kind": kind, "success": False, "fallback_used": False,
+            "ai_source": None, "source_label": None, "base_character": None, "spread": None, "cards": [],
+            "reading": None, "date": None, "safety": None, "disclaimer": DISCLAIMER, "error": None}
+
+
+def handle(kind: str, raw: Any) -> tuple[int, dict]:
+    from service.catalog import CatalogUnavailable, get_repository
+    from service.date_recommender import DateQuery, recommend
+    from service.services import date as date_service
+    from service.services.common import SOURCE_LABELS, base_character, error_payload, load_profile, require_object
+
+    if kind not in KINDS:
+        body = empty(kind)
+        body["error"] = error_payload("INVALID_REQUEST", "알 수 없는 상담 유형이에요.", {"fields": ["kind"]})
+        return 404, body
+    try:
+        payload = require_object(raw)
+        check_keys(payload, {"schema_version", "profile", "spread_id", "situation", "cards"} | ({"request"} if kind == "date" else set()), "request")
+        spread = spread_for(kind)
+        if payload.get("spread_id") != spread["id"]:
+            raise ServiceError("INVALID_REQUEST", "배열법이 올바르지 않아요.", {"fields": ["spread_id"]})
+        profile, character = load_profile(payload)
+        sit = parse_situation(kind, payload.get("situation"))
+        cards = parse_cards(payload.get("cards"), spread)
+        req = date_service.parse_request(payload.get("request")) if kind == "date" else None
+    except ServiceError as e:
+        body = empty(kind)
+        body["error"] = error_payload(e.code, e.message, e.details)
+        return e.status, body
+
+    body = empty(kind)
+    body.update(success=True, base_character=base_character(character),
+                spread={k: spread[k] for k in ("id", "name_ko", "intro", "positions")},
+                cards=[{k: c[k] for k in PUBLIC_CARD_KEYS} for c in cards])
+    if is_crisis(sit):
+        body.update(ai_source="safety", source_label="지금은 타로 해석보다 안전이 먼저예요.",
+                    safety={"message": "많이 힘든 마음이 느껴져요. 지금은 카드 해석보다 당신의 안전이 더 중요해요. "
+                                       "혼자 견디지 말고 지금 바로 이야기를 들어 줄 수 있는 곳에 연락해 주세요.",
+                            "resources": T.CRISIS_RESOURCES})
+        return 200, body
+
+    ai_payload = {"reading_kind": kind, "spread": {"id": spread["id"], "name_ko": spread["name_ko"]}, "cards": ai_cards(cards),
+                  "user": user_payload(profile, character, kind),
+                  "relationship_profile": relationship_profile.summary(profile.relationship_profile), "situation": sit}
+    candidates = query = repo = names = None
+    if kind == "date":
+        try:
+            repo = get_repository()
+        except CatalogUnavailable:
+            body.update(success=False, error=error_payload("INTERNAL_ERROR", "추천 카탈로그를 불러오지 못했어요."))
+            return 503, body
+        query = DateQuery(budget_krw=req["budget_krw"], time_min=req["time_min"], type_code=profile.type_code,
+                          tendency_scores=profile.tendency_scores, activity_preferences=tuple(profile.activity_preferences),
+                          companion=req["companion"], preferred_activity=req["preferred_activity"], mood=req["mood"],
+                          mandatory=req["mandatory"], card_themes=tuple(c["theme"] for c in cards))
+        names = date_service._names()
+        rec = recommend(repo, query, names)
+        if not rec["courses"]:  # 조건에 맞는 후보가 없으면 AI를 부르지 않는다
+            body.update(ai_source="rules", source_label=SOURCE_LABELS["rules"],
+                        date={"courses": [], "course": None, "picks": [], "closest": rec["closest"], "notice": date_service.NO_MATCH_MESSAGE,
+                              "cost_basis": "per_person", "budget_krw": query.budget_krw, "time_min": query.time_min},
+                        error=error_payload("NO_MATCH", "조건을 만족하는 코스가 없습니다."))
+            return 200, body
+        candidates = date_candidates(repo, query, rec)
+        ai_payload["date_candidates"] = candidates
+        ai_payload["request"] = {k: req[k] for k in ("budget_krw", "time_min", "companion", "preferred_activity", "mood")} | {
+            "mandatory_fields": sorted(req["mandatory"]), "cost_basis": "per_person"}
+
+    data, source, error = run_ai(kind, ai_payload, cards, candidates)
+    if kind == "date":
+        try:
+            body["date"] = date_output(data, candidates, repo, query, names, cards)
+        except AICallError as e:
+            from service.reading_content import compose_reading
+
+            data = validate_ai(kind, ReadingAIResult.model_validate(compose_reading(kind, ai_payload, "basic")), cards, candidates)
+            body["date"] = date_output(data, candidates, repo, query, names, cards)
+            source, error = "fallback", error_payload("AI_CALL_ERROR", ai_flow.FALLBACK_MESSAGE, e.details())
+    reading = {k: v for k, v in data.items() if k not in ("course_id", "activity_picks", "date_theme", "conversation_topics")}
+    body.update(ai_source=source, source_label=SOURCE_LABELS[source], fallback_used=source == "fallback", reading=reading, error=error)
+    return 200, body

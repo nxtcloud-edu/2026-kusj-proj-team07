@@ -55,3 +55,16 @@ def get_card(card_id: str, orientation: str = "upright"):
     if card_id not in cards.id_to_name() or orientation not in cards.ORIENTATION_KO:
         return JSONResponse(status_code=404, content={"detail": "카드를 찾을 수 없어요."})
     return cards.card_info(card_id, orientation)
+
+@router.get("/api/spreads")
+def get_spreads():
+    from service import reading
+
+    return reading.spreads()
+
+
+@router.post("/api/reading/{kind}")
+def post_reading(kind: str, payload: Any = Body(...)):
+    from service import reading
+
+    return _respond(reading.handle(kind, payload))
