@@ -4,6 +4,8 @@ import { cardList } from "/js/data.js";
 const button = (label, onclick, cls="btn") => h("button",{class:cls,type:"button",onclick},label);
 const link = (href, label) => h("a",{href,target:"_blank",rel:"noopener noreferrer"},label);
 const pct = n => n*100+"%";
+// 해석의 근거 수준. 원전과 후대 해석, 서비스의 응용을 구분해 보여 준다.
+const BASIS_LABEL = {"원전":"원전 근거","전통":"전통 점술 목록","후대":"후대 해석(출처 확인 중)","응용":"LOVE ARCANA 응용","관찰":"정해진 뜻 없음"};
 
 function modal(title, cls) {
   const previous = document.activeElement;
@@ -102,7 +104,8 @@ export async function inspect(card, reading, selected, guide) {
     }
     if (!s) {
       note.replaceChildren(h("h3",{},item.core||card.name_ko),
-        h("p",{},item.scene || "이 카드는 기본 해설을 제공해요. 그림 위의 상징 위치는 아직 검토 중이에요."));
+        h("p",{},item.story || item.scene || "이 카드는 기본 해설을 제공해요. 그림 위의 상징 위치는 아직 검토 중이에요."),
+        item.misread?h("p",{class:"misread"},h("b",{},"오해하기 쉬운 점"),"  ",item.misread):null);
       return;
     }
     if(!art.classList.contains("missing")) {
@@ -115,7 +118,8 @@ export async function inspect(card, reading, selected, guide) {
         h("div",{},h("small",{},"그림 속 단서  /  "+String(i+1).padStart(2,"0")),h("h3",{},s.name),h("p",{},s.observation)),
         h("div",{class:"crops"},art.classList.contains("missing")?[]:s.bounds.map(b=>crop(card,item.size,b)))),
       h("p",{},h("b",{},"원전과 도상"),"  ",s.waite),
-      h("p",{},h("b",{},"오늘의 관점"),"  ",s.modern),
+      s.role_in_card?h("p",{},h("b",{},"카드 안에서"),"  ",s.role_in_card):null,
+      h("p",{},h("b",{},"오늘의 관점"+(BASIS_LABEL[s.modern_basis]?" · "+BASIS_LABEL[s.modern_basis]:"")),"  ",s.modern),
       h("p",{class:"reflect"},s.relationship));
   }
   const toggle=button("원본만 보기",()=>{

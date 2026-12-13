@@ -51,7 +51,8 @@ def test_verified_id_only(monkeypatch):
     payload=stub.calls[0].payload
     assert len(payload["cards"])==3
     assert "bounds" not in str(payload) and "source_page" not in str(payload)
-    assert body["reading"]["cards"][0]["symbol_id"]=="light"
+    # 연락 주제에서는 applies_to가 contact인 상징(두 물병)을 자리 기본값보다 먼저 고른다.
+    assert body["reading"]["cards"][0]["symbol_id"]=="jugs"
     result=compose_reading(kind,payload)
     result["cards"][0]["symbol_id"]="chain"
     assert not reading.validate_ai(kind,ReadingAIResult.model_validate(result),payload["cards"],None)["cards"][0].get("symbol_id")

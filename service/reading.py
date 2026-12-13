@@ -117,10 +117,10 @@ def user_payload(profile, character: dict, kind: str) -> dict[str, Any]:
     return user
 
 
-def ai_cards(cards: list[dict]) -> list[dict]:
+def ai_cards(cards: list[dict], kind: str | None = None, topic_id: str | None = None) -> list[dict]:
     keys = ("position", "position_name", "position_role", "position_key", "card_id", "name_ko", "name_en",
             "orientation", "orientation_ko", "meaning", "symbols_ko", "theme")
-    return [{**{k: c[k] for k in keys}, **card_data.reading_lens(c["card_id"])} for c in cards]
+    return [{**{k: c[k] for k in keys}, **card_data.reading_lens(c["card_id"], c["orientation"], kind, topic_id)} for c in cards]
 
 
 def validate_ai(kind: str, result: ReadingAIResult, cards: list[dict], candidates: dict | None) -> dict[str, Any]:
@@ -314,7 +314,7 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
                             "resources": T.CRISIS_RESOURCES})
         return 200, body
 
-    ai_payload = {"reading_kind": kind, "spread": {"id": spread["id"], "name_ko": spread["name_ko"]}, "cards": ai_cards(cards),
+    ai_payload = {"reading_kind": kind, "spread": {"id": spread["id"], "name_ko": spread["name_ko"]}, "cards": ai_cards(cards, kind, (topic or {}).get("id")),
                   "user": user_payload(profile, character, kind) if profile else {},
                   "relationship_profile": relationship_profile.summary(profile.relationship_profile) if profile else {}, "situation": sit}
     if topic:

@@ -95,7 +95,14 @@ def basic_reply(payload):
         if guide["next_position"]:
             upcoming = context["cards"][guide["next_position"] - 1]
             note = f"{detail}에 비춰 ‘{upcoming['position_name']}’ 자리를 볼게요. ‘{upcoming['meaning']}’ 중 지금 내 상황에 와닿는 부분만 남겨도 좋아요."
-        return {"answer": f"{active['name_ko']} 그림 앞에서 {detail}에 잠시 머물러 봐요. 기본 안내에서는 말의 맥락을 깊이 해석하기 어려워요.",
+        motifs = active.get("motifs") or []
+        m = next((x for x in motifs if x.get("symbol_id") == guide.get("symbol_id")), None) or (motifs[0] if motifs else None)
+        why = ""
+        if m and m.get("modern_basis") not in ("관찰", "후대"):
+            # 기본 안내도 '왜 그런 뜻인지'는 검수된 카드 지식으로 답한다. 새로 적은 말의 의미는 해석하지 않는다.
+            why = " ".join(x for x in (f"{m['name']}에 대해 다시 설명하면, {m.get('observation', '')}", m.get("waite", ""), m.get("role_in_card", "")) if x)
+        return {"answer": (f"{active['name_ko']} 그림 앞에서 {detail}에 잠시 머물러 봐요. " + (why + " " if why else "")
+                           + "기본 안내에서는 새로 적어 주신 말의 맥락을 깊이 해석하기 어려워요."),
                 "question": "그 장면에서 직접 확인한 일은 무엇인가요?", "card_insight": note}
     return {
         "answer": ("앞서 이야기한 고민에 실제로 해 본 소식을 이어 주셨네요. " if mode == "update" else "앞서 뽑은 카드와 같은 고민을 이어가고 있어요. ")

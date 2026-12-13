@@ -6,6 +6,13 @@ const button = (text, onclick, primary=false) =>
   h("button",{class:primary?"btn primary":"btn",type:"button",onclick},text);
 
 // 두 화면은 한 개의 대화 폼과 그 안의 순환 토큰을 공유한다.
+// 그림 관찰 → 원전 근거 → 카드 안의 역할 → (근거가 있을 때만) 오늘의 관점. 의미가 정해지지 않은 요소에 뜻을 붙이지 않는다.
+export function symbolLine(s) {
+  const parts=[s.observation,s.waite,s.role_in_card];
+  if (!['관찰','후대'].includes(s.modern_basis)) parts.push(s.modern);
+  return parts.filter(Boolean).join(' ');
+}
+
 export function readerSession(body, exit, safety) {
   let live, showChat;
   let index=0, symbol=null, busy=false, active=false, full, chat, voice, controls=[];
@@ -73,7 +80,7 @@ export function readerSession(body, exit, safety) {
       live?.stop();
       symbol=s?.symbol_id;
       const primary=!s || symbol===original.symbol_id;
-      const line=primary ? original.interpretation : s.observation+" "+s.modern;
+      const line=primary ? original.interpretation : symbolLine(s);
       subtitle.textContent=line;
       prompt.textContent=primary && (line.includes("?") || body.kind==="comfort") ? "" :
         s?.relationship || "이 장면을 보며 어떤 마음이 먼저 드나요?";

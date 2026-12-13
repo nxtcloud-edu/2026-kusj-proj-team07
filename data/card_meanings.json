@@ -16,9 +16,9 @@
    "meaning_reversed_ko": "준비 없이 서두르고 싶은 마음은 없는지 돌아보기",
    "theme": "adventure",
    "symbols_ko": [
-    "절벽 끝에 선 여행자",
-    "흰 장미",
-    "곁을 따르는 작은 개"
+    "벼랑 끝",
+    "흰 개",
+    "흰 꽃"
    ]
   },
   "card:major_01_the_magician": {
@@ -28,9 +28,9 @@
    "meaning_reversed_ko": "말과 행동이 서로 어긋나지 않았는지 점검하기",
    "theme": "conversation",
    "symbols_ko": [
-    "하늘과 땅을 가리키는 손",
-    "테이블 위 네 가지 도구",
-    "무한대 표시"
+    "높이 든 지팡이",
+    "탁자 위 도구",
+    "가로 고리"
    ]
   },
   "card:major_02_the_high_priestess": {
@@ -40,9 +40,9 @@
    "meaning_reversed_ko": "말하지 못한 마음을 스스로 살펴보기",
    "theme": "reflection",
    "symbols_ko": [
-    "흑백의 두 기둥",
-    "발치의 초승달",
-    "반쯤 가려진 두루마리"
+    "두루마리",
+    "두 기둥",
+    "초승달"
    ]
   },
   "card:major_03_the_empress": {
@@ -52,9 +52,9 @@
    "meaning_reversed_ko": "주는 만큼 나 자신도 돌보고 있는지 살피기",
    "theme": "romance",
    "symbols_ko": [
-    "열두 별 왕관",
-    "무르익은 밀밭",
-    "숲속을 흐르는 물"
+    "밀이삭",
+    "방패",
+    "별의 관"
    ]
   },
   "card:major_04_the_emperor": {
@@ -64,9 +64,9 @@
    "meaning_reversed_ko": "통제하고 싶은 마음을 조금 내려놓기",
    "theme": "reflection",
    "symbols_ko": [
-    "돌 왕좌",
-    "숫양 장식",
-    "손에 쥔 홀"
+    "숫양 머리",
+    "홀",
+    "다리 갑옷"
    ]
   },
   "card:major_05_the_hierophant": {
@@ -76,21 +76,21 @@
    "meaning_reversed_ko": "남의 기준보다 나의 기준을 찾아보기",
    "theme": "conversation",
    "symbols_ko": [
-    "세 겹의 관",
-    "교차한 두 열쇠",
-    "축복하는 손"
+    "층층의 관",
+    "들어 올린 손",
+    "교차한 열쇠"
    ]
   },
   "card:major_06_the_lovers": {
    "name_en": "The Lovers",
    "name_ko": "연인",
-   "meaning_upright_ko": "마음이 통하는 선택과 조화",
-   "meaning_reversed_ko": "서로의 가치가 다른 지점을 살펴보기",
+   "meaning_upright_ko": "꾸밈없이 마주한 두 사람의 끌림과 사랑",
+   "meaning_reversed_ko": "끌림은 있지만 바라는 모습이 엇갈리는 상태",
    "theme": "romance",
    "symbols_ko": [
-    "두 사람을 내려다보는 천사",
-    "마주 선 두 사람",
-    "두 그루의 나무"
+    "두 사람의 시선",
+    "팔을 펼친 천사",
+    "서로 다른 나무"
    ]
   },
   "card:major_07_the_chariot": {
@@ -100,9 +100,9 @@
    "meaning_reversed_ko": "속도를 늦추고 방향을 다시 보기",
    "theme": "adventure",
    "symbols_ko": [
-    "별 장식 덮개의 전차",
-    "흑백의 스핑크스",
-    "앞을 향한 시선"
+    "두 스핑크스",
+    "별 덮개",
+    "뒤쪽 도시"
    ]
   },
   "card:major_08_strength": {
@@ -112,9 +112,9 @@
    "meaning_reversed_ko": "스스로를 너무 다그치지 않기",
    "theme": "rest",
    "symbols_ko": [
-    "사자를 부드럽게 다루는 손",
-    "머리 위 무한대 표시",
-    "꽃 장식"
+    "사자의 입과 손",
+    "고리",
+    "꽃띠"
    ]
   },
   "card:major_09_the_hermit": {
@@ -124,9 +124,9 @@
    "meaning_reversed_ko": "혼자 오래 머물기보다 손 내밀어 보기",
    "theme": "reflection",
    "symbols_ko": [
-    "별빛이 담긴 등불",
+    "등불 속 별",
     "지팡이",
-    "눈 덮인 산봉우리"
+    "산마루"
    ]
   },
   "card:major_10_wheel_of_fortune": {
@@ -136,9 +136,9 @@
    "meaning_reversed_ko": "내가 바꿀 수 있는 것에 집중하기",
    "theme": "adventure",
    "symbols_ko": [
-    "돌아가는 수레바퀴",
-    "바퀴 위 스핑크스",
-    "네 귀퉁이의 생물"
+    "바퀴",
+    "위쪽 스핑크스",
+    "책을 편 형상"
    ]
   },
   "card:major_11_justice": {
@@ -149,8 +149,8 @@
    "theme": "conversation",
    "symbols_ko": [
     "저울",
-    "곧게 든 검",
-    "정면을 보는 시선"
+    "곧은 검",
+    "정면의 얼굴"
    ]
   },
   "card:major_12_the_hanged_man": {
@@ -160,21 +160,21 @@
    "meaning_reversed_ko": "기다림이 길어질 때 나의 바람을 확인하기",
    "theme": "reflection",
    "symbols_ko": [
-    "거꾸로 매달린 사람",
-    "머리 뒤의 후광",
-    "T자 모양 나무"
+    "잎 달린 나무",
+    "접힌 다리",
+    "머리 둘레 빛"
    ]
   },
   "card:major_13_death": {
    "name_en": "Death",
    "name_ko": "죽음",
-   "meaning_upright_ko": "한 단계를 마무리하고 새롭게 시작하기",
-   "meaning_reversed_ko": "놓아주기 어려운 마음을 인정하기",
+   "meaning_upright_ko": "한 시기가 끝나고 다음으로 넘어가는 변화",
+   "meaning_reversed_ko": "끝난 것을 알지만 아직 움직이지 못하는 멈춤",
    "theme": "reflection",
    "symbols_ko": [
-    "흰 장미 깃발",
-    "지평선의 해",
-    "천천히 걷는 백마"
+    "무기 없는 기사",
+    "검은 깃발의 흰 장미",
+    "두 기둥 사이 해"
    ]
   },
   "card:major_14_temperance": {
@@ -184,57 +184,57 @@
    "meaning_reversed_ko": "맞추느라 지친 마음은 없는지 살피기",
    "theme": "rest",
    "symbols_ko": [
-    "두 컵 사이를 흐르는 물",
-    "물과 땅을 딛은 두 발",
-    "펼친 날개"
+    "두 잔",
+    "두 발",
+    "길 끝의 빛"
    ]
   },
   "card:major_15_the_devil": {
    "name_en": "The Devil",
    "name_ko": "악마",
-   "meaning_upright_ko": "나를 묶어 두는 습관이나 집착을 알아차리기",
-   "meaning_reversed_ko": "얽매인 마음에서 조금씩 벗어나기",
+   "meaning_upright_ko": "불안해서 되풀이하는 패턴에 매인 상태",
+   "meaning_reversed_ko": "매인 행동은 줄었지만 불안이 남은 상태",
    "theme": "reflection",
    "symbols_ko": [
-    "느슨하게 걸린 사슬",
-    "거꾸로 된 별",
-    "횃불"
+    "받침의 고리",
+    "뿔과 뒤집힌 별",
+    "아래로 향한 횃불"
    ]
   },
   "card:major_16_the_tower": {
    "name_en": "The Tower",
    "name_ko": "탑",
-   "meaning_upright_ko": "예상 밖의 변화 속에서 진짜 마음을 보기",
-   "meaning_reversed_ko": "미뤄 둔 변화가 무엇인지 살피기",
+   "meaning_upright_ko": "당연하다고 믿은 전제가 한순간에 흔들리는 균열",
+   "meaning_reversed_ko": "큰 충돌은 지났지만 흔들림이 조용히 남은 상태",
    "theme": "reflection",
    "symbols_ko": [
-    "번개 맞은 탑",
-    "떨어지는 왕관",
-    "흩날리는 불꽃"
+    "벗겨진 왕관",
+    "꺾인 번개",
+    "양옆으로 떨어지는 두 사람"
    ]
   },
   "card:major_17_the_star": {
    "name_en": "The Star",
    "name_ko": "별",
-   "meaning_upright_ko": "희망과 회복의 기운",
-   "meaning_reversed_ko": "작은 희망을 다시 찾아보기",
+   "meaning_upright_ko": "무너진 뒤 다시 기운을 모으는 회복",
+   "meaning_reversed_ko": "아직 회복 중이라 다시 바라기 버거운 상태",
    "theme": "rest",
    "symbols_ko": [
-    "큰 별과 일곱 개의 작은 별",
-    "물을 붓는 사람",
-    "맑은 연못"
+    "두 물병",
+    "물 위의 발과 땅 위의 무릎",
+    "여덟 갈래 큰 별"
    ]
   },
   "card:major_18_the_moon": {
    "name_en": "The Moon",
    "name_ko": "달",
-   "meaning_upright_ko": "불확실함 속에서 흔들리는 마음",
-   "meaning_reversed_ko": "오해를 풀고 마음을 선명하게 해 보기",
+   "meaning_upright_ko": "잘 보이지 않아 걱정과 상상이 커지는 불확실함",
+   "meaning_reversed_ko": "오해가 풀리거나 서로 말을 아끼는 조용한 상태",
    "theme": "reflection",
    "symbols_ko": [
-    "밤하늘의 달",
-    "두 개의 탑",
-    "물가로 나오는 가재"
+    "달의 얼굴",
+    "개와 늑대",
+    "물에서 기어 나오는 가재"
    ]
   },
   "card:major_19_the_sun": {
@@ -244,9 +244,9 @@
    "meaning_reversed_ko": "기쁨을 미루지 않고 지금 누리기",
    "theme": "romance",
    "symbols_ko": [
-    "환하게 빛나는 해",
-    "백마 탄 아이",
-    "해바라기"
+    "해의 얼굴",
+    "팔을 벌린 아이",
+    "붉은 깃발"
    ]
   },
   "card:major_20_judgement": {
@@ -256,9 +256,9 @@
    "meaning_reversed_ko": "스스로에게 조금 더 너그러워지기",
    "theme": "reflection",
    "symbols_ko": [
-    "나팔 부는 천사",
-    "일어나는 사람들",
-    "십자 깃발"
+    "나팔",
+    "흰 깃발",
+    "팔을 든 인물"
    ]
   },
   "card:major_21_the_world": {
@@ -268,9 +268,9 @@
    "meaning_reversed_ko": "마무리하지 못한 일을 차분히 정리하기",
    "theme": "rest",
    "symbols_ko": [
-    "월계관 고리",
-    "춤추는 사람",
-    "네 귀퉁이의 생물"
+    "잎의 고리",
+    "중앙의 인물",
+    "모서리의 사자"
    ]
   },
   "card:wands_01_ace_of_wands": {
@@ -434,19 +434,21 @@
    "meaning_reversed_ko": "감정과 관계에서 시작을 망설이는 마음 살펴보기",
    "theme": "romance",
    "symbols_ko": [
-    "구름에서 나온 손, 물이 담긴 컵",
-    "수트 의미 · 감정과 관계"
+    "흰 새",
+    "받치는 손",
+    "물줄기"
    ]
   },
   "card:cups_02_two_of_cups": {
    "name_en": "Two of Cups",
    "name_ko": "컵 2",
-   "meaning_upright_ko": "감정과 관계에서의 선택과 균형",
-   "meaning_reversed_ko": "감정과 관계에서 결정을 미루고 있는 부분 살펴보기",
+   "meaning_upright_ko": "두 사람이 함께 내미는 서로 주고받는 마음",
+   "meaning_reversed_ko": "끌림에 비해 주고받는 균형이 아직 맞지 않는 상태",
    "theme": "romance",
    "symbols_ko": [
-    "2개의 물이 담긴 컵",
-    "수트 의미 · 감정과 관계"
+    "두 사람이 든 잔",
+    "뱀이 얽힌 지팡이",
+    "날개 달린 사자 머리"
    ]
   },
   "card:cups_03_three_of_cups": {
@@ -456,8 +458,9 @@
    "meaning_reversed_ko": "감정과 관계에서 함께하는 즐거움에서 멀어진 느낌 살펴보기",
    "theme": "romance",
    "symbols_ko": [
-    "3개의 물이 담긴 컵",
-    "수트 의미 · 감정과 관계"
+    "세 잔",
+    "붉은 옷",
+    "발치의 열매"
    ]
   },
   "card:cups_04_four_of_cups": {
@@ -467,8 +470,9 @@
    "meaning_reversed_ko": "감정과 관계에서 멈춤이 길어진 마음 살펴보기",
    "theme": "rest",
    "symbols_ko": [
-    "4개의 물이 담긴 컵",
-    "수트 의미 · 감정과 관계"
+    "네 번째 잔",
+    "접은 팔",
+    "바닥의 세 잔"
    ]
   },
   "card:cups_05_five_of_cups": {
@@ -478,8 +482,9 @@
    "meaning_reversed_ko": "감정과 관계에서 지난 갈등을 놓아주기 살펴보기",
    "theme": "romance",
    "symbols_ko": [
-    "5개의 물이 담긴 컵",
-    "수트 의미 · 감정과 관계"
+    "쓰러진 세 잔",
+    "남은 두 잔",
+    "다리"
    ]
   },
   "card:cups_06_six_of_cups": {
@@ -489,8 +494,9 @@
    "meaning_reversed_ko": "감정과 관계에서 주고받는 균형이 기운 부분 살펴보기",
    "theme": "romance",
    "symbols_ko": [
-    "6개의 물이 담긴 컵",
-    "수트 의미 · 감정과 관계"
+    "꽃 든 잔",
+    "옛 건물",
+    "앞쪽 꽃들"
    ]
   },
   "card:cups_07_seven_of_cups": {
@@ -500,19 +506,21 @@
    "meaning_reversed_ko": "감정과 관계에서 기준이 흔들리는 마음 살펴보기",
    "theme": "romance",
    "symbols_ko": [
-    "7개의 물이 담긴 컵",
-    "수트 의미 · 감정과 관계"
+    "가려진 형상",
+    "뱀",
+    "뻗은 손"
    ]
   },
   "card:cups_08_eight_of_cups": {
    "name_en": "Eight of Cups",
    "name_ko": "컵 8",
-   "meaning_upright_ko": "감정과 관계에서의 꾸준히 나아가는 변화",
-   "meaning_reversed_ko": "감정과 관계에서 변화가 더디게 느껴지는 마음 살펴보기",
+   "meaning_upright_ko": "중요하다고 여기던 것을 두고 떠나는 전환",
+   "meaning_reversed_ko": "떠나려던 자리에서 다시 즐거움을 찾는 상태",
    "theme": "romance",
    "symbols_ko": [
-    "8개의 물이 담긴 컵",
-    "수트 의미 · 감정과 관계"
+    "겹친 달",
+    "뒷모습",
+    "포개진 잔"
    ]
   },
   "card:cups_09_nine_of_cups": {
@@ -522,8 +530,9 @@
    "meaning_reversed_ko": "감정과 관계에서 만족 뒤에 숨은 외로움 살펴보기",
    "theme": "reflection",
    "symbols_ko": [
-    "9개의 물이 담긴 컵",
-    "수트 의미 · 감정과 관계"
+    "아홉 잔",
+    "모은 팔",
+    "나무 의자"
    ]
   },
   "card:cups_10_ten_of_cups": {
@@ -533,8 +542,9 @@
    "meaning_reversed_ko": "감정과 관계에서 무거워진 마음을 덜어내기 살펴보기",
    "theme": "romance",
    "symbols_ko": [
-    "10개의 물이 담긴 컵",
-    "수트 의미 · 감정과 관계"
+    "잔의 아치",
+    "펼친 팔",
+    "손잡은 아이들"
    ]
   },
   "card:cups_11_page_of_cups": {
@@ -544,8 +554,9 @@
    "meaning_reversed_ko": "감정과 관계에서 서툰 표현을 다시 다듬기 살펴보기",
    "theme": "romance",
    "symbols_ko": [
-    "시종, 물이 담긴 컵",
-    "수트 의미 · 감정과 관계"
+    "물고기",
+    "기울인 얼굴",
+    "푸른 물결"
    ]
   },
   "card:cups_12_knight_of_cups": {
@@ -555,8 +566,9 @@
    "meaning_reversed_ko": "감정과 관계에서 너무 서두르는 마음 살펴보기",
    "theme": "romance",
    "symbols_ko": [
-    "말 탄 기사, 물이 담긴 컵",
-    "수트 의미 · 감정과 관계"
+    "내민 잔",
+    "날개 투구",
+    "말의 머리"
    ]
   },
   "card:cups_13_queen_of_cups": {
@@ -566,8 +578,9 @@
    "meaning_reversed_ko": "감정과 관계에서 나 자신을 먼저 돌보는 일 살펴보기",
    "theme": "romance",
    "symbols_ko": [
-    "왕좌의 여왕, 물이 담긴 컵",
-    "수트 의미 · 감정과 관계"
+    "장식 잔",
+    "내린 시선",
+    "색돌"
    ]
   },
   "card:cups_14_king_of_cups": {
@@ -577,8 +590,9 @@
    "meaning_reversed_ko": "감정과 관계에서 통제보다 유연함이 필요한 부분 살펴보기",
    "theme": "romance",
    "symbols_ko": [
-    "왕좌의 왕, 물이 담긴 컵",
-    "수트 의미 · 감정과 관계"
+    "큰 잔",
+    "짧은 홀",
+    "붉은 배"
    ]
   },
   "card:swords_01_ace_of_swords": {

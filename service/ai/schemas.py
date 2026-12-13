@@ -43,7 +43,7 @@ GEMINI_SCHEMAS = {"cheer": GeminiCheerSchema, "advice_card": GeminiAdviceSchema,
 # ---------- 타로 리딩(사랑과 관계, 마음의 위로, 우리의 데이트) ----------
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 Para = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)]
-Interp = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
+Interp = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)]
 
 
 class ReadingCardOut(BaseModel):

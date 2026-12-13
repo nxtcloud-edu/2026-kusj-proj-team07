@@ -11,6 +11,8 @@ from math import ceil
 from service import reading_texts as T
 from service.content import _clip, content
 
+Q = chr(39)
+
 def _emo(name: str | None) -> dict:
     emotions = content()["emotions"]
     return emotions.get(name or "", emotions["기타"])
@@ -56,59 +58,150 @@ def card_symbol(c: dict) -> str:
     return _clip(", ".join(symbols[:3]) if symbols else c["meaning"], 200)
 
 
+def _final(text: str) -> int | None:
+    """마지막 한글 글자의 받침 번호(0=받침 없음, 8=ㄹ). 한글이 없으면 None."""
+    for ch in reversed(text.strip(" '‘’\".?!)")):
+        if "가" <= ch <= "힣":
+            return (ord(ch) - 0xAC00) % 28
+        if ch.isdigit():
+            return {"0": 4, "1": 8, "3": 1, "6": 1, "7": 8, "8": 8}.get(ch, 0)
+    return None
+
+
+def _batchim(text: str) -> bool | None:
+    final = _final(text)
+    return None if final is None else final != 0
+
+
+def josa(text: str, with_final: str, without_final: str) -> str:
+    """따옴표·괄호 뒤에서도 받침에 맞는 조사를 붙인다(예: '회복'이에요 / '상태'예요)."""
+    final = _final(text)
+    if with_final == "으로" and final == 8:  # ㄹ 받침 뒤에는 '로'
+        return text + without_final
+    return text + (with_final if final != 0 else without_final)
+
+
+def _first_sentence(text: str) -> str:
+    for end in ("요. ", "다. ", ". "):
+        if end in text:
+            return text[: text.index(end) + len(end) - 1]
+    return text
+
+
+# 이름 때문에 겁먹기 쉬운 카드는 해석 첫머리에서 오해를 먼저 푼다.
+FRIGHTENING = {"card:major_13_death", "card:major_15_the_devil", "card:major_16_the_tower"}
+SOURCE_LEAD = ("옛 목록", "추가 의미", "Waite", "원전")
+
+
+def _sentences(text: str) -> list[str]:
+    out, buf = [], ""
+    for part in (text or "").replace("요. ", "요.\n").replace("다. ", "다.\n").split("\n"):
+        if part.strip():
+            out.append(part.strip())
+    return out
+
+
+def _meaning_sentence(text: str) -> str:
+    """출처 설명이 아닌, 뜻을 말하는 첫 문장."""
+    sents = _sentences(text)
+    return next((s for s in sents if not s.startswith(SOURCE_LEAD)), sents[0] if sents else "")
+
+
+def _source_sentence(text: str) -> str:
+    return next((s for s in _sentences(text) if s.startswith(SOURCE_LEAD)), "")
+
+
+def _pack(parts: list[str], limit: int) -> str:
+    """앞쪽(중요한) 문장부터 넣고, 한도를 넘는 문장은 통째로 뺀다. 문장 중간에서 자르지 않는다."""
+    out = ""
+    for p in (x.strip() for x in parts if x and x.strip()):
+        trial = f"{out} {p}".strip()
+        if len(trial) <= limit:
+            out = trial
+    return out
+
+
+def _pack_ranked(items: list[tuple[int, str]], limit: int) -> str:
+    """(우선순위, 문장) 목록에서 중요한 문장부터 고르고, 원래 순서대로 이어 붙인다."""
+    chosen, used = set(), 0
+    for rank, i in sorted((r, i) for i, (r, s) in enumerate(items) if s and s.strip()):
+        size = len(items[i][1].strip()) + 1
+        if used + size <= limit:
+            chosen.add(i)
+            used += size
+    return " ".join(items[i][1].strip() for i in sorted(chosen))
+
+
+def _story(c: dict, payload: dict) -> dict | None:
+    from service.cards import card_story
+    return card_story(c["card_id"], c["orientation"], payload.get("reading_kind"), (payload.get("topic") or {}).get("id"))
+
+
 def card_interpretation(c: dict, payload: dict) -> str:
-    symbol = (c.get("symbols_ko") or [c["meaning"]])[0]
-    scene = T.LENSES.get(c["name_ko"], {
-        "rest":"지금 결론을 미뤄도 되는 일은 무엇일까요?",
-        "reflection":"직접 묻기 전에 이미 결론 내린 부분이 있을까요?",
-        "conversation":"말로 확인하지 않은 기대가 있나요?",
-        "romance":"내가 원하는 친밀감은 어느 정도인가요?",
-        "adventure":"부담 없이 시도할 수 있는 작은 변화는 무엇일까요?",
-    }.get(c["theme"],"지금 내가 정할 수 있는 것은 무엇일까요?"))
-    if payload.get("reading_kind")=="comfort" and comfort_style(payload) in ("listen","empathy"):
-        scene = "당장 이 그림에서 답을 찾을 필요는 없어요. 지금 느끼는 감정만으로도 충분해요."
-    direction = "역방향이라면 이 관점이 오히려 부담이 되는 순간도 살펴볼 수 있어요." if c["orientation"]=="reversed" else ""
-    text = (f"{c['position_name']} · {card_name(c)}의 ‘{symbol}’. {scene} "
-            f"이 자리에서 생각할 주제는 ‘{c['position_role']}’예요. {direction}")
-    motif = focus_symbol(c)
-    if motif:
-        text = f"{c['position_name']} · {card_name(c)}. {motif['observation']} {motif['modern']} "
-        if payload.get("reading_kind")=="comfort" and comfort_style(payload) in ("listen","empathy"):
-            text += "이 그림이 지금 마음과 다르게 느껴져도 괜찮아요. 아무 답을 내놓지 않아도 돼요."
-        elif payload.get("situation",{}).get("contact_boundary")=="no_contact":
-            text += "상대가 요청한 거리는 그대로 두고, 내 쪽에서 돌볼 수 있는 부분을 살펴보세요."
-        else:
-            text += motif["relationship"]
-        if c["orientation"]=="reversed":
-            from service.cards import knowledge
-            text += " " + knowledge()[c["card_id"]]["reversed"]
-    return _clip(text.strip(),400)
+    """보이는 것 → 원전 근거 → 카드 안의 역할 → 이번 자리와 방향 → 내 상황 순서로 설명한다."""
+    sit = payload.get("situation") or {}
+    listen = payload.get("reading_kind") == "comfort" and comfort_style(payload) in ("listen", "empathy")
+    no_contact = sit.get("contact_boundary") == "no_contact"
+    head = f"{c['position_name']} 자리에 {c['name_ko']} 카드가 {c['orientation_ko']}으로 놓였어요."
+    story, motif = _story(c, payload), focus_symbol(c, payload)
+    if not story or not motif:
+        # 전문 지식이 아직 없는 카드: 요약 의미와 그림 요소 이름만 쓰고 상징 의미를 만들지 않는다.
+        symbol = (c.get("symbols_ko") or [None])[0]
+        parts = [head, f"이 카드는 보통 {josa(chr(39) + c['meaning'] + chr(39), '으로', '로')} 읽어요.",
+                 f"그림에서는 {josa(symbol, '을', '를')} 먼저 찾아보세요." if symbol else "",
+                 f"이 자리는 '{c['position_role']}'를 살펴보는 자리예요."]
+        if listen:
+            parts.append("지금은 이 그림에서 답을 찾지 않아도 괜찮아요.")
+        return _pack(parts, 600)
+    # 우선순위: 0 꼭 필요, 숫자가 클수록 한도를 넘으면 먼저 뺀다.
+    items = [(0, head),
+             (1, f"{josa(c['name_ko'], '은', '는')} {josa(story['core'], '이에요.', '예요.')}" if story.get("core") else ""),
+             (1, _first_sentence(story.get("misread", "")) if c["card_id"] in FRIGHTENING else ""),
+             (0, f"그림에서 {josa(motif['name'], '을', '를')} 보세요. {motif['observation']}"),
+             (1, motif.get("waite", "")),
+             (3, motif.get("role_in_card", ""))]
+    if c["orientation"] == "reversed":
+        items.append((2, "역방향으로 나왔어요. " + _meaning_sentence(story.get("meaning_here", ""))))
+    if listen:
+        items.append((1, "이 그림이 지금 마음과 다르게 느껴져도 괜찮아요. 아무 답을 내놓지 않아도 돼요."))
+    elif no_contact:
+        items.append((1, "상대가 요청한 거리는 그대로 두고, 내 쪽에서 돌볼 수 있는 부분만 살펴볼게요."))
+    elif motif.get("relationship"):
+        items.append((2, motif["relationship"]))
+    return _pack_ranked(items, 600)
 
 
-def focus_symbol(card):
-    from service.cards import verified_symbols
+def focus_symbol(card, payload=None):
+    """주제·상담 유형에 맞는 상징을 먼저 고른다. 출처 미확인(후대)·의미 없는 항목은 리딩에서 쓰지 않는다."""
+    from service.cards import usable, verified_symbols
     symbols = verified_symbols(card["card_id"])
     if not symbols:
         return None
-    role = card.get("position_key")
+    payload = payload or {}
+    keys = [k for k in ((payload.get("topic") or {}).get("id"), payload.get("reading_kind")) if k]
+    boundary = (payload.get("situation") or {}).get("contact_boundary")
+    candidates = [s for s in symbols if usable(s, boundary)] or symbols
+    fits = [s for s in candidates if any(k in (s.get("applies_to") or []) for k in keys)]
+    pool = fits or candidates
     choices = {
         "challenge": ("jugs", "animals", "gaze", "chain", "rider", "crown", "staff"),
         "message": ("stance", "face", "peak", "torch", "sun", "fall", "cups"),
         "direction": ("bird", "path", "trees", "horns", "rose", "bolt", "lion"),
     }
-    return next((s for s in symbols if s["symbol_id"] in choices.get(role, ())), symbols[0])
+    return next((s for s in pool if s["symbol_id"] in choices.get(card.get("position_key"), ())), pool[0])
 
 
 def connection(cards: list[dict]) -> str | None:
-    if len(cards)<2:
+    if len(cards) < 2:
         return None
-    a,b,c = cards
-    frame = ("두 카드가 같은 방향을 가리켜도 중간에 점검할 부분이 있어요."
-             if a["theme"]==c["theme"] else "처음의 바람과 마지막에 취할 행동은 다를 수 있어요.")
-    return _clip(f"{frame} {a['name_ko']}의 ‘{a['meaning']}’에서 {c['name_ko']}의 ‘{c['meaning']}’까지, "
-                 f"중간에 놓인 {card_name(b)}의 관점은 ‘{b['meaning']}’이에요. "
-                 f"{b['position_name']}에서 한 번 멈춘다면 마지막 선택이 어떻게 달라질까요?",400)
-
+    a, b, c = cards
+    q = lambda x: chr(39) + x["meaning"] + chr(39)
+    frame = (f"처음과 마지막 카드가 같은 '{_theme_label(a['theme'])}' 쪽을 가리켜서, 가운데 카드가 그 사이에서 점검할 부분이 돼요."
+             if a["theme"] == c["theme"] else "처음과 마지막 카드는 서로 다른 이야기를 해요. 그 차이를 잇는 게 가운데 자리예요.")
+    return _pack([f"{josa(a['name_ko'], '은', '는')} {josa(q(a), '을', '를')}, {josa(c['name_ko'], '은', '는')} {josa(q(c), '을', '를')} 말해요.",
+                  frame,
+                  f"가운데 {b['name_ko']} 카드({b['orientation_ko']})는 {josa(q(b), '으로', '로')} 읽히는데, "
+                  f"'{b['position_name']}' 자리에서 이 점을 먼저 짚고 넘어가면 마지막 카드의 이야기가 더 현실적으로 보일 수 있어요."], 600)
 
 def comfort_style(payload: dict) -> str:
     """현재 요청 > 저장된 심화 프로필 > 중립적 공감. 표현 축으로 추정하지 않는다."""
@@ -130,8 +223,12 @@ def synthesis(kind: str, cards: list[dict], payload: dict) -> str:
                 f"지금의 마음에서 출발해 어려움을 이해하고 '{_theme_label(cards[2]['theme'])}' 쪽으로 한 걸음 옮겨 보는 흐름으로 읽혀요. "
                 "이 흐름은 정해진 결과가 아니라 내가 고를 수 있는 하나의 방향이에요.")
     elif kind == "comfort":
-        text = (f"{who} 오늘의 카드인 {card_name(cards[0])} 카드는 '{_theme_label(cards[0]['theme'])}'의 관점으로 "
-                f"{_emo((payload.get('situation') or {}).get('emotion'))['phrase']}을 바라보게 해요.")
+        story = _story(cards[0], payload)
+        if story and story.get("core"):
+            text = f"{who} 오늘의 카드는 {cards[0]['orientation_ko']}으로 나온 {cards[0]['name_ko']}, {josa(story['core'], '이에요.', '예요.')} {_meaning_sentence(story.get('meaning_here', ''))}"
+        else:
+            text = (f"{who} 오늘의 카드인 {card_name(cards[0])} 카드는 '{_theme_label(cards[0]['theme'])}'의 관점으로 "
+                    f"{_emo((payload.get('situation') or {}).get('emotion'))['phrase']}을 바라보게 해요.")
     else:
         text = (f"{who} 분위기 자리의 {card_name(cards[0])}, 경험 자리의 {card_name(cards[1])}, 마무리 자리의 {card_name(cards[2])} 카드가 "
                 f"'{T.DATE_THEME.get(cards[0]['theme'], '함께하는 하루')}'의 흐름을 그려요.")
@@ -182,11 +279,25 @@ def conversation_examples(payload: dict) -> list[str]:
     return out[:3]
 
 
+def card_conclusion(c: dict, payload: dict) -> str:
+    story = _story(c, payload)
+    return f"{c['position_name']} 자리의 {c['name_ko']} 카드({c['orientation_ko']})는 {josa(c['meaning'], '으로', '로')} 읽혀요."
+
+
+def love_synthesis(cards: list[dict], payload: dict, topic: dict | None, sit: dict) -> str:
+    """카드별 결론을 모아 종합한다. 주제 템플릿 한 줄로 덮어쓰지 않는다."""
+    parts = [card_conclusion(c, payload) for c in cards]
+    if sit.get("contact_boundary") != "no_contact" and (topic or {}).get("id") in ("crush", "contact"):
+        parts.append("연락을 먼저 했다는 사실과 앞으로도 나만 애써야 한다는 예상은 달라요. 상대도 다른 날을 제안하는지처럼 직접 확인할 수 있는 반응을 기준으로 삼아 보세요.")
+    parts.append("세 카드는 지금을 돌아보는 관점이고, 상대의 마음이나 관계의 결과를 알려 주지는 않아요.")
+    return _pack(parts, 560)
+
+
 def compose_reading(kind: str, payload: dict, detail: str = "full") -> dict[str, Any]:
     cards = payload["cards"]
     sit = payload.get("situation") or {}
     out: dict[str, Any] = {
-        "title": _clip(f"'{_theme_label(cards[-1]['theme'])}'로 이어지는 관계의 흐름" if kind == "love"
+        "title": _clip(josa(chr(39) + _theme_label(cards[-1]['theme']) + chr(39), "으로", "로") + " 이어지는 관계의 흐름" if kind == "love"
                        else (f"오늘의 메시지 · {cards[0]['name_ko']}" if kind == "comfort"
                              else T.DATE_THEME.get(cards[0]["theme"], "함께하는 하루")), 60),
         "summary": _clip(f"{payload['spread']['name_ko']} 배열로 " + ("적어 준 질문과 " if sit.get("question") or sit.get("worry") else "")
@@ -200,12 +311,12 @@ def compose_reading(kind: str, payload: dict, detail: str = "full") -> dict[str,
         "reflection_questions": [T.REFLECTION[c["position_key"]] for c in cards][:3],
     }
     for c, item in zip(cards, out["cards"]):
-        motif = focus_symbol(c)
+        motif = focus_symbol(c, payload)
         if motif:
             item.update(symbol_id=motif["symbol_id"], symbol=motif["name"])
     topic = payload.get("topic")
     if topic:
-        out["title"] = _clip(f"{topic['name_ko']} · {cards[-1]['name_ko']} 카드의 관점", 60)
+        out["title"] = _clip(f"{topic['name_ko']} · 세 장의 카드로 본 지금", 60)
         out["summary"] = _clip(topic["question"] + " " + topic["action"], 300)
         out["actions"] = [topic["action"]] + out["actions"][:2]
         out["reflection_questions"] = [p["role"] + " — 나에게는 어떤 의미일까요?" for p in topic["positions"]]
@@ -220,20 +331,17 @@ def compose_reading(kind: str, payload: dict, detail: str = "full") -> dict[str,
             if conflict in T.CONFLICT and not out["conversation_examples"][0].startswith("나에게"):
                 out["actions"].append(T.CONFLICT[conflict]["method"])
                 out["conversation_examples"].append(T.CONFLICT[conflict]["example"])
-        out["synthesis"] = (f"{cards[1]['position_name']}에 놓인 {card_name(cards[1])}의 ‘{cards[1]['meaning']}’을 "
-                            "상대의 의도와 분리해서 볼 수 있어요. 직접 들은 말과 그 뒤에 내가 예상한 일을 구분해 보세요.")
-        if sit.get("contact_boundary")!="no_contact" and (topic or {}).get("id") in ("crush","contact"):
-            out["synthesis"] = (f"{cards[0]['name_ko']}에서 읽은 ‘{cards[0]['meaning']}’은 내 기대를 알아차리는 단서예요. "
-                                "연락을 한 번 먼저 했다는 사실과 앞으로도 나만 애써야 한다는 예상은 달라요. "
-                                "약속이 어려울 때 상대도 다른 날을 제안하는지처럼 직접 확인할 수 있는 반응을 기준으로 삼아 보세요.")
+        out["synthesis"] = love_synthesis(cards, payload, topic, sit)
         if axes(payload):
             out["synthesis"] += f" 저장된 캐릭터는 {payload['user'].get('character_name', '')}이며, 질문지에서는 " + axis_line(axes(payload)[0]) + ". 현재 상황에서 원하는 방식이 다르면 그것을 우선해도 돼요."
         if sit.get("contact_boundary") == "no_contact":
             out["perspective"] = "그리운 마음은 표현할 수 있지만, 상대가 연락을 원치 않는다는 사실을 바꾸지는 않아요. 지금은 상대에게 설명하거나 설득하는 대화보다 내 마음을 돌보는 쪽에 집중해 보세요."
     elif kind == "comfort":
-        out["message"] = _clip(f"지금 선택한 감정은 '{sit.get('emotion') or '기타'}'네요. "
+        emotion = sit.get("emotion") or "기타"
+        out["message"] = _clip(f"지금 선택한 감정은 {josa(Q + emotion + Q, '이네요.', '네요.')} "
                                f"{T.COMFORT[comfort_style(payload)]['opener']} "
-                               f"{cards[0]['name_ko']}의 상징인 '{cards[0]['meaning']}'은 마음을 살펴볼 관점일 뿐, 감정의 원인이나 상대의 마음을 알려 주지는 않아요. 맞지 않는 부분은 받아들이지 않아도 괜찮아요.", 500)
+                               f"{josa(cards[0]['name_ko'], '은', '는')} {josa(Q + cards[0]['meaning'] + Q, '을', '를')} 그린 카드예요. "
+                               "이건 마음을 살펴볼 관점일 뿐, 감정의 원인이나 상대의 마음을 알려 주지는 않아요. 맞지 않는 부분은 받아들이지 않아도 괜찮아요.", 500)
         out["small_action"] = _clip(T.COMFORT[comfort_style(payload)]["action"], 200)
         if comfort_style(payload)=="empathy":
             out["small_action"]="원한다면 그 마음 그대로 잠시 머물러도 돼요. 지금 아무것도 해결하지 않아도 괜찮아요."
