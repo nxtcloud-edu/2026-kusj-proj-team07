@@ -105,6 +105,9 @@ def test_daily_uses_one_card_engine_without_ai_for_all_78_cards(monkeypatch):
             assert b["daily"] and b["ai_source"] == "rules" and b["base_character"] is None
             assert b["cards"][0]["card_id"] == cid and b["cards"][0]["orientation"] == orientation
             assert b["reading"]["small_action"] and b["reading"]["connection"] is None
+            if entry := cards.knowledge().get(cid):
+                assert b["reading"]["summary"] == entry[orientation]
+                assert entry["topics"]["돌아보기"] in b["reading"]["small_action"]
     assert not stub.calls
     request["situation"] = {"worry": "수집하지 않는 고민"}
     assert client.post("/api/reading/guest/daily", json=request).status_code == 422

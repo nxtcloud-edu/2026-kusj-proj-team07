@@ -370,6 +370,11 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
                     summary=f"오늘은 '{card['meaning']}'의 관점으로 관계를 돌아보세요.",
                     message=f"{card['name_ko']}의 상징({', '.join(card['symbols_ko'][:2])})을 보며, 오늘 내가 관계에서 소중히 여기고 싶은 것을 떠올려 보세요.",
                     small_action="오늘 고마웠던 일 하나를 떠올리고, 전하고 싶다면 짧은 감사의 말을 건네 보세요.")
+        entry = card_data.knowledge().get(card["card_id"])
+        if entry:
+            data.update(summary=entry[card["orientation"]],
+                        message=entry["topics"]["위로"],
+                        small_action="잠시 멈춰 이 질문에 한 문장으로 답해 보세요. " + entry["topics"]["돌아보기"])
         data.update(synthesis="오늘의 카드 상징을 내 일상에 비추어 보고, 와닿는 부분만 가볍게 가져가세요.",
                     perspective="카드는 하루를 결정하지 않아요. 오늘의 선택은 나에게 있어요.",
                     actions=[data["small_action"]])
