@@ -242,9 +242,10 @@ function spreadIntro() {
 }
 
 async function prepareDeck(quick = false) {
-  const token = epoch;
+  const token = ++epoch;
   let list;
   try { list = (await data.cardList()).cards; } catch (e) {
+    if (token !== epoch) return;
     render(h("section", { class: "page" }, h("h2", {}, "카드를 불러오지 못했어요"), notice("error", "잠시 뒤 다시 시도해 주세요."),
       h("div", { class: "row" }, h("button", { class: "btn", onclick: prepareDeck }, "다시 시도"))));
     return;

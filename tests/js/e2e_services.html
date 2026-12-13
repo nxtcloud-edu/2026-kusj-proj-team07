@@ -41,14 +41,17 @@
   }
 
   // 셔플 → 펼치기 → n장 선택 → 공개 → 결과. 공개한 카드(ID·방향)를 돌려준다.
-  async function drawAndReveal(n, { cut = false } = {}) {
-    await click("덱 준비하기");
-    await waitFor(() => text().includes("아직 섞지 않았어요"), "셔플 화면");
-    if (!button("카드 펼치기").disabled) fail("섞기 전에 카드 펼치기가 가능함");
-    await click("카드 섞기");
-    await waitFor(() => text().includes("1번 섞었어요"), "섞기 횟수");
-    if (cut) { await click("덱 나누기"); await click("27번째부터"); await waitFor(() => text().includes("덱을 나눴어요"), "덱 나누기"); }
-    await click("카드 펼치기");
+  async function drawAndReveal(n, { cut = false, quick = false } = {}) {
+    if (quick) await click("바로 섞고 고르기");
+    else {
+      await click("덱 준비하기");
+      await waitFor(() => text().includes("아직 섞지 않았어요"), "셔플 화면");
+      if (!button("카드 펼치기").disabled) fail("섞기 전에 카드 펼치기가 가능함");
+      await click("카드 섞기");
+      await waitFor(() => text().includes("1번 섞었어요"), "섞기 횟수");
+      if (cut) { await click("덱 나누기"); await click("27번째부터"); await waitFor(() => text().includes("덱을 나눴어요"), "덱 나누기"); }
+      await click("카드 펼치기");
+    }
     await waitFor(() => doc().querySelectorAll(".track .pick").length === 78, "78장 펼치기");
     if (!button("카드 공개하기").disabled) fail("고르기 전에 공개가 가능함");
     const picks = [...doc().querySelectorAll(".track .pick")];
@@ -116,7 +119,14 @@
     const p1 = [...doc().querySelectorAll(".track .pick")];
     p1[10].click(); p1[40].click(); p1[70].click();
     await waitFor(() => text().includes("남은 카드 75장"), "남은 카드 75장");
-    await click("카드 공개하기");
+    await click("한 장씩 뒤집기");
+    await waitFor(() => button("첫 카드 뒤집기"), "수동 공개");
+    if (doc().querySelector(".flip-card[data-card-id],.flip-card img,.flip-card[data-orientation]")) fail("공개 전 정보 노출");
+    const first = button("첫 카드 뒤집기");
+    first.click(); first.click();
+    await waitFor(() => button("2번째 카드 뒤집기"), "첫 장 공개");
+    if (doc().querySelectorAll(".flip-card[data-card-id]").length !== 1) fail("연속 클릭에 추가 공개");
+    await click("모두 공개");
     await waitFor(() => doc().querySelectorAll(".flip-card.flipped").length === 3, "3장 공개", 20000);
     const loveShown = [...doc().querySelectorAll(".flip-card")].map((e) => e.dataset.cardId + ":" + e.dataset.orientation);
     if (new Set(loveShown.map((s) => s.slice(0, s.lastIndexOf(":")))).size !== 3) fail("같은 카드가 두 번 나옴");
@@ -212,7 +222,7 @@
     setValue("budget_krw", "1000");
     setSelect("time_min", "60");
     await click("다음: 배열법 보기");
-    await drawAndReveal(3);
+    await drawAndReveal(3, { quick:true });
     await waitFor(() => doc().querySelector(".result[data-kind=date]"), "저예산 한 시간 코스", 20000);
     if (!text().includes("수상무대섬") || !text().includes("물꽃섬")) fail("공원 산책 지점 누락");
     if (courseTotals().some(t => t.cost > 1000 || t.min > 60)) fail("짧은 코스 조건 위반");
