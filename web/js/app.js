@@ -7,6 +7,8 @@ import { setupProfile, showProfile, openDeepProfile } from "/js/profile_page.js"
 
 const store = new ProfileStore(() => window.localStorage);
 
+import { library } from "/js/atlas.js";
+document.querySelector("#library").addEventListener("click",library);
 let guest = false;
 const state = {
   questionnaire: null,

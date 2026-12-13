@@ -32,7 +32,7 @@ def get_service_options():
 def get_cards():
     from service.card_images import attribution
 
-    return {"total": 78, "cards": cards.card_list(), "themes": cards.meanings()["themes"], "note": cards.meanings()["note"],
+    return {"total": 78, "illustrated": list(cards.knowledge()), "cards": cards.card_list(), "themes": cards.meanings()["themes"], "note": cards.meanings()["note"],
             "image_attribution": attribution()}
 
 
@@ -53,6 +53,16 @@ def preview_date(payload: Any = Body(...)):
 @router.post("/api/service/date")
 def service_date(payload: Any = Body(...)):
     return _respond(date.handle(payload))
+
+
+@router.get("/api/atlas/{card_id}")
+def atlas_entry(card_id: str):
+    if card_id not in cards.id_to_name():
+        return JSONResponse(status_code=404, content={"detail":"카드를 찾을 수 없어요."})
+    entry = cards.knowledge().get(card_id, {})
+    return {**entry, "symbols": cards.verified_symbols(card_id),
+            "upright": entry.get("upright") or cards.card_info(card_id,"upright")["meaning"],
+            "reversed": entry.get("reversed") or cards.card_info(card_id,"reversed")["meaning"]}
 
 
 @router.get("/api/cards/{card_id}")

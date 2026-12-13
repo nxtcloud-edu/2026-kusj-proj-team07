@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><title>Atlas test</title>
+<link rel="stylesheet" href="/css/style.css"><link rel="stylesheet" href="/css/atelier.css">
+<main id="app"></main><button id="opener">시작</button>
+<script type="module">
+import {cutDeck,shuffleInPlace} from "/js/reading.js";
+import {inspect} from "/js/atlas.js";
+import {cardList} from "/js/data.js";
+const failures=[];
+const check=(v,label)=>{if(!v) failures.push(label)};
+try {
+  const deck=(await cardList()).cards;
+  shuffleInPlace(deck);
+  for (const k of [0,26,52]) {
+    const d=cutDeck(deck,k);
+    check(new Set(d.map(x=>x.card_id)).size===78 && d[0]===deck[k] && d.at(-1)===deck[(k+77)%78],"cut");
+  }
+  const original=window.fetch;
+  let posts=0;
+  window.fetch=(url,o)=>{if(o?.method==="POST") posts++;return original(url,o)};
+  const star=deck.find(c=>c.name_en==="The Star");
+  const $=q=>document.querySelector(q);
+  $("#opener").focus();
+  await inspect({...star,orientation_ko:"역방향",position_name:"질문"},{interpretation:"해석"},"jugs");
+  await $(".painting img").decode();
+  check($(".reading-tag").textContent.includes("역방향") && !$(".painting img").classList.contains("reversed"),"upright art");
+  check(document.querySelectorAll(".loupe img").length===2,"pair");
+  $(".atlas-tabs button").click();
+  check($(".pin").getAttribute("aria-pressed")==="true" && $(".symbol-note").textContent.includes("큰 별"),"tab to marker");
+  $(".viewer").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight"}));
+  check($(".symbol-note h3").textContent==="두 물병","next");
+  document.querySelectorAll(".atlas-tools button")[2].click();
+  check($(".overlay").hidden && !$(".focus-boxes span"),"original");
+  $(".viewer").close();
+  await new Promise(r=>setTimeout(r,100));
+  check(document.activeElement===$("#opener"),"focus");
+  await inspect({...star,image_url:"/img/missing-atlas-test.jpg"});
+  await new Promise(r=>setTimeout(r,350));
+  check(!$(".pin") && $(".img-missing") && $(".symbol-note"),"missing");
+  check(posts===0,"no calls");
+} catch(e) {failures.push(String(e))}
+await fetch("/__report__/atlas",{method:"POST",body:JSON.stringify({ok:!failures.length,failures})});
+</script>

@@ -70,7 +70,33 @@ def card_interpretation(c: dict, payload: dict) -> str:
     direction = "역방향이라면 이 관점이 오히려 부담이 되는 순간도 살펴볼 수 있어요." if c["orientation"]=="reversed" else ""
     text = (f"{c['position_name']} · {card_name(c)}의 ‘{symbol}’. {scene} "
             f"이 자리에서 생각할 주제는 ‘{c['position_role']}’예요. {direction}")
+    motif = focus_symbol(c)
+    if motif:
+        text = f"{c['position_name']} · {card_name(c)}. {motif['observation']} {motif['modern']} "
+        if payload.get("reading_kind")=="comfort" and comfort_style(payload) in ("listen","empathy"):
+            text += "이 그림이 지금 마음과 다르게 느껴져도 괜찮아요. 아무 답을 내놓지 않아도 돼요."
+        elif payload.get("situation",{}).get("contact_boundary")=="no_contact":
+            text += "상대가 요청한 거리는 그대로 두고, 내 쪽에서 돌볼 수 있는 부분을 살펴보세요."
+        else:
+            text += motif["relationship"]
+        if c["orientation"]=="reversed":
+            from service.cards import knowledge
+            text += " " + knowledge()[c["card_id"]]["reversed"]
     return _clip(text.strip(),400)
+
+
+def focus_symbol(card):
+    from service.cards import verified_symbols
+    symbols = verified_symbols(card["card_id"])
+    if not symbols:
+        return None
+    role = card.get("position_key")
+    choices = {
+        "challenge": ("jugs", "animals", "gaze", "chain", "rider", "crown", "staff"),
+        "message": ("stance", "face", "peak", "torch", "sun", "fall", "cups"),
+        "direction": ("bird", "path", "trees", "horns", "rose", "bolt", "lion"),
+    }
+    return next((s for s in symbols if s["symbol_id"] in choices.get(role, ())), symbols[0])
 
 
 def connection(cards: list[dict]) -> str | None:
@@ -173,6 +199,10 @@ def compose_reading(kind: str, payload: dict, detail: str = "full") -> dict[str,
         "actions": [_clip(a, 200) for a in actions(kind, payload)][:3],
         "reflection_questions": [T.REFLECTION[c["position_key"]] for c in cards][:3],
     }
+    for c, item in zip(cards, out["cards"]):
+        motif = focus_symbol(c)
+        if motif:
+            item.update(symbol_id=motif["symbol_id"], symbol=motif["name"])
     topic = payload.get("topic")
     if topic:
         out["title"] = _clip(f"{topic['name_ko']} · {cards[-1]['name_ko']} 카드의 관점", 60)

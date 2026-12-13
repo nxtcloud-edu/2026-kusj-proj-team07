@@ -70,3 +70,21 @@ def card_list() -> list[dict[str, str]]:
 
 
 assert len(TAROT_CARDS) == 78 and len(SUITS) == 4
+
+@lru_cache(maxsize=1)
+def knowledge():
+    return json.loads((DATA_DIR / "card_knowledge.json").read_text(encoding="utf-8"))
+
+
+def verified_symbols(card_id):
+    return [s for s in knowledge().get(card_id, {}).get("symbols", []) if s.get("verified") is True]
+
+
+def reading_lens(card_id):
+    """선택된 카드의 도상 단서만 제공한다. 좌표·이미지·전체 도감은 보내지 않는다."""
+    symbols = verified_symbols(card_id)
+    if not symbols:
+        return {}
+    return {"traditional": knowledge()[card_id]["traditional"],
+            "motifs": [{"symbol_id": s["symbol_id"], "name": s["name"], "scene": s["observation"]}
+                       for s in symbols]}

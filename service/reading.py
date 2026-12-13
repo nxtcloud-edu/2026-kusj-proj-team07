@@ -120,7 +120,7 @@ def user_payload(profile, character: dict, kind: str) -> dict[str, Any]:
 def ai_cards(cards: list[dict]) -> list[dict]:
     keys = ("position", "position_name", "position_role", "position_key", "card_id", "name_ko", "name_en",
             "orientation", "orientation_ko", "meaning", "symbols_ko", "theme")
-    return [{k: c[k] for k in keys} for c in cards]
+    return [{**{k: c[k] for k in keys}, **card_data.reading_lens(c["card_id"])} for c in cards]
 
 
 def validate_ai(kind: str, result: ReadingAIResult, cards: list[dict], candidates: dict | None) -> dict[str, Any]:
@@ -128,6 +128,10 @@ def validate_ai(kind: str, result: ReadingAIResult, cards: list[dict], candidate
     if [(c.position, c.card_id) for c in result.cards] != [(c["position"], c["card_id"]) for c in cards]:
         raise AICallError("INVALID_RESPONSE", reason="CARD_MISMATCH")
     data = result.model_dump()
+    for item in data["cards"]:
+        valid = {s["symbol_id"] for s in card_data.verified_symbols(item["card_id"])}
+        if item.get("symbol_id") not in valid:
+            item.pop("symbol_id", None)
     if len(cards) == 1:
         data["connection"] = None
     if kind == "love" and not data.get("conversation_examples"):

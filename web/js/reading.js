@@ -2,6 +2,7 @@
 // 카드는 브라우저에서 무작위로 섞이고 사용자가 고른다. 서버와 AI는 카드를 고르지 않는다.
 // 고민과 결과는 이 페이지의 메모리에만 두고 저장하지 않는다.
 import { h, render, notice, postJson, loadingPanel, sourceBadge, cardImage, cardBack, sleep } from "/js/dom.js";
+import { inspect } from "/js/atlas.js";
 import { DailyStore, koreaDate } from "/js/daily_store.js";
 import * as data from "/js/data.js";
 import { conversationPanel } from "/js/conversation.js";
@@ -549,6 +550,7 @@ function showResult(body) {
     parts.push(section("오늘 생각해 볼 관계 메시지", h("p", {}, rd.message)));
     parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
   } else {
+    parts.push(readingCards(body));
     if (body.kind === "comfort") {
       if (rd.message) parts.push(section("지금 나에게 필요한 메시지", h("p", { class: "quote" }, rd.message)));
       if (rd.small_action) parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
@@ -563,7 +565,6 @@ function showResult(body) {
     if (!(body.kind === "comfort" && ["listen", "empathy"].includes(R.inputs.comfort?.comfort_style))) parts.push(section("스스로에게 묻기", list(rd.reflection_questions)));
     parts.push(section("종합 리딩", h("p", {}, rd.synthesis)));
     parts.push(section("다른 시각으로 보기", h("p", {}, rd.perspective)));
-    parts.push(readingCards(body));
     if (rd.connection) parts.push(section("카드 사이의 흐름", h("p", {}, rd.connection)));
   }
   render(h("section", { class: "page wide result", "data-kind": body.kind },
@@ -593,12 +594,14 @@ function readingCards(body) {
     const r = byPos.get(c.position) || {};
     const reversed = c.orientation === "reversed";
     return h("div", { class: "reading-card", "data-card-id": c.card_id, "data-orientation": c.orientation },
-      cardImage(c.image_url, cardAlt(c.name_ko, c.orientation), reversed),
+      h("button",{class:"art-open", "aria-label":c.name_ko+" 그림 감상", onclick:()=>inspect(c,r)},
+        cardImage(c.image_url, cardAlt(c.name_ko, c.orientation), reversed)),
       h("div", {},
         h("div", { class: "pos" }, `${c.position}. ${c.position_name}`),
         h("h3", {}, `${c.name_ko} · ${c.orientation_ko}`),
-        r.symbol ? h("p", { class: "muted" }, r.symbol) : null,
-        h("details", {}, h("summary", {}, "해석 자세히 보기"), h("p", {}, r.interpretation || c.meaning))));
+        h("p",{class:"muted"},c.meaning),
+        h("button",{class:"symbol-link",onclick:()=>inspect(c,r,r.symbol_id)},r.symbol_id ? "그림에서 찾기 · "+r.symbol : "카드 크게 보기"),
+        h("details", {open:body.cards.length===1}, h("summary", {}, "해석 자세히 보기"), h("p", {}, r.interpretation || c.meaning))));
   })));
 }
 

@@ -50,6 +50,7 @@ class ReadingCardOut(BaseModel):
     model_config = ConfigDict(extra="ignore")
     position: int
     card_id: str
+    symbol_id: str | None = None
     symbol: Line
     interpretation: Interp
 
@@ -92,6 +93,7 @@ class ReadingAIResult(BaseModel):
 class GeminiCardOut(BaseModel):
     position: int
     card_id: str
+    symbol_id: str | None = None
     symbol: str
     interpretation: str
 
