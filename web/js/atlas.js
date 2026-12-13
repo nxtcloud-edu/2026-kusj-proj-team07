@@ -167,7 +167,7 @@ export async function inspect(card, reading, selected, guide) {
   content.replaceChildren(h("div",{class:"atlas-art"},art,nav),pane);
   if(!card.image_url || (img.complete && !img.naturalWidth)) fail();
   show(symbols.findIndex(s=>s.symbol_id===selected));
-  if (guide) return;
+  if (guide) { guide.select=sid=>show(symbols.findIndex(s=>s.symbol_id===sid)); return; }
   dialog.onkeydown=e=>{
     if(symbols.length && ["ArrowLeft","ArrowRight"].includes(e.key)){
       e.preventDefault(); step(e.key==="ArrowLeft"?-1:1);

@@ -15,7 +15,7 @@ export function symbolLine(s) {
 
 export function readerSession(body, exit, safety) {
   let live, showChat;
-  let index=0, symbol=null, busy=false, active=false, full, chat, voice, controls=[];
+  let index=0, symbol=null, busy=false, active=false, full, chat, voice, view=null, controls=[];
   const bridges = new Map();
   const updates = h("div",{class:"reader-updates"});
   const reopen = button("한 장씩 함께 읽기",()=>open(index));
@@ -34,7 +34,10 @@ export function readerSession(body, exit, safety) {
   }
   function open(i) {
     if (busy) return;
-    stop();
+    // 카드를 넘겨도 음성 상담 세션은 유지한다. 기기 낭독과 재생 중인 답만 멈춘다.
+    live?.stopPlayback?.();
+    voice?.dispose();
+    voice=null;
     active=true;
     index=i;
     symbol=null;
@@ -77,7 +80,7 @@ export function readerSession(body, exit, safety) {
     function onSymbol(s) {
       if (voice !== audio) return;
       if (busy) return;
-      live?.stop();
+      live?.stopPlayback?.();
       symbol=s?.symbol_id;
       const primary=!s || symbol===original.symbol_id;
       const line=primary ? original.interpretation : symbolLine(s);
@@ -90,11 +93,18 @@ export function readerSession(body, exit, safety) {
       audio.set([bridge && primary ? bridge : "",line,prompt.textContent].join(" "));
     }
     onSymbol(null);
-    inspect(card,original,original.symbol_id,{content,caption,onSymbol});
+    view={content,caption,onSymbol};
+    inspect(card,original,original.symbol_id,view);
   }
   return {
     reopen,updates,stop,
     attach(widget){live=widget;},
+    // Gemini Live가 고른 강조. 지금 보고 있는 카드의 검수된 상징만 받는다(서버에서도 확인).
+    highlight(f) {
+      if (!active || !view?.select || !f || f.position!==index+1 || f.card_id!==body.cards[index]?.card_id) return false;
+      view.select(f.symbol_id);
+      return true;
+    },
     showChat:()=>showChat(),
     mount(page,panel,guided) {
       full=page; chat=panel;

@@ -37,6 +37,7 @@ export function conversationPanel(body, { isActive, shuffle, reader, liveEnabled
   if (reader && !body.date) {
     reader.attach(liveVoice({
       enabled: liveEnabled && body.ai_source==="gemini",
+      focus: f=>reader.highlight(f),
       begin() {
         const guide=reader.focus();
         if (!guide || busy || !token || boundary.value || !isActive()) return null;
