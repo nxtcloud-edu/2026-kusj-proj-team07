@@ -141,6 +141,10 @@ export async function openReading(kind, errorText) {
             h("input", { type: "radio", name: "comfort_style", value: s.id, checked: (v.comfort_style || "") === s.id }), s.name_ko)))),
       textArea("worry", "마음에 걸리는 일이 있다면", v.worry, opts.worry_max_length, "적지 않아도 괜찮아요."));
   } else {
+    const region = h("input", { id: "region", type: "text", maxlength: "50", value: v.region || "", placeholder: "예: 서울 성수동" });
+    fields.push(h("label", { class: "field", for: "region" }, "지도에서 찾아볼 지역 (선택)", region),
+      selectField("food", "먹고 싶은 음식", ["한식", "양식", "일식", "중식"], v.food, "상관없음", false),
+      h("p", { class: "hint" }, "지역은 지도 검색에만 사용해요. 음식을 고르면 식사가 있는 코스를 우선 고려해요. 실제 장소와 메뉴는 링크에서 확인해 주세요."));
     const budget = h("input", { id: "budget_krw", type: "number", min: "0", step: "1000", inputmode: "numeric", placeholder: "예: 30000" });
     budget.value = v.budget_krw ?? "";
     fields.push(h("label", { class: "field", for: "budget_krw" }, h("span", { class: "field-label" }, "1인당 예산(원)", h("span", { class: "req" }, "필수")), budget),
@@ -152,7 +156,8 @@ export async function openReading(kind, errorText) {
       h("label", { class: "check" }, h("input", { id: "must_mood", type: "checkbox", checked: v.must_mood }), "이 분위기는 꼭 맞추기"));
   }
   const form = h("form", { class: "form", novalidate: "novalidate" }, fields,
-    kind !== "date" ? privacyNotice(status) : notice("info", "비용은 1인당 추정치이고, 시간은 이동 시간을 포함한 추정치예요. 실제 상호나 가격을 보장하지 않아요."),
+    privacyNotice(status),
+    kind === "date" && notice("info", "비용은 1인당 추정치이고, 시간은 이동 시간을 포함한 추정치예요. 실제 상호나 가격을 보장하지 않아요."),
     errorText ? notice("error", errorText) : null,
     h("div", { class: "row" }, h("button", { class: "btn primary", type: "submit" }, "다음: 배열법 보기"),
       h("button", { class: "btn ghost", type: "button", onclick: () => ctx.showHome() }, "홈으로")));
@@ -172,7 +177,7 @@ function submitIntake(kind, form, opts) {
     Object.assign(v, { emotion: val("emotion"), worry: val("worry"), comfort_style: form.querySelector('input[name="comfort_style"]:checked')?.value || "" });
     if (!v.emotion) problems.push("지금의 감정");
   } else {
-    Object.assign(v, { budget_krw: val("budget_krw"), time_min: val("time_min"), companion: val("companion"), preferred_activity: val("preferred_activity"),
+    Object.assign(v, { region: val("region").trim(), food: val("food"), budget_krw: val("budget_krw"), time_min: val("time_min"), companion: val("companion"), preferred_activity: val("preferred_activity"),
       mood: val("mood"), must_activity: form.querySelector("#must_activity").checked, must_mood: form.querySelector("#must_mood").checked });
     const b = Number(v.budget_krw);
     if (v.budget_krw === "" || !Number.isInteger(b) || b < 0) problems.push("1인당 예산(0 이상의 숫자)");
@@ -367,6 +372,7 @@ function buildPayload(profile) {
   if (R.kind === "love") body.topic_id = v.topic_id || "free";
   if (R.kind === "date") {
     body.request = {
+      ...(v.region ? { region: v.region } : {}), ...(v.food ? { food: v.food } : {}),
       budget_krw: Number(v.budget_krw), time_min: Number(v.time_min),
       companion: v.companion || null, preferred_activity: v.preferred_activity || null, mood: v.mood || null,
       mandatory_fields: [...(v.must_activity ? ["preferred_activity"] : []), ...(v.must_mood ? ["mood"] : [])],
@@ -515,11 +521,27 @@ function courseBlock(course, title) {
     course.reasons?.length ? h("div", { class: "chips" }, course.reasons.map((r) => h("span", { class: "chip" }, r))) : null);
 }
 
+function placeSearch(d) {
+  if (!d.search_notice) return null;
+  const links = [];
+  for (const [key, label] of [["google_maps", "지도에서 활동 찾기"], ["place_search", "음식점 찾기"], ["exhibition_search", "전시 일정 검색"]]) {
+    if (!d.links?.[key]) continue;
+    const url = new URL(d.links[key], location.origin);
+    const path = key === "exhibition_search" ? "/search" : "/maps/search/";
+    if (url.origin !== "https://www.google.com" || url.pathname !== path) continue;
+    links.push(h("a", { class: "btn", href: url.href, target: "_blank", rel: "noopener noreferrer" }, label));
+  }
+  return section([d.region, d.food].filter(Boolean).join(" · "),
+    h("p", {}, d.search_notice), links.length ? h("div", { class: "row" }, links)
+      : h("p", {}, "지역을 입력하면 해당 지역의 지도 검색 링크도 볼 수 있어요."));
+}
+
 function dateSections(d) {
   const out = [];
   out.push(section(d.theme ? `오늘의 데이트 테마 · ${d.theme}` : "추천 코스",
     h("p", { class: "muted" }, `조건: 1인당 ${won(d.budget_krw)} 이하 · ${fmtMin(d.time_min)} 이내(이동 포함)`),
     courseBlock(d.course)));
+  out.push(placeSearch(d));
   if (d.picks?.length) {
     out.push(section("카드와 어울리는 활동", h("p", { class: "muted" }, "위 코스의 활동과 카드를 연결했어요. 같은 활동에 여러 카드의 관점이 담길 수 있으며, 별도 활동이나 추가 비용이 아니에요."), h("div", { class: "reading-cards" }, d.picks.map((p) =>
       h("div", { class: "pick-reason" },
@@ -540,6 +562,7 @@ function showNoMatch(body) {
     h("div", { class: "eyebrow" }, eyebrowText("date", body)),
     h("h1", {}, "조건에 맞는 코스를 찾지 못했어요"),
     sourceBadge(body),
+    placeSearch(d),
     notice("warn", d.notice || "조건을 만족하는 코스가 없습니다."),
     h("p", {}, `입력한 조건: 1인당 ${won(d.budget_krw ?? 0)} 이하 · ${fmtMin(d.time_min ?? 0)} 이내(이동 포함)`),
     c ? h("p", { class: "muted" }, `가장 가까운 코스는 '${c.name_ko}'(1인당 ${won(c.total_cost_per_person_krw)}, ${fmtMin(c.total_duration_min)})예요. 조건을 자동으로 바꾸지는 않아요.`) : null,

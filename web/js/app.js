@@ -269,4 +269,9 @@ function showGuestHome() {
 const ctx = { store, showHome, showIntro, startTest, resetProfile, showGuestHome, guestMode: () => guest };
 setupReading(ctx);
 setupProfile(ctx);
-showHome();
+if (new URLSearchParams(location.search).get("reading") === "date") {
+  history.replaceState(null, "", location.pathname);
+  openReading("date");
+} else {
+  showHome();
+}

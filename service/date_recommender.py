@@ -35,6 +35,8 @@ class DateQuery:
     card_theme: str | None = None
     card_themes: tuple[str, ...] = ()  # 데이트 리딩의 세 장 테마(가장 낮은 우선순위)
 
+    prefer_meal: bool = False
+
     @property
     def themes(self) -> set[str]:
         return set(self.card_themes) or ({self.card_theme} if self.card_theme else set())
@@ -84,7 +86,7 @@ def rank_parts(item: Activity | Course, q: DateQuery) -> dict[str, int]:
 
 def sort_key(item: Activity | Course, q: DateQuery) -> tuple:
     p = rank_parts(item, q)
-    return (-p["A"], -p["B"], -p["C1"], -p["C2"], -p["D"], _view(item)["cost"], item.id)
+    return (-p["A"], -p["B"], -int(q.prefer_meal and "food" in _view(item)["types"]), -p["C1"], -p["C2"], -p["D"], _view(item)["cost"], item.id)
 
 
 def _reasons(item, q: DateQuery, names: dict[str, dict[str, str]]) -> list[str]:

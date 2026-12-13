@@ -220,7 +220,10 @@ def pick_date(payload: dict) -> dict[str, Any]:
     card_themes = [c["theme"] for c in cards]
     course = None
     if cand["courses"]:
-        course = max(cand["courses"], key=lambda c: (sum(t in c["themes"] for t in card_themes), -cand["courses"].index(c)))
+        if payload.get("request_meal_preference"):
+            course = cand["courses"][0]  # 명시한 활동·분위기·식사 선호를 반영한 서버 순위
+        else:
+            course = max(cand["courses"], key=lambda c: (sum(t in c["themes"] for t in card_themes), -cand["courses"].index(c)))
     pool = course["steps"] if course else []
     picks = []
     for index, c in enumerate(cards):

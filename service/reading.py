@@ -13,7 +13,7 @@ from typing import Any
 
 from service import cards as card_data
 from service import reading_texts as T
-from service import relationship_profile
+from service import relationship_profile, place_search
 from service.ai.errors import AICallError
 from service.ai.module import AIRequest
 from service.ai.prompts import PROMPTS
@@ -289,16 +289,23 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
         query = DateQuery(budget_krw=req["budget_krw"], time_min=req["time_min"], type_code=profile.type_code if profile else "",
                           tendency_scores=profile.tendency_scores if profile else {}, activity_preferences=tuple(profile.activity_preferences) if profile else (),
                           companion=req["companion"], preferred_activity=req["preferred_activity"], mood=req["mood"],
-                          mandatory=req["mandatory"], card_themes=tuple(c["theme"] for c in cards))
+                          prefer_meal=bool(req["food"]), mandatory=req["mandatory"], card_themes=tuple(c["theme"] for c in cards))
         names = date_service._names()
         rec = recommend(repo, query, names)
         if not rec["courses"]:  # 조건에 맞는 후보가 없으면 AI를 부르지 않는다
             body.update(ai_source="rules", source_label=SOURCE_LABELS["rules"],
-                        date={"courses": [], "course": None, "picks": [], "closest": rec["closest"], "notice": date_service.NO_MATCH_MESSAGE,
+                        date={**place_search.search_info(req), "courses": [], "course": None, "picks": [], "closest": rec["closest"], "notice": date_service.NO_MATCH_MESSAGE,
                               "cost_basis": "per_person", "budget_krw": query.budget_krw, "time_min": query.time_min},
                         error=error_payload("NO_MATCH", "조건을 만족하는 코스가 없습니다."))
             return 200, body
         candidates = date_candidates(repo, query, rec)
+        if req["food"]:
+            # 요청 활동·분위기가 같은 후보 중 식사를 포함한 경우를 먼저 고려한다.
+            # 위치·음식 이름은 모델에 보내지 않는다. 미확인 가게를 생성하지 않도록 한다.
+            ai_payload["request_meal_preference"] = True
+            food_ids = {a.id for a in repo.list_activities() if a.activity_type == "food"}
+            for course in candidates["courses"]:
+                course["includes_meal"] = any(s["id"] in food_ids for s in course["steps"])
         ai_payload["date_candidates"] = candidates
         ai_payload["request"] = {k: req[k] for k in ("budget_krw", "time_min", "companion", "preferred_activity", "mood")} | {
             "mandatory_fields": sorted(req["mandatory"]), "cost_basis": "per_person"}
@@ -333,6 +340,7 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
             data = validate_ai(kind, ReadingAIResult.model_validate(compose_reading(kind, ai_payload, "basic")), cards, candidates)
             body["date"] = date_output(data, candidates, repo, query, names, cards)
             source, error = "fallback", error_payload("AI_CALL_ERROR", ai_flow.FALLBACK_MESSAGE, e.details())
+        body["date"].update(place_search.search_info(req))
     reading = {k: v for k, v in data.items() if k not in ("course_id", "activity_picks", "date_theme", "conversation_topics")}
     body.update(ai_source=source, source_label=SOURCE_LABELS[source], fallback_used=source == "fallback", reading=reading, error=error)
     if daily:

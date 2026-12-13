@@ -10,7 +10,7 @@ import os
 from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 import tarot_api
 from service.routers import profile as profile_router
@@ -26,6 +26,13 @@ async def block_external_ai_in_offline_mode(request, call_next):
     if os.getenv("DISABLE_EXTERNAL_AI") == "1" and request.url.path.rstrip("/") == "/api/tarot/reading" and request.method == "POST":
         return JSONResponse(status_code=503, content={"detail": "로컬 검증 모드에서는 실제 AI 호출을 사용하지 않습니다."})
     return await call_next(request)
+
+@app.get("/course", include_in_schema=False)
+@app.get("/course/", include_in_schema=False)
+@app.get("/course/index.html", include_in_schema=False)
+def course_entry():
+    return RedirectResponse("/?reading=date", status_code=307)
+
 
 legacy = APIRouter()
 for route in tarot_api.app.routes:

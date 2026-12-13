@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from service import cards, characters
+from service import cards, characters, place_search
 from service.catalog import CatalogUnavailable, get_repository
 from service.content import service_options
 from service.date_recommender import DateQuery, recommend
@@ -29,7 +29,7 @@ def _int(value: Any) -> int | None:
 def parse_request(raw: Any) -> dict[str, Any]:
     if not isinstance(raw, dict):
         raise ServiceError("MISSING_FIELD", "예산과 시간을 입력해 주세요.", {"fields": ["budget_krw", "time_min"]})
-    check_keys(raw, {"budget_krw", "time_min", "companion", "preferred_activity", "mood", "mandatory_fields"}, "request")
+    check_keys(raw, {"budget_krw", "time_min", "companion", "preferred_activity", "mood", "mandatory_fields", "region", "food"}, "request")
     missing = [f for f in ("budget_krw", "time_min") if raw.get(f) in (None, "")]
     if missing:
         raise ServiceError("MISSING_FIELD", "예산과 시간을 입력해 주세요.", {"fields": missing})
@@ -54,7 +54,7 @@ def parse_request(raw: Any) -> dict[str, Any]:
             bad.append(name)
         else:
             values[name] = v
-    mandatory = raw.get("mandatory_fields") or []
+    mandatory = raw.get("mandatory_fields", [])
     if not isinstance(mandatory, list) or any(m not in ("companion", "preferred_activity", "mood") for m in mandatory):
         bad.append("mandatory_fields")
         mandatory = []
@@ -62,7 +62,7 @@ def parse_request(raw: Any) -> dict[str, Any]:
         bad.append("mandatory_fields")
     if bad:
         raise ServiceError("INVALID_REQUEST", "입력값을 확인해 주세요.", {"fields": bad})
-    return {"budget_krw": budget, "time_min": time_min, **values, "mandatory": frozenset(mandatory)}
+    return {**place_search.preferences(raw), "budget_krw": budget, "time_min": time_min, **values, "mandatory": frozenset(mandatory)}
 
 
 def _names() -> dict[str, dict[str, str]]:
@@ -92,7 +92,7 @@ def handle(payload: Any) -> tuple[int, dict]:
         budget_krw=req["budget_krw"], time_min=req["time_min"], type_code=profile.type_code,
         tendency_scores=profile.tendency_scores, activity_preferences=tuple(profile.activity_preferences),
         companion=req["companion"], preferred_activity=req["preferred_activity"], mood=req["mood"],
-        mandatory=req["mandatory"], card_theme=card["theme"] if card else None,
+        prefer_meal=bool(req["food"]), mandatory=req["mandatory"], card_theme=card["theme"] if card else None,
     )
     rec = recommend(repo, query, _names())
     rec.pop("candidate_course_ids")
@@ -105,6 +105,7 @@ def handle(payload: Any) -> tuple[int, dict]:
         situational_card=public_card(card) if card else None,
         card_drawn=card is not None,
         date={
+            **place_search.search_info(req),
             "cost_basis": "per_person",
             "estimates": True,
             "catalog_version": repo.catalog_version(),
