@@ -1,7 +1,9 @@
 # 2026-kusj-proj-team07
 LOVE ARCANA: 대학생 대상 개인화 타로 연애 상담 서비스의 개발 저장소입니다.
 
-`feature/full-mvp`에서 다음 흐름이 로컬(Stub 모드)로 동작합니다.
+통합 실행 진입점은 `service.main:app`입니다. [팀 통합 계약과 검증 방법](docs/TEAM_INTEGRATION.md)을 참고하세요.
+
+통합 브랜치에서 다음 흐름이 로컬(Stub 모드)로 동작합니다.
 
 - 게스트 진입: 성향 검사 없이 타로를 이용할 수 있습니다. 사랑과 관계에는 썸·새 인연·연락/고백·이별/재회·커플·자유 질문이 있습니다.
 - 오늘의 연애 타로: 한국 시간 기준 하루 한 장을 유지하며 AI 호출 없이 카드 메시지를 제공합니다. 캐릭터 결과는 개인정보 없는 PNG로 저장할 수 있습니다.
@@ -30,7 +32,7 @@ Rider–Waite–Smith 타로(1909, 그림 Pamela Colman Smith) 78장 스캔을 W
 ## 실행 (Windows PowerShell)
 
 ```powershell
-cd "C:\Users\wnsld\학교\2026-2\심층학습\2026-kusj-proj-team07"
+# 통합 브랜치를 체크아웃한 프로젝트 루트에서 실행
 # .venv가 없는 새 환경에서만 생성 및 설치
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt

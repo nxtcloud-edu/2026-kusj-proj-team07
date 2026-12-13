@@ -6,6 +6,7 @@
   const failures = [];
   const fail = (m) => failures.push(m);
   const frame = document.getElementById("f");
+  if (location.search.includes("desktop")) frame.style.width = "1280px";
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const doc = () => frame.contentDocument;
   const text = () => doc().body.innerText;
@@ -172,6 +173,8 @@
     async function dateReading(budget, time, extra = {}) {
       await click("우리의 데이트");
       await waitFor(() => doc().getElementById("budget_krw"), "데이트 입력 폼");
+      setValue("region", "서울 성수동");
+      setSelect("food", "한식");
       setValue("budget_krw", String(budget));
       setSelect("time_min", String(time));
       for (const [k, v] of Object.entries(extra)) setSelect(k, v);
@@ -189,6 +192,10 @@
     const dateShown = await dateReading(30000, 240, { companion: "lover" });
     await waitFor(() => doc().querySelector(".result[data-kind=date]"), "데이트 결과", 20000);
     checkSameCards(dateShown, "데이트");
+    const mapLinks = [...doc().querySelectorAll('a[href^="https://www.google.com/maps/"]')];
+    if (!mapLinks.some(a => new URL(a.href).searchParams.get("query").includes("서울 성수동 한식"))) fail("지역 음식 지도 링크 누락");
+    if (!text().includes("확인되지 않았어요")) fail("장소 미검증 안내 누락");
+    if (doc().documentElement.scrollWidth > frame.clientWidth + 2) fail("데이트 결과 가로 넘침");
     const totals = courseTotals();
     if (!totals.length) fail("데이트 코스가 비어 있음");
     for (const t of totals) if (t.cost > 30000 || t.min > 240 || t.min === 0) fail("예산·시간을 넘는 코스: " + JSON.stringify(t));

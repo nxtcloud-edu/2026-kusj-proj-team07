@@ -76,6 +76,7 @@ def find_browser() -> str:
 
 
 def run_page(browser: str, name: str, page: str, timeout: float = 90) -> dict:
+    REPORTS.pop(name, None)
     profile_dir = tempfile.mkdtemp(prefix="tarot-browser-")
     proc = subprocess.Popen(
         [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-background-networking",
@@ -87,10 +88,19 @@ def run_page(browser: str, name: str, page: str, timeout: float = 90) -> dict:
         while time.time() < end and name not in REPORTS:
             time.sleep(0.3)
     finally:
-        proc.kill()
-        proc.wait(timeout=10)
-        shutil.rmtree(profile_dir, ignore_errors=True)
-    return REPORTS.get(name, {"name": name, "ok": False, "failures": ["보고를 받지 못했어요(시간 초과)"]})
+        # 화면 보고와 프로세스 종료를 별도로 기록한다. 종료 전 프로필은 지우지 않는다.
+        stopped = False
+        try:
+            if proc.poll() is None:
+                proc.kill()
+            proc.wait(timeout=15)
+            stopped = True
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            print(name, "브라우저 종료 확인 실패", proc.pid, type(exc).__name__, flush=True)
+        if stopped:
+            shutil.rmtree(profile_dir, ignore_errors=True)
+    result = REPORTS.get(name, {"name": name, "ok": False, "failures": ["보고를 받지 못했어요(시간 초과)"]})
+    return {**result, "stopped": stopped, "page": page}
 
 
 def main() -> int:
@@ -109,13 +119,14 @@ def main() -> int:
         run_page(browser, "profile_store", "profile_store.test.html"),
         run_page(browser, "e2e", "e2e.html"),
         run_page(browser, "services", "e2e_services.html", timeout=240),
+        run_page(browser, "services", "e2e_services.html?desktop", timeout=240),
         run_page(browser, "guest", "e2e_guest.html", timeout=180),
     ]
     server.should_exit = True
     thread.join(timeout=5)
     for r in results:
-        print(("통과" if r["ok"] else "실패"), r["name"], json.dumps(r["failures"], ensure_ascii=False))
-    return 0 if all(r["ok"] for r in results) else 1
+        print(("통과" if r["ok"] else "실패"), r["page"], "종료", r["stopped"], json.dumps(r["failures"], ensure_ascii=False))
+    return 0 if all(r["ok"] and r["stopped"] for r in results) else 1
 
 
 if __name__ == "__main__":
