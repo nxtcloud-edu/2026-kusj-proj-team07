@@ -59,6 +59,9 @@
     if (doc().querySelector(".tarot-card .name").textContent !== name1) failures.push("복원된 캐릭터가 다름");
 
     // 초기화 후 같은 답변이면 같은 유형
+    // 초기화는 홈이 아니라 프로필 관리 화면에 있다.
+    button("내 프로필 관리").click();
+    await waitFor(() => button("프로필 초기화"), "프로필 관리 화면");
     button("프로필 초기화").click();
     await waitFor(() => button("테스트 시작하기"), "초기화 뒤 소개 화면");
     if (localStorage.getItem("tarot.profile.v1") !== null) failures.push("초기화 뒤 프로필이 남아 있음");
