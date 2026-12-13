@@ -30,6 +30,7 @@ def _is_loopback(address) -> bool:
 
 def _install_guard(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("KAKAO_REST_API_KEY", raising=False)
     # 실행 셸의 오프라인 설정과 무관하게 기존 API는 Stub으로 검증한다.
     monkeypatch.delenv("DISABLE_EXTERNAL_AI", raising=False)
     # 새 서비스는 기본 Stub 모드로 검증한다. 실제 Gemini 모드는 테스트에서 쓰지 않는다.
@@ -79,4 +80,6 @@ def pytest_configure(config):
 @pytest.fixture(autouse=True)
 def _offline_guard(monkeypatch):
     _install_guard(monkeypatch)
+    from service.ai import gemini_core
+    monkeypatch.setattr(gemini_core, "BUDGET", gemini_core.CallBudget())
     yield

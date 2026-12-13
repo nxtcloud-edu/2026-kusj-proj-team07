@@ -19,8 +19,12 @@ def test_quality_cases_are_valid_and_contact_pair_is_controlled(monkeypatch):
     assert guest == personal
     for name, kind, is_guest, payload in cases:
         status, body = reading.handle(kind, payload, guest=is_guest)
-        assert status == 200 and body["success"] and body["ai_source"] == "stub", name
-    assert len(stub.calls) == 6
+        assert status == 200 and body["success"]
+        if name=="breakup":
+            assert body["ai_source"]=="rules" and "보내지 않을 메모" in body["reading"]["conversation_examples"][0]
+        else:
+            assert body["ai_source"]=="stub", name
+    assert len(stub.calls)==5
 
 
 def test_manual_check_caps_total_and_rejects_repeated_case(monkeypatch, tmp_path, capsys):
@@ -28,6 +32,10 @@ def test_manual_check_caps_total_and_rejects_repeated_case(monkeypatch, tmp_path
     for key, value in {"AI_MODE": "stub", "DISABLE_EXTERNAL_AI": "1", "AI_MAX_ATTEMPTS": "2"}.items():
         monkeypatch.setenv(key, value)
     monkeypatch.setattr(check.subprocess, "check_output", lambda *a, **kw: str(tmp_path))
+    # 이별 사례의 연락 자제 요청은 AI 호출 없이 처리한다. 한도 테스트에서는 경계 없는 가상 고민으로 대체한다.
+    sample = check.cases()
+    sample[2][3]["situation"]["worry"]="이별 후 남은 마음을 정리하고 싶어요."
+    monkeypatch.setattr(check,"cases",lambda:sample)
     calls = []
 
     def fake_generate(self, request, timeout_s):

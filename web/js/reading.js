@@ -146,8 +146,10 @@ export async function openReading(kind, errorText) {
     fields.push(h("label", { class: "field", for: "region" }, "기준 장소 또는 지역 (선택)", region),
       h("datalist", { id: "walk-guides" }, (opts.walk_guides || []).map(name => h("option", { value: name }))),
       opts.map_enabled ? h("label", { class: "check" }, h("input", { id: "use_map", type: "checkbox", checked: v.use_map }),
-        "카카오맵에서 주변 찾기 · 입력 장소와 활동 검색어가 카카오에, 조회한 후보 이름은 AI 모드에서 Gemini에 전송돼요.")
+        "카카오맵에서 주변 찾기 · 기준 장소와 활동 검색어를 카카오에 보내요. 검색 결과는 AI에 전달하지 않아요.")
         : h("p", { class: "hint" }, "서울숲·세종호수공원은 산책 지점을 안내해요. 그 외 장소는 일정별 지도 검색을 지원해요."),
+      selectField("stage", "관계 단계", ["첫 데이트", "썸", "연애 초기", "장기 연애", "기타"], v.stage, "선택하지 않음", false),
+      selectField("goal", "오늘의 목적", ["서로 알아가기", "편안하게 쉬기", "새로운 추억 만들기", "기념일", "깊은 대화", "함께 즐기기"], v.goal, "정하지 않음", false),
       selectField("food", "먹고 싶은 음식", ["한식", "양식", "일식", "중식"], v.food, "상관없음", false),
       h("p", { class: "hint" }, "음식을 고르면 식사 활동을 우선 고려해요. 지도 링크에서 메뉴와 영업시간을 확인해 주세요."));
     const budget = h("input", { id: "budget_krw", type: "number", min: "0", step: "1000", inputmode: "numeric", placeholder: "예: 30000" });
@@ -182,7 +184,7 @@ async function submitIntake(kind, form, opts) {
     Object.assign(v, { emotion: val("emotion"), worry: val("worry"), comfort_style: form.querySelector('input[name="comfort_style"]:checked')?.value || "" });
     if (!v.emotion) problems.push("지금의 감정");
   } else {
-    Object.assign(v, { region: val("region").trim(), food: val("food"), budget_krw: val("budget_krw"), time_min: val("time_min"), companion: val("companion"), preferred_activity: val("preferred_activity"),
+    Object.assign(v, { stage: val("stage"), goal: val("goal"), region: val("region").trim(), food: val("food"), budget_krw: val("budget_krw"), time_min: val("time_min"), companion: val("companion"), preferred_activity: val("preferred_activity"),
       mood: val("mood"), must_activity: form.querySelector("#must_activity").checked, must_mood: form.querySelector("#must_mood").checked });
     v.use_map = !!form.querySelector("#use_map")?.checked;
     if (v.use_map && !v.region) problems.push("주변 검색 기준 장소");
@@ -406,6 +408,7 @@ function buildPayload(profile) {
   if (R.kind === "love") body.topic_id = v.topic_id || "free";
   if (R.kind === "date") {
     body.request = {
+      plan_version: "2", stage: v.stage || null, goal: v.goal || null,
       ...(v.use_map ? { use_map: true } : {}), ...(v.region ? { region: v.region } : {}), ...(v.food ? { food: v.food } : {}),
       budget_krw: Number(v.budget_krw), time_min: Number(v.time_min),
       companion: v.companion || null, preferred_activity: v.preferred_activity || null, mood: v.mood || null,
@@ -442,7 +445,7 @@ async function requestReading(slot) {
   if (token !== epoch) return;
   pending = false;
   if (r.ok && r.body?.success) {
-    if (!r.body.fallback_used) { if (resultCache.size >= 5) resultCache.delete(resultCache.keys().next().value); resultCache.set(key, r.body); }
+    if (!r.body.conversation_token && R.kind !== "date" && !r.body.fallback_used) { if (resultCache.size >= 5) resultCache.delete(resultCache.keys().next().value); resultCache.set(key, r.body); }
     showResult(r.body);
     return;
   }
@@ -478,14 +481,14 @@ function showResult(body) {
       if (rd.message) parts.push(section("지금 나에게 필요한 메시지", h("p", { class: "quote" }, rd.message)));
       if (rd.small_action) parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
     }
-    if (body.kind === "date" && body.date) parts.push(...dateSections(body.date));
+    if (body.kind === "date" && body.date) parts.push(...dateSections(body.date, rd.title));
     if (body.kind !== "comfort") parts.push(section(body.kind === "date" ? "함께 해 보면 좋은 것" : "해 볼 수 있는 일", list(rd.actions)));
     if (rd.conversation_examples?.length) {
-      const unsent = rd.conversation_examples.every(t => t.startsWith("보내지 않을 메모:"));
+      const unsent = rd.conversation_examples.every(t => t.startsWith("보내지 않을 메모:") || t.startsWith("나에게 할 말"));
       parts.push(section(unsent ? "보내지 않고 내 마음 정리하기" : "이렇게 말을 꺼내 볼 수 있어요", h("div", { class: "stack" }, rd.conversation_examples.map((t) => h("p", { class: "example" }, t)))));
     }
     if (body.kind === "date" && body.date?.conversation_topics?.length) parts.push(section("함께 나눌 이야기", list(body.date.conversation_topics)));
-    if (!(body.kind === "comfort" && R.inputs.comfort?.comfort_style === "listen")) parts.push(section("스스로에게 묻기", list(rd.reflection_questions)));
+    if (!(body.kind === "comfort" && ["listen", "empathy"].includes(R.inputs.comfort?.comfort_style))) parts.push(section("스스로에게 묻기", list(rd.reflection_questions)));
     parts.push(section("종합 리딩", h("p", {}, rd.synthesis)));
     parts.push(section("다른 시각으로 보기", h("p", {}, rd.perspective)));
     parts.push(readingCards(body));
@@ -497,7 +500,7 @@ function showResult(body) {
     sourceBadge(body),
     body.fallback_used ? notice("warn", body.error?.message || "AI 해석을 받지 못해 기본 리딩을 보여 드려요.") : null,
     body.daily ? notice("info", R.dailyNotice) : null,
-    h("p", { class: "lead" }, rd.summary),
+    body.kind === "date" && body.ai_source !== "gemini" ? null : h("p", { class: "lead" }, rd.summary),
     h("article", { class: "sheet" }, parts),
     conversationPanel(body, { isActive: () => epoch === resultEpoch, shuffle: shuffleInPlace }),
     resultFooter(body)));
@@ -549,24 +552,28 @@ function stepPlace(p) {
   if (p.source === "search") return visitLink(p.url, p.name + " 지도 검색");
   return h("div", { class: "stack" }, h("strong", {}, p.name),
     h("span", { class: "muted" }, p.source === "guide" ? "공원 안내 자료 기반 · 산책 순서는 제안이에요." : p.address),
+    p.source === "kakao" ? h("small", {}, "장소 출처 · 카카오맵 / ", p.reason) : null,
     h("div", { class: "row" }, visitLink(p.url, p.end_url ? "출발 지점" : "카카오맵 보기"),
       p.end_url ? visitLink(p.end_url, "도착 지점") : null));
 }
 
 function courseBlock(course, title) {
   const steps = [];
+  if (course.arrival_min) steps.push(h("li", { class: "travel" }, "기준점에서 약 " + fmtMin(course.arrival_min)));
   course.steps.forEach((s, i) => {
     if (i > 0 && course.travel_min?.[i - 1]) steps.push(h("li", { class: "travel" }, `이동 약 ${fmtMin(course.travel_min[i - 1])}`));
     steps.push(h("li", {},
-      h("div", {}, h("strong", {}, s.name_ko), h("span", { class: "muted" }, ` · ${s.kind_ko}`), s.description ? h("div", { class: "muted" }, s.description) : null, stepPlace(s.place)),
-      h("div", { class: "muted" }, `${won(s.cost_per_person_krw)} · ${fmtMin(s.duration_min)}`)));
+      h("div", {}, h("strong", {}, s.name_ko), h("span", { class: "muted" }, ` · ${s.kind_ko}`), s.description ? h("div", { class: "muted" }, s.description) : null, stepPlace(s.place),
+        s.mission ? h("p", {}, "함께 해보기 · ", s.mission) : null),
+      h("div", { class: "muted" }, `${s.min_cost_krw != null && s.min_cost_krw !== s.cost_per_person_krw ? won(s.min_cost_krw) + " ~ " : ""}${won(s.cost_per_person_krw)} · ${fmtMin(s.duration_min)}`)));
   });
   return h("div", { class: "course" },
     title ? h("div", { class: "eyebrow" }, title) : null,
     h("h3", {}, course.name_ko),
     h("ol", { class: "course-steps" }, steps),
     h("div", { class: "totals meta" },
-      h("div", {}, h("b", {}, won(course.total_cost_per_person_krw)), "1인당 예상 비용"),
+      h("div", {}, course.min_cost_krw != null && course.min_cost_krw !== course.total_cost_per_person_krw ? won(course.min_cost_krw) + " ~ " : null,
+        h("b", {}, won(course.total_cost_per_person_krw)), "1인당 예상 비용"),
       h("div", {}, h("b", {}, fmtMin(course.total_duration_min)), "이동 포함 예상 시간"),
       h("div", {}, h("b", {}, fmtMin(course.travel_min_total || 0)), "이동 시간")),
     course.reasons?.length ? h("div", { class: "chips" }, course.reasons.map((r) => h("span", { class: "chip" }, r))) : null);
@@ -588,14 +595,36 @@ function placeSearch(d) {
       : h("p", {}, "지역을 입력하면 해당 지역의 지도 검색 링크도 볼 수 있어요."));
 }
 
-function dateSections(d) {
+function itinerary(d) {
+  const panel = h("div", { "aria-live": "polite" });
+  const routes = [d.course, ...(d.replacements || [])];
+  function choose(index) {
+    const options = [];
+    routes.forEach((route, i) => {
+      if (i === index || (index && i)) return;
+      const changed = route.steps.find((s, j) => s.place.url !== routes[index].steps[j].place.url);
+      options.push(h("button", { type: "button", class: "btn", onclick: () => choose(i) },
+        (i ? "장소 교체 · " : "기존 코스 복원 · ") + changed.place.name + " (" + fmtMin(route.total_duration_min) + ")"));
+    });
+    panel.replaceChildren(courseBlock(routes[index]), h("div", { class: "row" }, options));
+  }
+  choose(0);
+  return panel;
+}
+
+function dateSections(d, title) {
   const out = [];
-  out.push(section(d.theme ? `오늘의 데이트 테마 · ${d.theme}` : "추천 코스",
+  out.push(section(d.theme && d.theme !== title ? d.theme : "추천 일정",
+    d.stage || d.goal ? h("p", {}, [d.stage, d.goal].filter(Boolean).join(" · ")) : null,
     h("p", { class: "muted" }, `조건: 1인당 ${won(d.budget_krw)} 이하 · ${fmtMin(d.time_min)} 이내(이동 포함)`),
-    d.anchor ? h("p", {}, "검색 기준 · ", visitLink(d.anchor.url, d.anchor.name), " ", d.anchor.address, " · 반경 700m 내 검색, 실제 도보 거리는 다를 수 있어요.") : null,
+    d.anchor ? h("p", {}, "검색 기준 · ", visitLink(d.anchor.url, d.anchor.name), " ", d.anchor.address, " · 최대 반경 1.1km 검색") : null,
     d.map_status === "unavailable" ? notice("warn", "지도 조회가 완료되지 않아 확인 가능한 정보와 검색 링크를 보여 드려요.") : null,
     d.map_status === "empty" ? notice("info", "주변 후보를 찾지 못했어요. 역 이름이나 구체적인 장소로 다시 검색해 보세요.") : null,
-    courseBlock(d.course)));
+    d.map_status === "ambiguous" ? notice("warn", "기준점이 여러 곳이에요. 시·구와 역명 또는 건물명을 함께 입력해 주세요.") : null,
+    ...(d.anchor_choices || []).map(a => h("p", {}, visitLink(a.url, a.name), " ", a.address)),
+    d.map_status === "matched" ? notice("info", "카카오맵 장소 후보 · 이동은 기준점부터 직선거리 기준 분당 55m로 추정했어요. 실제 도보 경로와 다를 수 있어요.") : null,
+    d.plan_version === "1" ? notice("info", "동적 조합이 어려워 조건에 맞는 기존 코스를 골랐어요.") : null,
+    itinerary(d)));
   out.push(placeSearch(d));
   if (d.picks?.length) {
     out.push(section("카드와 어울리는 활동", h("p", { class: "muted" }, "위 코스의 활동과 카드를 연결했어요. 같은 활동에 여러 카드의 관점이 담길 수 있으며, 별도 활동이나 추가 비용이 아니에요."), h("div", { class: "reading-cards" }, d.picks.map((p) =>

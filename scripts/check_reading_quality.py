@@ -65,6 +65,8 @@ def main():
     try:
         if len(list(folder.glob("*.reserved"))) >= 6 or (folder / f"{name}.reserved").exists():
             raise SystemExit("누적 한도 또는 사례 중복으로 호출을 차단했습니다.")
+        if payload.get("request",{}).get("use_map"):
+            raise SystemExit("지도 검색 요청은 AI 평가에 사용할 수 없습니다.")
         os.environ.update(AI_MODE="gemini", DISABLE_EXTERNAL_AI="0", AI_MAX_ATTEMPTS="1")
         from service import reading
         from service.ai.gemini_core import GeminiClient, MODEL_NAME
@@ -87,6 +89,7 @@ def main():
 
         GeminiClient.generate = once
         status, body = reading.handle(kind, payload, guest=guest)
+        body.pop("conversation_token", None)
         record.update(status=status, response=body)
         (folder / f"{name}.json").write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
         print(json.dumps({"case": name, "calls": record["calls"], "elapsed_s": record.get("elapsed_s"),

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from service import planning
 from service import cards, characters, place_search
 from service.catalog import CatalogUnavailable, get_repository
 from service.content import service_options
@@ -29,7 +30,7 @@ def _int(value: Any) -> int | None:
 def parse_request(raw: Any) -> dict[str, Any]:
     if not isinstance(raw, dict):
         raise ServiceError("MISSING_FIELD", "예산과 시간을 입력해 주세요.", {"fields": ["budget_krw", "time_min"]})
-    check_keys(raw, {"budget_krw", "time_min", "companion", "preferred_activity", "mood", "mandatory_fields", "region", "food", "use_map"}, "request")
+    check_keys(raw, {"budget_krw", "time_min", "companion", "preferred_activity", "mood", "mandatory_fields", "region", "food", "use_map", "plan_version", "stage", "goal"}, "request")
     missing = [f for f in ("budget_krw", "time_min") if raw.get(f) in (None, "")]
     if missing:
         raise ServiceError("MISSING_FIELD", "예산과 시간을 입력해 주세요.", {"fields": missing})
@@ -45,7 +46,10 @@ def parse_request(raw: Any) -> dict[str, Any]:
         "preferred_activity": characters.allowed_activity_ids(),
         "mood": {m["id"] for m in opts["moods"]},
     }
-    values = {}
+    choices.update(stage=planning.STAGES, goal=planning.GOALS)
+    if raw.get("plan_version","1") not in ("1","2"):
+        bad.append("plan_version")
+    values = {"dynamic": raw.get("plan_version")=="2" or bool(raw.get("use_map") or raw.get("goal") or raw.get("stage"))}
     for name, allowed in choices.items():
         v = raw.get(name)
         if v in (None, ""):
@@ -81,7 +85,13 @@ def preview(raw):
         query = DateQuery(budget_krw=req["budget_krw"], time_min=req["time_min"], type_code="",
                           tendency_scores={}, companion=req["companion"], preferred_activity=req["preferred_activity"],
                           mood=req["mood"], mandatory=req["mandatory"], prefer_meal=bool(req["food"]))
-        result = recommend(get_repository(), query, _names())
+        repo = get_repository()
+        if req["dynamic"]:
+            pool = planning.plans(repo,query,req)
+            if pool:
+                return 200, {"count":len(pool), "notes":[], "closest":None}
+            repo = planning.ConservativeCatalog(repo)
+        result = recommend(repo, query, _names())
         return 200, {"count": len(result["candidate_course_ids"]), "notes": result["notes"], "closest": result["closest"]}
     except ServiceError as exc:
         return error_result(SERVICE, exc)

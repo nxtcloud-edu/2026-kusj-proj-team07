@@ -9,6 +9,22 @@ import hmac
 import json
 import secrets
 import time
+from threading import Lock
+
+_used = {}
+_lock = Lock()
+
+
+def _consume(token, created):
+    # 검증이 끝난 요청만 소비한다. 서명만 보관하고 대화 내용은 저장하지 않는다.
+    signature = token.rsplit(".",1)[1]
+    with _lock:
+        now = time.time()
+        for key in [k for k,v in _used.items() if v<now]:
+            del _used[key]
+        if signature in _used or len(_used)>=10000:
+            raise ServiceError("INVALID_REQUEST","이미 사용한 대화이거나 대화 한도에 도달했어요.")
+        _used[signature] = created+TTL_SECONDS
 
 from service.ai.errors import AICallError
 from service.ai.module import AIRequest
@@ -62,6 +78,14 @@ def basic_reply(payload):
         return {"answer": guide["summary"], "action": guide["actions"][0], "question": guide["reflection_questions"][0],
                 "card_insight": f"{card['name_ko']}의 상징은 '{card['meaning']}'이에요. 추가 카드가 연락 자제 요청을 바꾸지는 않아요." if card else None}
     mode = payload["mode"]
+    if mode=="update":
+        msg = payload["message"].replace(" ","")
+        if any(x in msg for x in ("거절","싫다고","연락하지","그만하")):
+            return {"answer":"상대가 거절했다면 이전의 제안은 여기서 멈춰 주세요. 답을 바꾸려 다시 묻지 않아도 돼요.",
+                    "question":"내 마음을 안전하게 털어놓을 수 있는 사람이 있나요?"}
+        if any(x in msg for x in ("다음주","나중에","시간을달")):
+            return {"answer":"대화를 미루기로 했다면 앞선 제안을 지금 반복할 필요는 없어요. 다시 이야기할 시점에 서로 동의했는지와 아직 정하지 않은 일을 나눠 보세요.",
+                    "question":"다음에 이야기하기로 한 시점까지 서로 합의했나요?"}
     return {
         "answer": ("앞서 이야기한 고민에 실제로 해 본 소식을 이어 주셨네요. " if mode == "update" else "앞서 뽑은 카드와 같은 고민을 이어가고 있어요. ")
                   + "지금은 기본 안내 모드라 새로 적은 내용의 의미를 구체적으로 해석하지 못해요. 이전 조언이 실제 상황에 맞지 않았다면 따르지 않아도 괜찮아요.",
@@ -98,6 +122,7 @@ def handle(raw):
             used = state["context"]["cards"] + state["additional_cards"]
             if added["card_id"] in {c["card_id"] for c in used}:
                 raise ServiceError("INVALID_REQUEST", "이미 뽑은 카드예요. 다른 카드를 골라 주세요.")
+        _consume(raw["conversation_token"],state["created"])
         if reading.is_crisis({"worry": message}):
             # 기존 안전 경로를 재사용하며 대화 토큰을 더 발급하지 않는다.
             from service import reading_texts as T
@@ -106,6 +131,8 @@ def handle(raw):
                          "conversation_token": None, "remaining_turns": 0}
         # 한번 확인된 연락 자제 요청을 이후 요청이 조용히 해제할 수 없다.
         current = state["context"].get("situation", {})
+        if reading.explicit_stop(message):
+            boundary = "no_contact"
         previous_boundary = state.get("contact_boundary", current.get("contact_boundary", "unknown"))
         boundary = "no_contact" if "no_contact" in (previous_boundary, boundary) else boundary or previous_boundary
         ai_payload = {**state, "message": message, "mode": mode, "additional_card": added, "contact_boundary": boundary}

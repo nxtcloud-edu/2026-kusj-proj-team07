@@ -57,40 +57,31 @@ def card_symbol(c: dict) -> str:
 
 
 def card_interpretation(c: dict, payload: dict) -> str:
-    sit = payload.get("situation") or {}
-    text = (f"'{c['position_name']}' 자리에 {card_name(c)} 카드가 놓였어요. 이 카드가 건네는 관점: {c['meaning']}. "
-            f"{c['position_role'] if payload.get('topic') else T.POSITION_LINK[c['position_key']]}, '{_theme_label(c['theme'])}' 테마가 지금의 나와 이어져요.")
-    key = c["position_key"]
-    if key == "current" and sit.get("relationship_status"):
-        text += f" {sit['relationship_status']} 관계에서 {_emo(sit.get('emotion'))['phrase']}이 드는 지금의 나를 먼저 인정해 주세요."
-    elif key in ("challenge", "message") and c["orientation"] == "reversed":
-        text += " 역방향으로 나온 만큼, 아직 꺼내지 못했거나 막혀 있는 부분을 살펴보라는 신호로 읽을 수 있어요."
-    elif key == "challenge":
-        text += " 이 어려움은 피할 대상이라기보다 이해할 대상일 수 있어요."
-    elif key == "message":
-        text += f" {_emo(sit.get('emotion'))['validation']}"
-    return _clip(text, 400)
+    symbol = (c.get("symbols_ko") or [c["meaning"]])[0]
+    scene = T.LENSES.get(c["name_ko"], {
+        "rest":"지금 결론을 미뤄도 되는 일은 무엇일까요?",
+        "reflection":"직접 묻기 전에 이미 결론 내린 부분이 있을까요?",
+        "conversation":"말로 확인하지 않은 기대가 있나요?",
+        "romance":"내가 원하는 친밀감은 어느 정도인가요?",
+        "adventure":"부담 없이 시도할 수 있는 작은 변화는 무엇일까요?",
+    }.get(c["theme"],"지금 내가 정할 수 있는 것은 무엇일까요?"))
+    if payload.get("reading_kind")=="comfort" and comfort_style(payload) in ("listen","empathy"):
+        scene = "당장 이 그림에서 답을 찾을 필요는 없어요. 지금 느끼는 감정만으로도 충분해요."
+    direction = "역방향이라면 이 관점이 오히려 부담이 되는 순간도 살펴볼 수 있어요." if c["orientation"]=="reversed" else ""
+    text = (f"{c['position_name']} · {card_name(c)}의 ‘{symbol}’. {scene} "
+            f"이 자리에서 생각할 주제는 ‘{c['position_role']}’예요. {direction}")
+    return _clip(text.strip(),400)
+
 
 def connection(cards: list[dict]) -> str | None:
-    if len(cards) < 2:
-        return None  # 한 장 배열에서는 카드 간 비교를 만들지 않는다
-    parts = []
-    majors = sum(1 for c in cards if c["card_id"].startswith("card:major_"))
-    if majors >= 2:
-        parts.append(f"{len(cards)}장 중 {majors}장이 메이저 아르카나예요. 카드의 분포가 실제 고민의 크기나 중요성을 보여 주는 것은 아니에요.")
-    themes = [c["theme"] for c in cards]
-    repeated = [t for t in dict.fromkeys(themes) if themes.count(t) >= 2]
-    if repeated:
-        parts.append(f"'{_theme_label(repeated[0])}' 테마가 {themes.count(repeated[0])}장에서 겹쳐 리딩 전체를 관통해요.")
-    else:
-        parts.append(f"첫 카드는 '{_theme_label(themes[0])}', 마지막 카드는 '{_theme_label(themes[-1])}' 테마로 대비를 이루어, "
-                     "지금에서 다음으로 넘어가는 변화의 흐름이 보여요.")
-    rev = sum(1 for c in cards if c["orientation"] == "reversed")
-    if rev >= 2:
-        parts.append(f"역방향이 {rev}장이라, 서두르기보다 안쪽을 먼저 살피는 리딩이에요.")
-    elif rev == 0:
-        parts.append("모두 정방향이라, 마음을 비교적 드러내 놓고 살펴볼 수 있는 흐름이에요.")
-    return _clip(" ".join(parts), 400)
+    if len(cards)<2:
+        return None
+    a,b,c = cards
+    frame = ("두 카드가 같은 방향을 가리켜도 중간에 점검할 부분이 있어요."
+             if a["theme"]==c["theme"] else "처음의 바람과 마지막에 취할 행동은 다를 수 있어요.")
+    return _clip(f"{frame} {a['name_ko']}의 ‘{a['meaning']}’에서 {c['name_ko']}의 ‘{c['meaning']}’까지, "
+                 f"중간에 놓인 {card_name(b)}의 관점은 ‘{b['meaning']}’이에요. "
+                 f"{b['position_name']}에서 한 번 멈춘다면 마지막 선택이 어떻게 달라질까요?",400)
 
 
 def comfort_style(payload: dict) -> str:
@@ -196,10 +187,15 @@ def compose_reading(kind: str, payload: dict, detail: str = "full") -> dict[str,
         out.update(love_guidance(payload))
         if sit.get("contact_boundary") != "no_contact" and (payload.get("topic") or {}).get("id") not in ("breakup", "new"):
             conflict = _rp(payload, "d1")
-            if conflict in T.CONFLICT:
+            if conflict in T.CONFLICT and not out["conversation_examples"][0].startswith("나에게"):
                 out["actions"].append(T.CONFLICT[conflict]["method"])
                 out["conversation_examples"].append(T.CONFLICT[conflict]["example"])
-        out["synthesis"] = "이 기본 안내는 선택한 주제와 확인된 선호를 바탕으로 작성됐어요. 자유롭게 적은 고민의 세부 맥락까지 분석한 결과는 아니에요. " + out["summary"]
+        out["synthesis"] = (f"{cards[1]['position_name']}에 놓인 {card_name(cards[1])}의 ‘{cards[1]['meaning']}’을 "
+                            "상대의 의도와 분리해서 볼 수 있어요. 직접 들은 말과 그 뒤에 내가 예상한 일을 구분해 보세요.")
+        if sit.get("contact_boundary")!="no_contact" and (topic or {}).get("id") in ("crush","contact"):
+            out["synthesis"] = (f"{cards[0]['name_ko']}에서 읽은 ‘{cards[0]['meaning']}’은 내 기대를 알아차리는 단서예요. "
+                                "연락을 한 번 먼저 했다는 사실과 앞으로도 나만 애써야 한다는 예상은 달라요. "
+                                "약속이 어려울 때 상대도 다른 날을 제안하는지처럼 직접 확인할 수 있는 반응을 기준으로 삼아 보세요.")
         if axes(payload):
             out["synthesis"] += f" 저장된 캐릭터는 {payload['user'].get('character_name', '')}이며, 질문지에서는 " + axis_line(axes(payload)[0]) + ". 현재 상황에서 원하는 방식이 다르면 그것을 우선해도 돼요."
         if sit.get("contact_boundary") == "no_contact":
@@ -209,8 +205,18 @@ def compose_reading(kind: str, payload: dict, detail: str = "full") -> dict[str,
                                f"{T.COMFORT[comfort_style(payload)]['opener']} "
                                f"{cards[0]['name_ko']}의 상징인 '{cards[0]['meaning']}'은 마음을 살펴볼 관점일 뿐, 감정의 원인이나 상대의 마음을 알려 주지는 않아요. 맞지 않는 부분은 받아들이지 않아도 괜찮아요.", 500)
         out["small_action"] = _clip(T.COMFORT[comfort_style(payload)]["action"], 200)
+        if comfort_style(payload)=="empathy":
+            out["small_action"]="원한다면 그 마음 그대로 잠시 머물러도 돼요. 지금 아무것도 해결하지 않아도 괜찮아요."
+        if comfort_style(payload) in ("listen","empathy"):
+            out.update(summary=T.COMFORT[comfort_style(payload)]["opener"], actions=[out["small_action"]],
+                       synthesis="지금 이 감정에 꼭 이유를 붙이거나 바로 결론을 낼 필요는 없어요.",
+                       reflection_questions=["말을 더 하고 싶을 때, 어떤 마음을 먼저 알아주었으면 하나요?"])
     else:
         out.update(pick_date(payload))
+        if out["plan"]:
+            out["title"] = out["date_theme"]
+            out["summary"] = "오늘의 순서 · " + payload["date_candidates"]["courses"][0]["name_ko"]
+            out["actions"] = ["서로 하고 싶은 활동 하나와 생략해도 괜찮은 활동 하나를 먼저 골라 보세요."]
     return out
 
 def pick_date(payload: dict) -> dict[str, Any]:
@@ -221,9 +227,6 @@ def pick_date(payload: dict) -> dict[str, Any]:
     course = None
     if cand["courses"]:
         course = cand["courses"][0]
-        if not payload.get("request_meal_preference") and not any(
-                payload.get("request", {}).get(k) for k in ("preferred_activity", "mood")):
-            course = next((c for c in cand["courses"] if any(s.get("place_candidate") for s in c["steps"])), course)
     pool = course["steps"] if course else []
     picks = []
     for index, c in enumerate(cards):
@@ -233,7 +236,14 @@ def pick_date(payload: dict) -> dict[str, Any]:
         if not match:
             continue
         picks.append({"position": c["position"], "activity_id": match["id"],
-                      "reason": _clip(f"{c['position_name']} · {card_name(c)}: '{_theme_label(c['theme'])}' 테마와 어울리는 활동이에요 → {match['name_ko']}", 200)})
+                      "reason": _clip(f"{c['position_name']} · {card_name(c)}: {card_symbol(c)}에서 떠올린 {_theme_label(c['theme'])}을 {match['name_ko']}에 연결해 보세요. {match.get('mission', '')}", 200)})
     topics = [f"{T.TOPIC[t]} 이야기해 보기" for t in dict.fromkeys(card_themes) if t in T.TOPIC][:3]
-    return {"date_theme": T.DATE_THEME.get(cards[0]["theme"], "함께하는 하루"), "course_id": course["id"] if course else None,
+    prefs = payload.get("preferences",{})
+    theme = T.DATE_THEME.get(cards[0]["theme"], "함께하는 하루")
+    plan = None
+    if course and course["id"].startswith("dyn2_"):
+        plan = [dict(activity_id=s["id"],keyword=(s["keywords"] or [""])[0],stay_min=s["duration_min"],
+                     cost_krw=s["max_cost_krw"],mission=s["mission"]) for s in pool]
+        theme = " · ".join(filter(None,[prefs.get("stage"),prefs.get("goal"),theme]))
+    return {"plan":plan, "date_theme": theme, "course_id": course["id"] if course else None,
             "activity_picks": picks, "conversation_topics": topics or ["오늘 가장 좋았던 순간 이야기해 보기"]}

@@ -1,7 +1,7 @@
 """Gemini 공통 호출 코어 (실제 Gemini 모드에서만 쓴다).
 
 기존 tarot_ai.py의 모델 이름과 생성 설정(JSON 응답, response_schema, temperature 0.7)을 재사용한다.
-기존 generate_tarot_reading은 내부 재시도 루프(최대 3회)가 있어 새 서비스에서 호출하지 않는다.
+기존 타로와 신규 리딩 모두 동일한 호출 예산을 적용한다.
 설치된 google-genai 3.8.0 확인 결과:
 - HttpOptions.timeout 단위는 밀리초다.
 - retry_options를 주지 않으면 동기 호출은 재시도하지 않는다. 그래도 attempts=1을 명시해 재시도를 막는다.
@@ -10,6 +10,10 @@
 from __future__ import annotations
 
 import json
+from collections import deque
+from threading import Lock
+from time import monotonic
+from contextlib import contextmanager
 from typing import Any
 
 from service.ai.errors import AICallError
@@ -22,6 +26,33 @@ except Exception:  # pragma: no cover
     MODEL_NAME = "gemini-3.5-flash-lite"
 
 
+class CallBudget:
+    """단일 프로세스 기준. 재시도와 실패도 한 번씩 차감한다."""
+    def __init__(self):
+        self.lock = Lock()
+        self.calls = deque()
+        self.active = 0
+
+    @contextmanager
+    def permit(self):
+        with self.lock:
+            now = monotonic()
+            while self.calls and self.calls[0] <= now-86400:
+                self.calls.popleft()
+            if self.active >= 2 or len(self.calls)>=100 or sum(t>now-60 for t in self.calls)>=8:
+                raise AICallError("RATE_LIMITED",reason="LOCAL_LIMIT")
+            self.active += 1
+            self.calls.append(now)
+        try:
+            yield
+        finally:
+            with self.lock:
+                self.active -= 1
+
+
+BUDGET = CallBudget()
+
+
 class GeminiClient:
     source = "gemini"
 
@@ -32,6 +63,13 @@ class GeminiClient:
         self.model = model
 
     def generate(self, request: AIRequest, timeout_s: float) -> dict[str, Any]:
+        from service.ai.factory import resolve_mode
+        if resolve_mode()[0]!="gemini":
+            raise AICallError("UPSTREAM",reason="BLOCKED")
+        with BUDGET.permit():
+            return self._generate(request,timeout_s)
+
+    def _generate(self,request,timeout_s):
         from google import genai
         from google.genai import errors, types
 
@@ -48,7 +86,7 @@ class GeminiClient:
                 contents=json.dumps(request.payload, ensure_ascii=False),
                 config=types.GenerateContentConfig(
                     system_instruction=request.system_prompt,
-                    temperature=0.7,
+                    temperature=0.7, max_output_tokens=4096,
                     response_mime_type="application/json",
                     response_schema=GEMINI_SCHEMAS[request.purpose],
                 ),

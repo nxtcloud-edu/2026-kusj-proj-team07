@@ -139,6 +139,8 @@ def test_real_sdk_shapes_with_fake_transport_only(monkeypatch, kind):
             observed["closed"] = True
 
     monkeypatch.setattr(genai, "Client", FakeClient)
+    monkeypatch.setenv("AI_MODE","gemini")
+    monkeypatch.setenv("GEMINI_API_KEY","dummy-test-only")
     result = AIModule(GeminiClient("dummy-test-only")).call(request)
     assert result.cards[0].card_id == STAR["card_id"]
     assert observed["options"].retry_options.attempts == 1 and observed["options"].timeout == 12000

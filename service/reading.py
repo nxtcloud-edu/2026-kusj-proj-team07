@@ -13,7 +13,7 @@ from typing import Any
 
 from service import cards as card_data
 from service import reading_texts as T
-from service import relationship_profile, place_search
+from service import relationship_profile, place_search, planning
 from service.ai.errors import AICallError
 from service.ai.module import AIRequest
 from service.ai.prompts import PROMPTS
@@ -91,6 +91,11 @@ def parse_cards(raw: Any, spread: dict) -> list[dict[str, Any]]:
                     "position_name": p["name_ko"], "position_role": p["role"]})
     return sorted(out, key=lambda c: c["position"])
 
+def explicit_stop(text: str) -> bool:
+    compact = "".join(text.split())
+    return any(w in compact for w in ("연락하지말아달라", "연락하지말라고했", "연락하지말래", "연락그만하라고", "연락하지말아달래"))
+
+
 def is_crisis(sit: dict) -> bool:
     text = " ".join(sit.get(k) or "" for k in ("worry", "question")).replace(" ", "")
     return any(w.replace(" ", "") in text for w in T.CRISIS_WORDS)
@@ -134,6 +139,19 @@ def validate_ai(kind: str, result: ReadingAIResult, cards: list[dict], candidate
         if data.get("course_id") not in course_ids or not data.get("date_theme"):
             raise AICallError("INVALID_RESPONSE", reason="UNKNOWN_COURSE")
         chosen = next(c for c in candidates["courses"] if c["id"] == data["course_id"])
+        if chosen["id"].startswith("dyn2_"):
+            plan = data.get("plan") or []
+            if [i["activity_id"] for i in plan] != [s["id"] for s in chosen["steps"]]:
+                raise AICallError("INVALID_RESPONSE", reason="PLAN_ORDER")
+            for item,s in zip(plan,chosen["steps"]):
+                if not (item["keyword"] in (s["keywords"] or [""]) and
+                        s["minimum_min"] <= item["stay_min"] <= s["maximum_min"] and
+                        s["min_cost_krw"] <= item["cost_krw"] <= s["max_cost_krw"]):
+                    raise AICallError("INVALID_RESPONSE", reason="PLAN_RANGE")
+            if sum(i["stay_min"] for i in plan)+chosen["travel_min_total"]>candidates["time_min"]:
+                raise AICallError("INVALID_RESPONSE", reason="PLAN_TIME")
+        elif data.get("plan"):
+            raise AICallError("INVALID_RESPONSE", reason="PLAN_UNEXPECTED")
         allowed = {s["id"] for s in chosen["steps"]}
         positions = {c["position"] for c in cards}
         picks = data.get("activity_picks") or []
@@ -144,7 +162,7 @@ def validate_ai(kind: str, result: ReadingAIResult, cards: list[dict], candidate
         # 배열의 마지막 카드가 앞선 활동을 '한 번 더' 추가하는 일정으로 해석되지 않게 한다.
         step_order = {s["id"]: i for i, s in enumerate(chosen["steps"])}
         sequence = [step_order[p["activity_id"]] for p in sorted(picks, key=lambda p: p["position"])]
-        if sequence != sorted(sequence) or sequence[0] != 0 or sequence[-1] != len(chosen["steps"]) - 1:
+        if sequence != sorted(sequence) or set(sequence) != set(range(len(chosen["steps"]))):
             raise AICallError("INVALID_RESPONSE", reason="COURSE_ORDER_MISMATCH")
     return data
 
@@ -183,14 +201,18 @@ def date_candidates(repo, query, rec: dict) -> dict:
     }
 
 
-def date_output(data: dict, candidates: dict, repo, query, names: dict, cards: list[dict]) -> dict:
-    """AI가 고른 ID를 카탈로그로 다시 풀어, 비용·시간은 항상 카탈로그 값으로 보여 준다."""
+def date_output(data: dict, candidates: dict, repo, query, names: dict, cards: list[dict], dynamic, req) -> dict:
+    """활동 정보를 다시 조회하고 제안된 체류 시간과 자체 비용 상한을 검증한다."""
     from service.date_recommender import _course_out, violations
 
-    course = next(c for c in repo.list_courses() if c.id == data["course_id"])
+    from dataclasses import replace
+    by_id = {c.id:c for c in (dynamic or repo.list_courses())}
+    course = by_id[data["course_id"]]
+    if dynamic:
+        course = replace(course,steps=tuple(replace(a,duration_min=p["stay_min"]) for a,p in zip(course.steps,data["plan"])))
     if violations(course, query):  # 이중 확인: 조건을 어기는 코스는 절대 보여 주지 않는다
         raise AICallError("INVALID_RESPONSE", reason="COURSE_VIOLATES_CONDITIONS")
-    acts = {a.id: a for a in repo.list_activities()}
+    acts = {a.id:a for a in course.steps}
     by_pos = {c["position"]: c for c in cards}
     picks = []
     for p in sorted(data.get("activity_picks") or [], key=lambda x: x["position"]):
@@ -199,19 +221,31 @@ def date_output(data: dict, candidates: dict, repo, query, names: dict, cards: l
         picks.append({"position": p["position"], "position_name": c["position_name"], "card_name_ko": c["name_ko"],
                       "orientation_ko": c["orientation_ko"], "activity": _step(a), "description": a.description, "reason": p["reason"]})
     others = [cid for cid in [x["id"] for x in candidates["courses"]] if cid != course.id][:2]
-    by_id = {c.id: c for c in repo.list_courses()}
+    base = {a.id:a for a in getattr(repo,"repo",repo).list_activities()}
+
+    def render(c):
+        out = _course_out(c,query,names)
+        if req["dynamic"]:
+            for step in out["steps"]:
+                step.update(planning.details(_step(base[step["id"]]),req))
+            out["min_cost_krw"] = sum(s["min_cost_krw"] for s in out["steps"])
+            if dynamic and c.id == course.id:
+                for step,item in zip(out["steps"],data["plan"]):
+                    step.update(keyword=item["keyword"], mission=item["mission"])
+        return out
     return {
+        "plan_version":"2" if dynamic else "1", "stage":req["stage"], "goal":req["goal"],
         "cost_basis": "per_person", "estimates": True, "catalog_version": repo.catalog_version(),
         "budget_krw": query.budget_krw, "time_min": query.time_min,
         "applied": {"companion": query.companion, "preferred_activity": query.preferred_activity, "mood": query.mood,
                     "mandatory_fields": sorted(query.mandatory | ({"companion"} if query.companion else set())),
                     "activity_preferences": list(query.activity_preferences), "card_themes": sorted(query.themes)},
         "theme": data.get("date_theme"),
-        "course": _course_out(course, query, names),
+        "course": render(course),
         "picks": picks,
-        "alternatives": [_course_out(by_id[i], query, names) for i in others],
+        "alternatives": [render(by_id[i]) for i in others],
         "conversation_topics": data.get("conversation_topics") or [],
-        "notice": repo.notice() + " 실제 상호나 실시간 장소 정보가 아닌 일반적인 데이트 활동 제안이에요.",
+        "notice": "금액은 자체 추정치예요. 방문 전 메뉴 가격·영업시간·예약 가능 여부를 확인해 주세요.",
     }
 
 DISCLAIMER = ("타로는 지금을 돌아보는 상징적인 도구예요. 미래, 상대의 실제 마음, 관계의 결과를 정하지 않으며, "
@@ -256,6 +290,8 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
             raise ServiceError("INVALID_REQUEST", "배열법이 올바르지 않아요.", {"fields": ["spread_id"]})
         profile, character = (None, None) if guest else load_profile(payload)
         sit = {} if daily else parse_situation(kind, payload.get("situation"))
+        if kind=="love" and any(explicit_stop(sit.get(k,"")) for k in ("worry","question")):
+            sit["contact_boundary"]="no_contact"
         cards = parse_cards(payload.get("cards"), spread)
         req = date_service.parse_request(payload.get("request")) if kind == "date" else None
     except ServiceError as e:
@@ -291,22 +327,33 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
                           companion=req["companion"], preferred_activity=req["preferred_activity"], mood=req["mood"],
                           prefer_meal=bool(req["food"]), mandatory=req["mandatory"], card_themes=tuple(c["theme"] for c in cards))
         names = date_service._names()
-        rec = recommend(repo, query, names)
-        if not rec["courses"]:  # 조건에 맞는 후보가 없으면 AI를 부르지 않는다
+        dynamic = planning.plans(repo,query,req) if req["dynamic"] else []
+        if not dynamic:
+            if req["dynamic"]:
+                repo = planning.ConservativeCatalog(repo)
+            rec = recommend(repo, query, names)
+        if not dynamic and not rec["courses"]:  # 조건에 맞는 후보가 없으면 AI를 부르지 않는다
             body.update(ai_source="rules", source_label=SOURCE_LABELS["rules"],
                         date={**place_search.search_info(req), "courses": [], "course": None, "picks": [], "closest": rec["closest"], "notice": " ".join(rec["notes"]) or date_service.NO_MATCH_MESSAGE,
                               "cost_basis": "per_person", "budget_krw": query.budget_krw, "time_min": query.time_min},
                         error=error_payload("NO_MATCH", "조건을 만족하는 코스가 없습니다."))
             return 200, body
-        candidates = date_candidates(repo, query, rec)
+        candidates = None if dynamic else date_candidates(repo, query, rec)
+        if dynamic:
+            base = {a.id:a for a in repo.list_activities()}
+            candidates = {"time_min":query.time_min, "courses":[
+                {"id":c.id, "name_ko":c.name_ko, "travel_min_total":c.travel_total_min,
+                 "steps":[{**_step(a),**planning.details(_step(base[a.id]),req)} for a in c.steps]}
+                for c in dynamic]}
         if req["food"]:
             # 요청 활동·분위기가 같은 후보 중 식사를 포함한 경우를 먼저 고려한다.
-            # 위치·음식 이름은 모델에 보내지 않는다. 미확인 가게를 생성하지 않도록 한다.
+            # 사용자가 직접 입력한 선호만 허용한다. 장소 검색은 모델 응답 검증 뒤에 수행한다.
             ai_payload["request_meal_preference"] = True
             food_ids = {a.id for a in repo.list_activities() if a.activity_type == "food"}
             for course in candidates["courses"]:
                 course["includes_meal"] = any(s["id"] in food_ids for s in course["steps"])
-        map_info = place_search.enrich(req, candidates)
+        if req["dynamic"]:
+            ai_payload["preferences"] = {k:req[k] for k in ("region","food","stage","goal")}
         ai_payload["date_candidates"] = candidates
         ai_payload["request"] = {k: req[k] for k in ("budget_krw", "time_min", "companion", "preferred_activity", "mood")} | {
             "mandatory_fields": sorted(req["mandatory"]), "cost_basis": "per_person"}
@@ -334,21 +381,16 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
         data, source, error = run_ai(kind, ai_payload, cards, candidates)
     if kind == "date":
         try:
-            body["date"] = date_output(data, candidates, repo, query, names, cards)
+            body["date"] = date_output(data, candidates, repo, query, names, cards, dynamic, req)
         except AICallError as e:
             from service.reading_content import compose_reading
 
             data = validate_ai(kind, ReadingAIResult.model_validate(compose_reading(kind, ai_payload, "basic")), cards, candidates)
-            body["date"] = date_output(data, candidates, repo, query, names, cards)
+            body["date"] = date_output(data, candidates, repo, query, names, cards, dynamic, req)
             source, error = "fallback", error_payload("AI_CALL_ERROR", ai_flow.FALLBACK_MESSAGE, e.details())
         body["date"].update(place_search.search_info(req))
-        places = map_info.pop("step_places", {})
-        body["date"].update(map_info)
-        for course in [body["date"]["course"], *body["date"]["alternatives"]]:
-            for step in course["steps"]:
-                if step["id"] in places:
-                    step["place"] = places[step["id"]]
-    reading = {k: v for k, v in data.items() if k not in ("course_id", "activity_picks", "date_theme", "conversation_topics")}
+        body["date"].update(place_search.enrich(req,body["date"]["course"]))
+    reading = {k: v for k, v in data.items() if k not in ("plan", "course_id", "activity_picks", "date_theme", "conversation_topics")}
     body.update(ai_source=source, source_label=SOURCE_LABELS[source], fallback_used=source == "fallback", reading=reading, error=error)
     if daily:
         body["source_label"] = "오늘의 기본 카드 메시지예요. AI를 호출하지 않아요."

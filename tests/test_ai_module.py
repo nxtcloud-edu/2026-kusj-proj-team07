@@ -192,6 +192,8 @@ def test_gemini_client_uses_single_attempt_and_ms_timeout(monkeypatch):
             seen["closed"] = seen.get("closed", 0) + 1
 
     monkeypatch.setattr(genai, "Client", FakeClient)
+    monkeypatch.setenv("AI_MODE","gemini")
+    monkeypatch.setenv("GEMINI_API_KEY","dummy-test-only")
     client = GeminiClient("dummy")
 
     FakeClient.behavior = lambda: type("R", (), {"text": json.dumps(GOOD_CHEER, ensure_ascii=False)})()

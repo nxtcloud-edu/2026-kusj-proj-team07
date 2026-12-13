@@ -61,6 +61,14 @@ class ActivityPick(BaseModel):
     reason: Line
 
 
+class PlanStep(BaseModel):
+    activity_id: str
+    keyword: str
+    stay_min: int = Field(strict=True)
+    cost_krw: int = Field(strict=True)
+    mission: Line
+
+
 class ReadingAIResult(BaseModel):
     model_config = ConfigDict(extra="ignore")
     title: Title
@@ -74,6 +82,7 @@ class ReadingAIResult(BaseModel):
     conversation_examples: list[Line] | None = Field(default=None, max_length=3)
     message: Message | None = None
     small_action: Line | None = None
+    plan: list[PlanStep] | None = Field(default=None,min_length=1,max_length=3)
     date_theme: Title | None = None
     course_id: str | None = None
     activity_picks: list[ActivityPick] | None = Field(default=None, max_length=3)
@@ -111,9 +120,24 @@ class GeminiReadingSchema(BaseModel):
     conversation_topics: list[str] | None = None
 
 
+class GeminiPlanStep(BaseModel):
+    activity_id: str
+    keyword: str
+    stay_min: int
+    cost_krw: int
+    mission: str
+
+
+class GeminiDateSchema(GeminiReadingSchema):
+    plan: list[GeminiPlanStep] | None = None
+
+
 for _k in ("reading_love", "reading_comfort", "reading_date"):
     RESULT_MODELS[_k] = ReadingAIResult
     GEMINI_SCHEMAS[_k] = GeminiReadingSchema
+
+
+GEMINI_SCHEMAS["reading_date"] = GeminiDateSchema
 
 
 class ConversationAIResult(BaseModel):

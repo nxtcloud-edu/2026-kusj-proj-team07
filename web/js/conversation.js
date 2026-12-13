@@ -74,6 +74,16 @@ export function conversationPanel(body, { isActive, shuffle }) {
     if (busy || !token || !isActive()) return;
     const message = text.value.trim(), chosenMode = mode.value;
     if (!message || message.length > 500) { errors.replaceChildren(notice("error", "이어갈 이야기를 1~500자로 적어 주세요.")); return; }
+    if (body.date) {
+      const places = [body.date.anchor, ...(body.date.anchor_choices || []),
+        ...[body.date.course, ...(body.date.replacements || [])].flatMap(c => c.steps.map(s => s.place))];
+      if (message.includes("place.map.kakao.com") ||
+          places.some(p => p && p.url?.startsWith("https://place.map.kakao.com/") &&
+            [p.name, p.address].some(v => v && message.includes(v)))) {
+        errors.replaceChildren(notice("error", "검색한 지점명·주소 대신 ‘첫 번째 활동’처럼 일정 순서로 질문해 주세요."));
+        return;
+      }
+    }
     if (chosenMode === "card" && (!selected || !cardsLeft)) { errors.replaceChildren(notice("error", "추가 카드를 선택하거나 대화 방식을 바꿔 주세요.")); return; }
     const payload = { schema_version: "1", conversation_token: token, message, mode: chosenMode };
     if (boundary.value) payload.contact_boundary = boundary.value;

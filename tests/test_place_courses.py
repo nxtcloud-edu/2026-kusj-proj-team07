@@ -19,7 +19,7 @@ def test_guided_one_hour_course(monkeypatch, region, point):
     course = result["date"]["course"]
     assert course["total_duration_min"] <= 60 and course["total_cost_per_person_krw"] == 0
     assert point in course["steps"][0]["place"]["name"]
-    assert point in stub.calls[0].payload["date_candidates"]["courses"][0]["steps"][0]["place_candidate"]
+    assert point not in str(stub.calls[0].payload)
     assert len(result["date"]["picks"]) == 3 and len(course["steps"]) == 1
 
 
@@ -29,12 +29,14 @@ def test_preview_has_gap_without_ai_or_map(monkeypatch):
     req = {"budget_krw": 1000, "time_min": 60, "preferred_activity": "food",
            "mandatory_fields": ["preferred_activity"], "region": "대전역", "use_map": True}
     response = client.post("/api/date/preview", json=req).json()
-    assert response["count"] == 0 and "9,000원" in response["notes"][0]
+    assert response["count"] == 0 and "14,000원" in response["notes"][0]  # 15,000원 상한 적용
+    legacy = client.post("/api/date/preview",json={**req,"use_map":False}).json()
+    assert legacy["count"]==0 and "9,000원" in legacy["notes"][0]
     assert not stub.calls
     assert run_date(**req).json()["error"]["code"] == "NO_MATCH"
 
 
-def test_kakao_candidate_goes_to_ai_without_address(monkeypatch):
+def test_kakao_candidate_stays_outside_ai(monkeypatch):
     stub = use_stub(monkeypatch)
     monkeypatch.setenv("KAKAO_REST_API_KEY", "fake")
     calls = []
@@ -42,14 +44,14 @@ def test_kakao_candidate_goes_to_ai_without_address(monkeypatch):
     def lookup(params, timeout):
         calls.append(params)
         return [{"place_name": "가상역" if len(calls) == 1 else "가상공원",
-                 "address_name": "테스트주소", "id": str(len(calls)), "x": "127", "y": "36"}]
+                 "category_name":"공원", "address_name": "테스트주소", "id": str(len(calls)), "x": "127", "y": "36"}]
 
     monkeypatch.setattr(place_search, "_lookup", lookup)
     result = run_date(region="가상역", use_map=True).json()
     assert calls[1]["radius"] == 700 and len(calls) == 2
     place = result["date"]["course"]["steps"][0]["place"]
     assert place["url"] == "https://place.map.kakao.com/2"
-    assert len(stub.calls) == 1 and "가상공원" in str(stub.calls[0].payload)
+    assert len(stub.calls) == 1 and "가상공원" not in str(stub.calls[0].payload)
     assert "테스트주소" not in str(stub.calls[0].payload)
 
 

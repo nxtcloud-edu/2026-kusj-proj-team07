@@ -48,10 +48,21 @@ def love_guidance(payload):
         example = "보내지 않을 메모: 보고 싶은 마음은 있지만 상대가 정한 경계를 지키겠다. 답을 얻으려 연락하지 않고 오늘의 마음을 돌보겠다."
         question = "경계를 지키면서 오늘 나를 돌보기 위해 누구에게 도움을 요청하거나 어떤 일상을 이어 갈 수 있나요?"
     else:
+        scene = ((sit.get("worry") or "")+(sit.get("question") or "")).replace(" ","")
+        if topic in ("contact","crush") and any(s in scene for s in ("나만먼저","항상내가","저만먼저","답이없","답장이없")):
+            summary = "먼저 연락한 횟수만으로 호감을 알 수는 없어요. 대화를 이어 가는 노력이 양쪽에서 나오는지 살펴보세요."
+            action = "답을 기다리는 중이라면 메시지를 더 보내지 말고, 지난 대화에서 상대도 질문하거나 다음 약속을 제안했는지 돌아보세요."
+            example = "나에게 할 말: 답이 늦은 이유는 아직 몰라. 다음 대화도 내가 책임질 필요는 없어."
+        elif topic=="couple" and any(s in scene for s in ("반복","매번","또싸","자꾸")):
+            summary = "지난 다툼이 다시 시작된 순간을 하나만 골라 보세요. 반복되는 말과 그때 필요했던 도움은 다를 수 있어요."
+            example = "우리 같은 일로 자꾸 부딪히는 것 같아. 다음엔 잠깐 쉬고 다시 이야기할 시간을 같이 정할까?"
+        elif topic in ("contact","crush") and "고백" in scene:
+            summary = "고백의 성공을 예측할 수는 없어요. 상대가 다른 답을 해도 받아들일 수 있는지 먼저 살펴보세요."
+            example = "너를 좋아하는 마음이 생겼어. 바로 답하지 않아도 되고, 같은 마음이 아니어도 존중할게."
         axes = (payload.get("user") or {}).get("axes") or []
         # 현재 요청과 경계를 성향보다 우선하며, 실제 응답에서 확인된 표현 선호만 사용한다.
         expression = next((a for a in axes if a["letter"] in ("D", "G")), None)
-        if expression and topic not in ("breakup", "new"):
+        if expression and topic not in ("breakup", "new") and not example.startswith("나에게") and 2*expression["count"]-expression["of"]>=3:
             action += (" 천천히 표현하는 쪽을 선택했다면 먼저 초안만 쓰고 편할 때 다시 읽어 보세요."
                        if expression["letter"] == "G" else
                        " 먼저 표현하는 쪽을 선택했더라도 보내기 전에 상대가 거절할 여지가 있는 문장인지 확인해 보세요.")
