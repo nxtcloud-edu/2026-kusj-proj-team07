@@ -56,3 +56,40 @@ $env:DISABLE_EXTERNAL_AI="1"; $env:AI_MODE="stub"
 ```
 
 검증 시점: pytest 411 통과, 브라우저 8/8 통과(외부 AI 차단).
+## Gemini Live 실제 연결 진단 (2026-12-13 후속)
+
+### 원인
+
+| 증상 | 원인 | 근거 |
+|---|---|---|
+| Live 연결 HTTP 404 (이전 4회) | **API 버전.** google-genai 3.8.0의 Gemini API 기본 버전이 `v1`(`_api_client.GOOGLE_AI_API_DEFAULT_VERSION`)이라 `...generativelanguage.v1.GenerativeService.BidiGenerateContent`로 접속했다. Live는 `v1beta`에만 있다 | 공식 예제(`aistudio.google.com/docs/live-api/get-started-sdk`)가 `api_version: "v1beta"`를 명시. `v1beta`로 바꾼 뒤 연결 성공 |
+| 모델 목록에 Live 모델 없음(29개) | 같은 원인. `v1` 목록이었다 | `v1beta` 목록은 70개, `bidiGenerateContent` 지원 12개(`models/gemini-4-live` 포함). 프로젝트 접근 권한 문제가 아니었다 |
+| WinError 10054/64, `ConnectionResetError` | **이 PC와 Google 사이의 간헐적인 연결 재설정.** 텍스트·Live 모두 같은 시각대에 발생 | 같은 순간에도 키 없는 요청이나 단독 TLS 연결은 성공하는 경우가 많다. 시스템 프록시는 꺼져 있다(`ProxyEnable=0`, WinHTTP 직접 연결) |
+| 일반 요청 HTTP 503 | 모델 과부하(`UNAVAILABLE`, high demand) | 응답 본문 |
+
+모델 ID(`gemini-4-live`), 키 설정, Vertex 혼동(관련 환경변수 없음), Live 세션 설정은 문제가 아니었다. 앱의 설정은 오프라인 변환으로 정상 setup 메시지가 되는 것을 확인했다.
+
+### 실제 호출 결과 (승인 범위 안)
+
+| 단계 | 결과 |
+|---|---|
+| v1beta 모델 목록 | 성공(SDK 경로는 연결 재설정 2회 뒤, 같은 요청을 urllib로 1회 성공) |
+| 텍스트 → 음성, 같은 세션 2턴 | **성공.** 연결 1.17초, 첫 음성 0.59초·0.53초, 출력 자막 정상 |
+| 합성 한국어 음성 입력(수동 발화 구간) | **성공.** 입력 전사 "안녕하세요. 별 카드의 두 물병은 무슨 뜻인가요?" 정확, 첫 음성 1.91초. 카드 지식 없이 물으니 원전에 없는 "영적인 에너지" 식 일반론이 나왔다(지식 주입이 필요한 근거) |
+| 함수 호출 | **호출 성공**(`highlight_symbol(position=1, symbol_id="jugs")`). 그러나 모델은 함수 호출만 담은 턴을 먼저 끝내고, 함수 응답 뒤 새 턴에서 말한다. 기존 `exchange()`는 첫 `turn_complete`에서 멈춰 실패했을 것 → 수정 |
+| 서비스 통합 1 | 첫 리딩이 fallback(AI 실패) → 당시 정책상 Live 미시작 |
+| 서비스 통합 2 | 첫 리딩 Gemini 성공, Live 연결 단계 실패(원인 미기록) |
+| 서비스 통합 3 | 첫 리딩 `UPSTREAM/NETWORK`, Live `ConnectionResetError`(디버그 로그) |
+
+### 반영한 수정
+
+- `live.py`: `http_options={"api_version": "v1beta"}`(`GEMINI_LIVE_API_VERSION`로 변경 가능). 함수 응답을 보낸 뒤의 빈 `turn_complete`는 건너뛰고 말하는 턴까지 받는다. 연결 수립 중 `ConnectionResetError`·`ConnectionAbortedError`만 1초 뒤 한 번 다시 연결(세션이 열린 뒤나 HTTP 오류는 재시도 없음). `GEMINI_LIVE_DEBUG=1`이면 오류 종류·상태 코드·종료 사유만 표준 오류에 남긴다.
+- 정책(사용자 승인): 첫 리딩이 AI 실패로 fallback이 된 경우에도 Live 허용(같은 검수 지식으로 만든 리딩). stub·규칙 안내·데이트·연락 거절은 계속 제외.
+- 도구: `scripts/live_diagnose.py`(plan/models/text/audio/tools, `--execute` 필요), `scripts/live_e2e.py`(로컬 서버 경유 3턴).
+- 테스트 418 통과, 브라우저 8/8. Live 테스트에 실제 관찰한 함수 호출 순서, v1beta 지정, 재연결 1회 제한, 출처 정책 추가.
+
+### 남은 확인
+
+1. 서비스 경유 Live 3턴(카드 설명 → "이해 안 돼요" → 두 번째 카드)은 네트워크 재설정 때문에 아직 끝까지 확인하지 못했다. 재연결 1회가 들어간 지금 코드로 `scripts/live_e2e.py`를 다시 실행한다.
+2. 사용자 실제 마이크 시험(브라우저, 127.0.0.1).
+3. 연결 재설정이 계속되면 다른 네트워크(휴대폰 테더링 등)에서 같은 진단을 해 보고, 백신·보안 프로그램의 HTTPS 검사나 학교 네트워크 정책을 확인한다.

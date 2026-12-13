@@ -36,7 +36,7 @@ export function conversationPanel(body, { isActive, shuffle, reader, liveEnabled
 
   if (reader && !body.date) {
     reader.attach(liveVoice({
-      enabled: liveEnabled && body.ai_source==="gemini",
+      enabled: liveEnabled && ["gemini","fallback"].includes(body.ai_source),
       focus: f=>reader.highlight(f),
       begin() {
         const guide=reader.focus();

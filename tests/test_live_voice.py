@@ -134,6 +134,8 @@ def multi_turn(monkeypatch, answers):
             self.turn += 1
             if calls:
                 yield types.LiveServerMessage(tool_call={"function_calls": calls})
+                # 실제 gemini-4-live 관찰(2026-12-13): 함수 호출만 담은 턴이 먼저 끝나고, 함수 응답 뒤 새 턴에서 말한다.
+                yield types.LiveServerMessage(server_content={"turn_complete": True})
             yield types.LiveServerMessage(server_content={
                 "input_transcription": {"text": f"질문 {self.turn}"},
                 "output_transcription": {"text": text},
@@ -213,3 +215,72 @@ def test_session_time_limit(monkeypatch):
         assert r["reply"]["answer"] == "첫 답이에요."
         with pytest.raises(WebSocketDisconnect):
             ws.receive_json()
+
+@pytest.mark.parametrize("source,allowed", [("gemini", True), ("fallback", True), ("stub", False), ("rules", False)])
+def test_live_source_policy(monkeypatch, source, allowed):
+    _, first = initial(monkeypatch)
+    state = conversation._open(first["conversation_token"])
+    state["initial_source"] = source
+    guide = conversation.validate_guide({"position": 1, "symbol_id": None}, state, "question")
+    if allowed:
+        assert live.context_for(state, guide)["card"]["card_id"] == state["context"]["cards"][0]["card_id"]
+    else:
+        with pytest.raises(ValueError):
+            live.context_for(state, guide)
+
+def fake_genai(monkeypatch, failures):
+    """연결 수립 단계에서 failures번 재설정 오류를 낸 뒤 성공하는 가짜 SDK."""
+    import google.genai as genai
+    seen = {"connects": 0, "versions": []}
+
+    class Live:
+        def connect(self, model, config):
+            seen["connects"] += 1
+            seen["model"] = model
+
+            class CM:
+                async def __aenter__(self_inner):
+                    if seen["connects"] <= failures:
+                        raise ConnectionResetError(10054, "reset")
+                    return "session"
+
+                async def __aexit__(self_inner, *a):
+                    return False
+            return CM()
+
+    class Aio:
+        live = Live()
+
+        async def aclose(self):
+            pass
+
+    class Client:
+        def __init__(self, api_key, http_options=None):
+            seen["versions"].append((http_options or {}).get("api_version"))
+            self.aio = Aio()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(genai, "Client", Client)
+    monkeypatch.setattr(live, "enabled", lambda: True)
+    monkeypatch.setattr(live, "RECONNECT_DELAY", 0)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-only")
+    return seen
+
+
+@pytest.mark.parametrize("failures,ok", [(0, True), (1, True), (2, False)])
+def test_connect_uses_v1beta_and_reconnects_once_on_reset(monkeypatch, failures, ok):
+    import asyncio
+    seen = fake_genai(monkeypatch, failures)
+
+    async def run():
+        async with live.connect({"a": 1}) as s:
+            return s
+    if ok:
+        assert asyncio.run(run()) == "session"
+    else:
+        with pytest.raises(ConnectionResetError):
+            asyncio.run(run())
+    assert seen["versions"] == ["v1beta"] and seen["model"] == "gemini-4-live"
+    assert seen["connects"] == min(failures + 1, 2)
