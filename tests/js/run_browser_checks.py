@@ -3,6 +3,7 @@ r"""브라우저(헤드리스 Chrome/Edge)에서 ProfileStore 점검과 전체 �
 pytest 수집 대상이 아니다(test_*.py 아님). 로컬 서버만 쓰며 Gemini, AWS, 외부 네트워크를 쓰지 않는다.
     .venv\Scripts\python.exe tests\js\run_browser_checks.py
 """
+import asyncio
 import json
 import os
 import shutil
@@ -22,6 +23,8 @@ sys.path.insert(0, str(ROOT))
 
 # 별도 프로세스로 실행해도 .env의 실제 키를 사용하지 못하게 한다.
 os.environ["DISABLE_EXTERNAL_AI"] = "1"
+os.environ["KAKAO_REST_API_KEY"] = ""
+os.environ["GEMINI_API_KEY"] = ""
 # 새 서비스는 외부 AI 없이 Stub 모드로 점검한다.
 os.environ["AI_MODE"] = "stub"
 from google import genai
@@ -35,6 +38,18 @@ genai.Client = blocked_ai
 
 from service.main import app as service_app  # noqa: E402
 
+from service import place_search
+
+
+def fake_local(params, timeout):
+    if "radius" not in params:
+        return [dict(id="1",x="127",y="37",place_name="가상역")]
+    return [dict(id=str(i),x=str(127+i/1000),y="37",place_name=f"가상커피{i}",category_name="카페",address_name="가상길")
+            for i in (2,3)]
+
+
+place_search._lookup = fake_local
+os.environ["KAKAO_REST_API_KEY"]="browser-fake-only"
 import socket
 
 
@@ -107,7 +122,15 @@ def run_page(browser: str, name: str, page: str, timeout: float = 90) -> dict:
 def main() -> int:
     config = uvicorn.Config(outer, host="127.0.0.1", port=PORT, log_level="warning")
     server = uvicorn.Server(config)
-    thread = threading.Thread(target=server.run, daemon=True)
+    def serve():
+        if sys.platform == "win32":
+            # 테스트 프로세스 종료 시 Proactor의 socket.shutdown 재호출을 피한다.
+            with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
+                runner.run(server.serve())
+        else:
+            server.run()
+
+    thread = threading.Thread(target=serve, daemon=True)
     thread.start()
     end = time.time() + 20
     while not server.started:

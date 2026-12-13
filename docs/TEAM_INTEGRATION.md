@@ -17,7 +17,7 @@ POST /api/reading/guest/date, /api/reading/date, /api/service/date의 기존 req
 - region은 최대 50자 일반 문자입니다. 지역의 존재 여부는 검사하지 않습니다. food는 한식·양식·일식·중식 중 하나입니다. 미선택은 생략하거나 null로 보냅니다.
 - 예산은 1인당 원, 시간은 이동 포함 분입니다. 필수 조건은 자동 완화하지 않습니다. 활동·분위기 일치 후 음식 선택이 있으면 식사 포함 코스를 우선 정렬합니다. 구체 음식은 검색어에만 쓰며 메뉴·위치 일치를 보장하지 않습니다. 카탈로그 조건 안에서 AI가 최종 후보를 선택할 수 있습니다.
 - 지역이나 음식이 있으면 date에 region, food, places_verified=false, search_notice, links가 추가됩니다. 지역이 없으면 links는 빈 객체입니다. google_maps는 지역과 활동, place_search는 지역과 음식, exhibition_search는 전시 선택 시 공식 일정 검색입니다. 서비스는 지도 API를 호출하지 않습니다. 링크를 열 때만 해당 검색어가 검색 서비스로 전달됩니다. 현재 활동은 일반 예시이며 실제 방문 가능 여부나 가격은 확인해야 합니다.
-- 입력 오류는 422와 error.details.fields, 후보 없음은 200과 NO_MATCH입니다. 후보가 없으면 AI를 호출하지 않습니다. 입력 지역·음식 원문은 AI 요청에 직접 넣지 않습니다. 장소 후보 이름에 지역이나 업종이 포함될 수 있습니다.
+- 입력 오류는 422와 error.details.fields, 후보 없음은 200과 NO_MATCH입니다. 후보가 없으면 AI를 호출하지 않습니다. 기존 v1은 지역·음식 원문을 AI에 보내지 않습니다. 동적 리딩은 사용자가 직접 입력한 조건만 전달하고 지도 검색 데이터는 제외합니다.
 
 ## 팀 Lambda와의 경계
 
@@ -40,6 +40,4 @@ POST /api/date/preview에 request 내부 필드만 보내면 count, notes, close
 
 - 별도 키 없이 서울숲 또는 세종호수공원을 입력하고 산책을 선택하면 해당 공원 산책 활동에 두 지점을 표시합니다. 출처는 [서울시 서울숲 안내](https://parks.seoul.go.kr/park/detailView.do?key=2604070019&pIdx=5&tabTarget=2)와 [한국관광공사 세종호수공원 안내](https://access.visitkorea.or.kr/ms/detail.do?cotId=2d6859e7-f89f-4ede-8f9d-4b4cfc81a1ae)입니다. 순서와 시간은 계획 예시입니다. 다른 지역도 단계별 검색 링크를 사용할 수 있습니다.
 - 실시간 검색을 사용하려면 [카카오 로컬 키워드 검색](https://developers.kakao.com/docs/ko/local/dev-guide)을 사용할 수 있는 REST API 키를 통합 작업 폴더의 .env에 KAKAO_REST_API_KEY 항목으로 설정한 뒤 재시작합니다. 키는 브라우저에 제공하지 않습니다. GET /api/service/options의 map_enabled가 true일 때 입력 화면의 선택 항목이 나타납니다.
-- POST /api/reading/date 및 /api/reading/guest/date에서 request.use_map=true이면 지역 검색 첫 결과를 기준으로 반경 700m 내 활동 키워드를 최대 3개 조회합니다. 선택한 기준점과 다른 장소일 수 있으므로 결과의 기준 장소와 주소를 확인하세요. 단순 규칙 API /api/service/date는 검색 링크만 제공합니다.
-- date.map_status는 guide, search_only, matched, empty, unavailable 중 하나입니다. date.course.steps[].place.source는 guide, kakao, search를 구분합니다. 검색 실패 시 예산·시간을 유지한 활동과 링크만 표시합니다. 후보 이름은 기존 date_candidates에만 추가되며 별도 Gemini 생성은 없습니다. 예상 비용과 이동 시간은 카탈로그 값입니다. 실시간 가격·운영 여부·도보 경로는 검증하지 않습니다.
-- 공개 전에는 외부 호출량 제한과 토큰 재사용 방지, 검색 결과의 주소·업종 일치 검증, 모호한 기준점 선택 UX가 필요합니다. AI 실제 응답 및 실시간 검색 결과는 오프라인 모의 검사와 구분합니다.
+- 웹은 request.plan_version="2"로 동적 리딩을 요청합니다. 실제 지도 조회는 use_map=true와 키가 필요합니다. 활동 계획을 만든 뒤에만 지도 검색을 수행하며 조건·후보 선정·데이터 경계는 [추천 및 품질 검증](DYNAMIC_REVIEW.md)에 정리했습니다.

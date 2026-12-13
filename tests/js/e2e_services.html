@@ -224,7 +224,22 @@
     await click("다음: 배열법 보기");
     await waitFor(() => text().includes("더 필요해요"), "빈 결과 사전 안내");
     if (requests.length !== before || doc().querySelector(".course")) fail("불가능한 조건에서 리딩 요청");
-    await click("홈으로");
+    setValue("region", "가상역");
+    setValue("budget_krw", "10000");
+    setSelect("preferred_activity", "cafe");
+    setSelect("goal", "서로 알아가기");
+    setSelect("stage", "첫 데이트");
+    doc().getElementById("use_map").checked = true;
+    await click("다음: 배열법 보기");
+    await drawAndReveal(3);
+    await waitFor(() => text().includes("장소 출처"), "가상 지도 출처");
+    if (!text().includes("서로 알아가기") || !text().includes("첫 데이트")) fail("목적 및 단계 누락");
+    const calls = requests.length;
+    await click("장소 교체");
+    await waitFor(() => text().includes("기존 코스 복원"), "장소 교체");
+    if (requests.length !== calls || courseTotals().some(t => t.min>60 || t.cost>10000)) fail("장소 교체 검증");
+    if (JSON.stringify(localStorage).includes("가상커피") || JSON.stringify(sessionStorage).includes("가상커피")) fail("장소 저장");
+    await click("다른 상담 고르기");
     await waitFor(() => text().includes("나의 연애 타로 홈"), "빈 결과 뒤 홈 복귀");
     // ---- 활동 선호와 심화 프로필 수정이 다음 요청에 반영 ----
     await click("내 프로필 관리");
