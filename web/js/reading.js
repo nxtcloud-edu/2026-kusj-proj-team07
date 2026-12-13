@@ -550,7 +550,8 @@ function showResult(body) {
     parts.push(section("오늘 생각해 볼 관계 메시지", h("p", {}, rd.message)));
     parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
   } else {
-    parts.push(readingCards(body));
+    const boundary = body.kind === "love" && body.ai_source === "rules";
+    if (!boundary) parts.push(readingCards(body));
     if (body.kind === "comfort") {
       if (rd.message) parts.push(section("지금 나에게 필요한 메시지", h("p", { class: "quote" }, rd.message)));
       if (rd.small_action) parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
@@ -561,6 +562,7 @@ function showResult(body) {
       const unsent = rd.conversation_examples.every(t => t.startsWith("보내지 않을 메모:") || t.startsWith("나에게 할 말"));
       parts.push(section(unsent ? "보내지 않고 내 마음 정리하기" : "이렇게 말을 꺼내 볼 수 있어요", h("div", { class: "stack" }, rd.conversation_examples.map((t) => h("p", { class: "example" }, t)))));
     }
+    if (boundary) parts.push(readingCards(body));
     if (body.kind === "date" && body.date?.conversation_topics?.length) parts.push(section("함께 나눌 이야기", list(body.date.conversation_topics)));
     if (!(body.kind === "comfort" && ["listen", "empathy"].includes(R.inputs.comfort?.comfort_style))) parts.push(section("스스로에게 묻기", list(rd.reflection_questions)));
     parts.push(section("종합 리딩", h("p", {}, rd.synthesis)));
