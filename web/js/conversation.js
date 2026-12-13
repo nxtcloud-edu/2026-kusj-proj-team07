@@ -1,8 +1,9 @@
 // 같은 화면에 있는 동안만 대화 유지. 토큰과 고민은 저장소·URL에 기록하지 않는다.
 import { h, notice, postJson, sourceBadge, cardBack, cardImage } from "/js/dom.js";
+import { liveVoice } from "/js/live-voice.js";
 import { cardList } from "/js/data.js";
 
-export function conversationPanel(body, { isActive, shuffle }) {
+export function conversationPanel(body, { isActive, shuffle, reader, liveEnabled }) {
   if (!body.conversation_token || body.daily) return null;
   let token = body.conversation_token, turns = 8, cardsLeft = 2, busy = false, selected = null, deck = null;
   const used = new Set(body.cards.map(c => c.card_id));
@@ -32,6 +33,32 @@ export function conversationPanel(body, { isActive, shuffle }) {
   const opener = h("button", { class: "btn primary", type: "button", onclick: () => {
     inside.hidden = false; opener.hidden = true; text.focus();
   } }, "이 이야기 이어가기");
+
+  if (reader && !body.date) {
+    reader.attach(liveVoice({
+      enabled: liveEnabled && body.ai_source==="gemini",
+      begin() {
+        const guide=reader.focus();
+        if (!guide || busy || !token || boundary.value || !isActive()) return null;
+        busy=controls.disabled=true;
+        reader.waiting(true);
+        return {conversation_token:token,guide};
+      },
+      failed(replacement) {
+        if (replacement) token=replacement;
+        busy=controls.disabled=false;
+        reader.waiting(false);
+      },
+      complete(next,guide) {
+        if (!isActive()) return;
+        busy=controls.disabled=false;
+        reader.waiting(false);
+        if (next.safety || next.ai_source==="rules") return reader.interrupt(next);
+        reader.showChat();
+        record(next,guide,next.message,"voice");
+      }
+    }));
+  }
 
   async function chooseCard() {
     cardSlot.replaceChildren();
@@ -86,21 +113,31 @@ export function conversationPanel(body, { isActive, shuffle }) {
     }
     if (chosenMode === "card" && (!selected || !cardsLeft)) { errors.replaceChildren(notice("error", "추가 카드를 선택하거나 대화 방식을 바꿔 주세요.")); return; }
     const payload = { schema_version: "1", conversation_token: token, message, mode: chosenMode };
+    const guide = reader?.focus();
+    if (guide && chosenMode !== "card") payload.guide = guide;
     if (boundary.value) payload.contact_boundary = boundary.value;
     if (chosenMode === "card") payload.card = { position: 1, card_id: selected.card_id, orientation: selected.orientation };
+    reader?.waiting(true);
     busy = true; controls.disabled = true; send.textContent = "앞선 이야기를 함께 읽고 있어요…";
     errors.replaceChildren();
     let response;
     try { response = await postJson("/api/reading/continue", payload, 45000); }
     catch { response = { ok: false }; }
     if (!isActive()) return;
+    reader?.waiting(false);
     busy = false; controls.disabled = false; send.textContent = "이어서 이야기하기";
     if (!response.ok || !response.body?.success) {
       errors.replaceChildren(notice("error", response.body?.error?.message || "응답을 받지 못했어요. 입력과 카드는 유지했어요. 다시 시도할 수 있어요."));
       return;
     }
-    const next = response.body;
+    record(response.body,guide,message,chosenMode);
+  });
+  function record(next,guide,message,chosenMode) {
     log.append(h("section", { class: "course" }, h("h3", {}, chosenMode === "update" ? "내가 해 본 결과" : "내 이야기"), h("p", {}, message)));
+    if (reader && (next.safety || next.ai_source === "rules")) {
+      reader.interrupt(next);
+      return;
+    }
     if (next.safety) {
       log.append(notice("warn", next.safety.message), ...next.safety.resources.map(r => h("p", {}, `${r.name}: ${r.contact} · ${r.note}`)));
       token = null; controls.disabled = true; count.textContent = "타로 대화를 멈추고 안전한 도움을 먼저 확인해 주세요."; return;
@@ -112,12 +149,14 @@ export function conversationPanel(body, { isActive, shuffle }) {
       h("p", {}, reply.answer), reply.card_insight ? h("p", {}, reply.card_insight) : null,
       reply.action ? h("p", {}, "선택할 수 있는 행동: ", reply.action) : null,
       reply.question ? h("p", {}, "더 살펴볼 점: ", reply.question) : null));
+    reader?.answer(next,guide);
     token = next.conversation_token; turns = next.remaining_turns; cardsLeft = next.remaining_cards;
     if (next.card) { used.add(next.card.card_id); selected = null; deck = null; }
-    text.value = ""; mode.value = "question"; cardSlot.replaceChildren();
+    if (chosenMode !== "voice") { text.value = ""; mode.value = "question"; cardSlot.replaceChildren(); }
     count.textContent = `추가 대화 ${turns}회 · 추가 카드 ${cardsLeft}장 남음`;
     if (!token) { controls.disabled = true; count.textContent += " · 현재 대화가 끝났어요. 아래에서 새 리딩을 시작할 수 있어요."; }
-    else text.focus();
-  });
+    if (guide) log.lastElementChild.scrollIntoView({block:"center"});
+    else if (token) text.focus();
+  }
   return h("section", { class: "sheet conversation", "aria-label": "연속 타로 대화" }, h("h2", {}, "한 번의 답으로 끝내지 않아도 괜찮아요"), opener, inside);
 }

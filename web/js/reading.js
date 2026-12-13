@@ -2,6 +2,7 @@
 // 카드는 브라우저에서 무작위로 섞이고 사용자가 고른다. 서버와 AI는 카드를 고르지 않는다.
 // 고민과 결과는 이 페이지의 메모리에만 두고 저장하지 않는다.
 import { h, render, notice, postJson, loadingPanel, sourceBadge, cardImage, cardBack, sleep } from "/js/dom.js";
+import { readerSession } from "/js/reader.js";
 import { inspect } from "/js/atlas.js";
 import { DailyStore, koreaDate } from "/js/daily_store.js";
 import * as data from "/js/data.js";
@@ -14,7 +15,9 @@ const resultCache = new Map();
 const dailyStore = new DailyStore();
 let epoch = 0;
 let pending = false;
-export function cancelReading() { epoch++; pending = false; R.inputs = {}; resultCache.clear(); }
+let reader;
+function closeReader() { reader?.stop(); reader=null; }
+export function cancelReading() { closeReader(); epoch++; pending = false; R.inputs = {}; resultCache.clear(); }
 
 
 export function setupReading(c) { ctx = c; }
@@ -92,11 +95,14 @@ export async function openReading(kind, errorText) {
   if (profile === undefined) return;
   const token = ++epoch;
   pending = false;
+  closeReader();
+  R.guided = false;
   R.daily = false;
   let opts, acts, spreads, status, topics;
   try { [opts, acts, spreads, status, topics] = await Promise.all([data.serviceOptions(), data.activityOptions(), data.spreads(), data.aiStatus(), data.readingTopics()]); }
   catch (e) { if (token !== epoch) return; render(h("section", { class: "page" }, h("h2", {}, "상담을 준비하지 못했어요"), notice("error", "서버가 켜져 있는지 확인해 주세요."))); return; }
   if (token !== epoch) return;
+  R.live = status?.voice_live === true;
   R.kind = kind;
   R.spread = spreads.spreads[kind];
   const v = (R.inputs[kind] ||= {});
@@ -229,10 +235,16 @@ async function submitIntake(kind, form, opts) {
 
 function spreadIntro() {
   const s = R.spread;
+  const v = R.inputs[R.kind];
+  const mode=h("input",{type:"checkbox",id:"guided-reading",onchange:e=>{ R.guided=e.target.checked; }});
   render(h("section", { class: "page" },
     h("div", { class: "eyebrow" }, `배열법 · 카드 ${s.positions.length}장`),
     h("h1", {}, s.name_ko),
     h("p", {}, s.intro),
+    h("div",{class:"reader-choice"},
+      h("label",{class:"check"},mode,"한 장씩 함께 읽기"),
+      h("p",{},"안녕하세요. "+(v.worry || v.question ? "적어 주신 이야기를 마음에 두고" : "지금 가장 궁금한 장면을 떠올리며")+" 그림을 하나씩 살펴볼까요?"),
+      h("p",{class:"hint"},"선택하면 카드마다 내 생각을 나눌 수 있어요. AI 또는 체험용 해설이며 전문 상담을 대신하지 않아요. 선택하지 않으면 전체 결과를 바로 봐요.")),
     h("ol", { class: "positions" }, s.positions.map((p) => h("li", {}, h("div", {}, h("strong", {}, p.name_ko), h("div", { class: "muted" }, p.role))))),
     notice("info", "78장의 덱을 직접 섞고, 펼쳐진 카드에서 마음이 가는 카드를 골라요. 섞을 때마다 각 카드의 방향(정방향·역방향)도 절반의 확률로 새로 정해져요. 카드는 무작위이며, AI나 서버가 대신 고르지 않아요."),
     h("div", { class: "row" },
@@ -323,7 +335,7 @@ function pickStage() {
   const need = R.spread.positions.length;
   const status = h("p", { class: "muted", role: "status" });
   const slots = h("div", { class: "slots", style: { "--n": String(need) } });
-  const revealBtn = h("button", { class: "btn primary", disabled: "disabled", onclick: () => revealStage() }, "카드 공개하기");
+  const revealBtn = h("button", { class: "btn primary", disabled: "disabled", onclick: () => revealStage() }, R.guided ? "첫 카드 함께 읽기" : "카드 공개하기");
   const one = h("button", {class:"btn", disabled:true, onclick:()=>revealStage(true)}, "한 장씩 뒤집기");
   const range = h("span", {class:"range"});
   const buttons = R.deck.map((c, i) => {
@@ -397,7 +409,7 @@ function pickStage() {
     h("div",{class:"row center rail"},h("button",{class:"btn ghost",onclick:()=>move(-1),"aria-label":"앞쪽 카드"},"←"),range,
       h("button",{class:"btn ghost",onclick:()=>move(1),"aria-label":"뒤쪽 카드"},"→")),
     status, slots,
-    h("div", { class: "row center" }, revealBtn, one,
+    h("div", { class: "row center" }, revealBtn, R.guided ? null : one,
       h("button", { class: "btn ghost", onclick: () => { if (window.confirm("다시 섞으면 지금 고른 카드는 사라지고 새로운 리딩으로 시작해요. 다시 섞을까요?")) { R.picked = []; R.shuffles = 0; R.cut = false; shuffleStage("새로운 리딩으로 다시 섞어요."); } } }, "다시 섞기"))));
   update();
 }
@@ -411,6 +423,7 @@ async function revealStage(manual = false) {
   const token = epoch;
   R.locked = true;
   R.cards = R.picked.map((i, k) => ({ position: k + 1, card_id: R.deck[i].card_id, orientation: R.deck[i].orientation }));
+  if (R.guided && !R.daily) return requestReading();
   const items = R.cards.map((sel, k) => {
     const c = R.deck[R.picked[k]];
     const p = R.spread.positions[k];
@@ -510,7 +523,8 @@ async function requestReading(slot) {
   const key = JSON.stringify(body);
   if (resultCache.has(key)) { showResult(resultCache.get(key)); return; }
   const target = slot || h("div", {});
-  if (!slot) render(h("section", { class: "page" }, h("h1", {}, "리딩을 준비하고 있어요"), target));
+  if (!slot) render(h("section", { class: "page" }, h("h1", {}, "리딩을 준비하고 있어요"), target,
+    R.guided ? h("button",{class:"btn",onclick:()=>{cancelReading();ctx.showHome();}},"상담 종료") : null));
   target.replaceChildren(loadingPanel("카드와 지금의 이야기를 함께 읽고 있어요…"));
   let r;
   pending = true;
@@ -570,16 +584,23 @@ function showResult(body) {
     parts.push(section("다른 시각으로 보기", h("p", {}, rd.perspective)));
     if (rd.connection) parts.push(section("카드 사이의 흐름", h("p", {}, rd.connection)));
   }
-  render(h("section", { class: "page wide result", "data-kind": body.kind },
+  closeReader();
+  if (body.conversation_token && body.ai_source !== "rules" && !body.daily) {
+    reader = readerSession(body, () => { cancelReading(); ctx.showHome(); }, result => { cancelReading(); showSafety(result); });
+  }
+  const chat = conversationPanel(body, { isActive: () => epoch === resultEpoch, shuffle: shuffleInPlace, reader, liveEnabled:R.live });
+  const page = h("section", { class: "page wide result", "data-kind": body.kind },
     h("div", { class: "eyebrow" }, eyebrowText(body.kind, body)),
     h("h1", {}, rd.title),
     sourceBadge(body),
     body.fallback_used ? notice("warn", body.error?.message || "AI 해석을 받지 못해 기본 리딩을 보여 드려요.") : null,
     body.daily ? notice("info", R.dailyNotice) : null,
     body.kind === "date" && body.ai_source !== "gemini" ? null : h("p", { class: "lead" }, rd.summary),
-    h("article", { class: "sheet" }, parts),
-    conversationPanel(body, { isActive: () => epoch === resultEpoch, shuffle: shuffleInPlace }),
-    resultFooter(body)));
+    reader?.reopen,
+    h("article", { class: "sheet" }, reader?.updates, parts),
+    h("div",{class:"reader-chat"},chat),resultFooter(body));
+  if (reader) reader.mount(page,chat,R.guided);
+  else render(page);
 }
 
 function section(title, ...content) {
@@ -750,6 +771,7 @@ function showSafety(body) {
 }
 
 export async function openDaily() {
+  closeReader(); R.guided=false;
   cancelReading();
   const token = epoch;
   render(loadingPanel("오늘의 카드를 준비하고 있어요…"));

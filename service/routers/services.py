@@ -19,7 +19,8 @@ def _respond(result: tuple[int, dict]) -> JSONResponse:
 
 @router.get("/api/service/status")
 def service_status():
-    return factory.status()
+    from service.routers.live import enabled
+    return {**factory.status(), "voice_live": enabled()}
 
 
 @router.get("/api/service/options")

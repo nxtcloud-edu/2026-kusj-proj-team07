@@ -109,3 +109,30 @@ def test_bad_requests_do_not_consume_ai(monkeypatch, change):
     stub, first = initial(monkeypatch)
     assert follow(first["conversation_token"], **change).status_code == 422
     assert len(stub.calls) == 1
+
+
+def test_guided_card_scoped_context_and_next_note(monkeypatch):
+    stub, first = initial(monkeypatch)
+    token = first["conversation_token"]
+    for guide in ({"position": True}, {"position": 4}, {"position": 1, "symbol_id": "chain"},
+                  {"position": 1, "bounds": []}, {"position": 1, "card_id": "spoof"}):
+        assert follow(token, guide=guide).status_code == 422
+    assert len(stub.calls) == 1
+    focus = {"position": 1, "symbol_id": "jugs"}
+    answer = follow(token, guide=focus, message="답장이 늦으면 불안해요.").json()
+    assert answer["success"] and answer["remaining_turns"] == 7
+    assert not answer["reply"]["card_insight"]
+    assert answer["next_card_note"]["card_id"] == first["cards"][1]["card_id"]
+    assert "불안" in answer["next_card_note"]["text"]
+    assert stub.calls[-1].payload["guide"]["card_id"] == first["cards"][0]["card_id"]
+    assert follow(token, guide=focus).status_code == 422
+    last = follow(answer["conversation_token"], guide={"position": 3}).json()
+    assert "next_card_note" not in last
+    assert stub.calls[-1].payload["history"][0]["guide"]["symbol_id"] == "jugs"
+
+
+def test_guided_boundary_overrides_card(monkeypatch):
+    stub, first = initial(monkeypatch)
+    reply = follow(first["conversation_token"], guide={"position": 1}, contact_boundary="no_contact").json()
+    assert reply["ai_source"] == "rules" and "next_card_note" not in reply
+    assert len(stub.calls) == 1

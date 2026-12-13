@@ -57,9 +57,9 @@ function crop(card, size, [x,y,w,hgt]) {
   return box;
 }
 
-export async function inspect(card, reading, selected) {
-  const {dialog,content} = modal("ARCANA   /   "+card.name_ko+"   ·   원본 감상","viewer");
-  content.append("그림을 준비하고 있어요.");
+export async function inspect(card, reading, selected, guide) {
+  const {dialog,content} = guide || modal("ARCANA   /   "+card.name_ko+"   ·   원본 감상","viewer");
+  if (!guide) content.append("그림을 준비하고 있어요.");
   let item;
   try {
     const r=await api("/api/atlas/"+encodeURIComponent(card.card_id));
@@ -68,7 +68,7 @@ export async function inspect(card, reading, selected) {
   } catch {
     item={symbols:[],upright:"해설을 불러오지 못했어요.",reversed:"다시 열어 주세요."};
   }
-  if(!dialog.open) return;
+  if(guide ? !content.isConnected : !dialog.open) return;
   const symbols=item.symbols.filter(s=>s.verified && s.bounds.length);
   const art=h("div",{class:"painting"});
   const img=cardImage(card.image_url,card.name_ko+" 정방향 원본",false,"",false);
@@ -83,8 +83,8 @@ export async function inspect(card, reading, selected) {
   },"atlas-tab");
   let index=-1;
   const counter=h("span",{class:"counter"});
-  const prev=button("이전",()=>step(-1),"atlas-tab");
-  const next=button("다음",()=>step(1),"atlas-tab");
+  const prev=button(guide?"이전 상징":"이전",()=>step(-1),"atlas-tab");
+  const next=button(guide?"다음 상징":"다음",()=>step(1),"atlas-tab");
   function step(n) { show(index<0?(n>0?0:symbols.length-1):(index+n+symbols.length)%symbols.length); }
   function show(i, clean=false) {
     index=i;
@@ -94,6 +94,12 @@ export async function inspect(card, reading, selected) {
     [overlay,tabs].forEach(group=>[...group.children].forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j))));
     focus.replaceChildren();
     const s=symbols[i];
+    guide?.onSymbol(s);
+    if (guide && s) {
+      note.replaceChildren(h("div",{class:"note-head"},
+        h("div",{},h("small",{},"그림 속 단서"),h("h3",{},s.name)),
+        h("div",{class:"crops"},art.classList.contains("missing")?[]:s.bounds.map(b=>crop(card,item.size,b)))));
+    }
     if (!s) {
       note.replaceChildren(h("h3",{},item.core||card.name_ko),
         h("p",{},item.scene || "이 카드는 기본 해설을 제공해요. 그림 위의 상징 위치는 아직 검토 중이에요."));
@@ -104,6 +110,7 @@ export async function inspect(card, reading, selected) {
         focus.append(h("span",{style:{left:pct(x),top:pct(y),width:pct(w),height:pct(hgt)}}));
       }
     }
+    if (guide) return;
     note.replaceChildren(h("div",{class:"note-head"},
         h("div",{},h("small",{},"그림 속 단서  /  "+String(i+1).padStart(2,"0")),h("h3",{},s.name),h("p",{},s.observation)),
         h("div",{class:"crops"},art.classList.contains("missing")?[]:s.bounds.map(b=>crop(card,item.size,b)))),
@@ -149,13 +156,14 @@ export async function inspect(card, reading, selected) {
       link("https://en.wikisource.org/wiki/The_Pictorial_Key_to_the_Tarot/Part_3","전통 점술 목록"),
       h("p",{},"현대적 독법과 관계 질문은 LOVE ARCANA가 구성한 자기성찰용 해석입니다.")):null);
   const pane=h("div",{class:"atlas-copy"},
-    h("small",{},item.arcana ? item.arcana+"  /  "+String(item.number).padStart(2,"0")+"   ·   "+item.keywords.join("   "):"기본 해설"),
-    h("h2",{},card.name_ko," ",h("span",{},card.name_en)),
+    guide?null:h("small",{},item.arcana ? item.arcana+"  /  "+String(item.number).padStart(2,"0")+"   ·   "+item.keywords.join("   "):"기본 해설"),
+    guide?null:h("h2",{},card.name_ko," ",h("span",{},card.name_en)),
     reading?h("p",{class:"reading-tag"},card.position_name+" · 리딩은 "+card.orientation_ko+" / 그림은 정방향"):null,
-    note,tabs,reading?section("이번 리딩",reading.interpretation):null,extra);
+    guide && symbols.length?note:null,guide?.caption,guide?null:note,tabs,reading && !guide?section("이번 리딩",reading.interpretation):null,extra);
   content.replaceChildren(h("div",{class:"atlas-art"},art,nav),pane);
   if(!card.image_url || (img.complete && !img.naturalWidth)) fail();
   show(symbols.findIndex(s=>s.symbol_id===selected));
+  if (guide) return;
   dialog.onkeydown=e=>{
     if(symbols.length && ["ArrowLeft","ArrowRight"].includes(e.key)){
       e.preventDefault(); step(e.key==="ArrowLeft"?-1:1);

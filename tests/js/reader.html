@@ -1,0 +1,102 @@
+<!doctype html><meta charset="utf-8"><title>Guided reading</title>
+<iframe id="f" src="about:blank" style="width:390px;height:900px"></iframe><pre id="result">running</pre>
+<script type="module">
+
+
+const failures = [];
+const assert = (ok, label) => { if (!ok) throw new Error(label); };
+const frame = document.getElementById("f");
+const doc = () => frame.contentDocument;
+const text = () => doc().body.innerText;
+const pause = ms => new Promise(r => setTimeout(r, ms));
+async function wait(fn, label, ms = 15000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if (fn()) return; await pause(40); }
+  throw new Error(label + " | " + text().slice(0, 300));
+}
+async function click(label) {
+  let b;
+  await wait(() => { b = [...doc().querySelectorAll("button,a")].find(x => (x.textContent.includes(label) || x.getAttribute("aria-label")?.includes(label)) && !x.disabled); return b; }, label);
+  b.click();
+}
+let requests = [];
+async function load() {
+  await new Promise(r => { frame.onload = r; frame.src = "/?guest-check=" + Date.now(); });
+  const w = frame.contentWindow;
+  const real = w.fetch.bind(w);
+  w.fetch = (url, options) => { if (options?.method === "POST") requests.push({ url, body: JSON.parse(options.body) }); return real(url, options); };
+  w.addEventListener("error", e => failures.push("브라우저 오류: " + e.message));
+  w.addEventListener("unhandledrejection", e => failures.push("비동기 오류: " + String(e.reason)));
+}
+function set(id, value) { const e = doc().getElementById(id); e.value = value; e.dispatchEvent(new Event("change", { bubbles: true })); }
+function noOverflow(label) { assert(doc().documentElement.scrollWidth <= frame.clientWidth + 2, label + " 가로 넘침"); }
+try {
+  await load();
+  const w=frame.contentWindow;
+  const q=sel=>doc().querySelector(sel);
+  let spoken=null, paused=false, calls=0, local=true;
+  Object.defineProperty(w,"speechSynthesis",{value:{
+    getVoices:()=>[{lang:"ko-KR",voiceURI:"ko",name:"시험",localService:local}],
+    speak:u=>{spoken=u;calls++}, cancel:()=>{spoken=null}, pause:()=>{paused=true}, resume:()=>{paused=false}
+  }});
+  Object.defineProperty(w,"SpeechSynthesisUtterance",{value:class {constructor(t){this.text=t}}});
+  const real=w.fetch;
+  w.fetch=(url,opts)=>{
+    if (url==="/api/reading/guest/love") {
+      const body=JSON.parse(opts.body);
+      // 이 테스트에서만 카드가 정해진 응답을 사용한다.
+      const ids=["major_17_the_star","major_06_the_lovers","major_19_the_sun"];
+      body.cards.forEach((c,i)=>{c.card_id="card:"+ids[i];c.orientation="upright";});
+      opts={...opts,body:JSON.stringify(body)};
+    }
+    return real(url,opts);
+  };
+  await click("바로 타로 보기");
+  await click("사랑과 관계");
+  await wait(()=>q("#topic_id"),"입력");
+  set("relationship_status","썸");set("emotion","불안");
+  await click("다음: 배열법 보기");
+  await wait(()=>q("#guided-reading"),"상담 선택");
+  q("#guided-reading").click();
+  await click("바로 섞고 고르기");
+  await wait(()=>q(".track .pick"),"카드");
+  [...doc().querySelectorAll(".track .pick")].slice(0,3).forEach(b=>b.click());
+  await click("첫 카드 함께 읽기");
+  await wait(()=>q(".pin"),"마커");
+  const pin=()=>q('.pin[aria-pressed="true"]')?.dataset.symbol;
+  assert(pin()==="light" && !q(".reading-card") && !calls,"첫 해설과 미공개");
+  noOverflow("첫 화면");
+  await click("해설 듣기");
+  assert(spoken.text.includes(q(".reader-line").textContent),"음성 자막");
+  await click("일시정지"); assert(paused,"일시정지");
+  await click("계속 듣기");assert(!paused,"재개");
+  await click("다음 상징");
+  assert(!spoken && pin()==="jugs" && doc().querySelectorAll(".loupe img").length===2,"상징 전환");
+  await click("해설 듣기");
+  [...doc().querySelectorAll(".reader-audio button")].find(b=>b.textContent==="정지").click();assert(!spoken,"정지");
+  assert(requests.length===1,"탐색으로 생성 요청 증가");
+  await click("내 생각 나누기");set("followup-message","기다리기 불안해요.");
+  await click("이어서 이야기하기");
+  await wait(()=>text().includes("추가 대화 7회"),"대화");
+  assert(requests.at(-1).body.guide.symbol_id==="jugs","그림 맥락");
+  await click("다음 카드 공개");
+  await wait(()=>q(".bridge")?.textContent.includes("불안"),"응답 반영");
+  await click("해설 듣기");
+  await click("전체 결과 보기");
+  assert(!spoken && doc().querySelectorAll(".reading-card").length===3,"전체 전환");
+  assert(text().includes("추가 대화 7회"),"토큰 유지");
+  local=false;
+  await click("한 장씩 함께 읽기");
+  await wait(()=>q(".pin"),"복원");
+  assert(q(".reader-audio .row").hidden && text().includes("글로 안내"),"원격 음성 차단");
+  local=true;
+  await click("이전 카드");
+  await click("해설 듣기");
+  assert(spoken,"다시 듣기");
+  await click("상담 종료");
+  assert(!spoken && requests.length===2,"종료 정리");
+} catch (e) { failures.push(e.stack || String(e)); }
+const report = { name: "reader", ok: !failures.length, failures };
+document.getElementById("result").textContent = JSON.stringify(report);
+await fetch("/__report__/reader", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) });
+</script>
