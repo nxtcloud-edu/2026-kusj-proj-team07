@@ -1,0 +1,17 @@
+{
+  "relationship_statuses": ["싱글", "짝사랑", "썸", "연애 중", "이별 후"],
+  "emotions": ["불안", "설렘", "서운함", "외로움", "지침", "기쁨", "혼란", "기타"],
+  "companions": [
+    {"id": "lover", "name_ko": "연인"},
+    {"id": "crush", "name_ko": "썸 상대"},
+    {"id": "friend", "name_ko": "친구"}
+  ],
+  "moods": [
+    {"id": "calm", "name_ko": "잔잔한"},
+    {"id": "lively", "name_ko": "활기찬"},
+    {"id": "romantic", "name_ko": "로맨틱한"},
+    {"id": "cozy", "name_ko": "아늑한"}
+  ],
+  "time_options_min": [60, 90, 120, 180, 240, 360],
+  "worry_max_length": 500
+}

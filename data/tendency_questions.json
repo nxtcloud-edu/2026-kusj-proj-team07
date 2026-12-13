@@ -1,0 +1,42 @@
+{
+  "test_version": "tt-1.0.0",
+  "title": "나의 연애 성향 테스트",
+  "note": "연애 경험이 없어도 '만약 ~라면'을 떠올리며 답할 수 있게 만든 15문항입니다. 재미와 자기 탐색을 위한 콘텐츠이며 심리학적으로 검증된 검사가 아닙니다.",
+  "axes": {
+    "E": {"name_ko": "감정 표현", "directions": {"D": "먼저 표현함", "G": "천천히 표현함"}},
+    "R": {"name_ko": "관계 시간", "directions": {"T": "함께 보냄", "I": "각자 시간"}},
+    "X": {"name_ko": "경험 선호", "directions": {"N": "새로운 경험", "C": "익숙한 편안함"}}
+  },
+  "questions": [
+    {"id": "q01", "axis": "E", "text_ko": "마음에 드는 사람이 생겼다면, 나는 어떻게 할까요?",
+     "options": {"a": {"direction": "D", "text_ko": "먼저 말을 걸고 호감을 표현한다"}, "b": {"direction": "G", "text_ko": "자연스럽게 친해질 때까지 천천히 기다린다"}}},
+    {"id": "q02", "axis": "E", "text_ko": "가까운 친구에게 서운한 일이 생겼을 때 나는?",
+     "options": {"a": {"direction": "G", "text_ko": "생각을 정리한 뒤 시간이 지나서 이야기한다"}, "b": {"direction": "D", "text_ko": "그 자리에서 솔직하게 서운하다고 말한다"}}},
+    {"id": "q03", "axis": "E", "text_ko": "누군가에게 고마운 마음을 전할 때 나는?",
+     "options": {"a": {"direction": "D", "text_ko": "바로 말이나 메시지로 크게 표현한다"}, "b": {"direction": "G", "text_ko": "나중에 조용히 행동으로 챙겨 준다"}}},
+    {"id": "q04", "axis": "E", "text_ko": "기분이 안 좋은 날, 가까운 사람에게 나는?",
+     "options": {"a": {"direction": "G", "text_ko": "혼자 정리하고 나서 이야기한다"}, "b": {"direction": "D", "text_ko": "힘들다고 바로 털어놓는다"}}},
+    {"id": "q05", "axis": "E", "text_ko": "조별 과제에서 좋은 아이디어가 떠올랐을 때 나는?",
+     "options": {"a": {"direction": "D", "text_ko": "생각나는 즉시 팀원들에게 공유한다"}, "b": {"direction": "G", "text_ko": "충분히 다듬은 뒤에 이야기한다"}}},
+    {"id": "q06", "axis": "R", "text_ko": "아무 일정이 없는 주말, 좋아하는 사람이 있다면 이상적인 하루는?",
+     "options": {"a": {"direction": "T", "text_ko": "가능한 한 오래 함께 시간을 보낸다"}, "b": {"direction": "I", "text_ko": "각자 하고 싶은 일을 하고 저녁에 잠깐 만난다"}}},
+    {"id": "q07", "axis": "R", "text_ko": "친한 친구와 지내는 방식으로 더 편한 것은?",
+     "options": {"a": {"direction": "I", "text_ko": "가끔 만나도 편하게 이어지는 사이"}, "b": {"direction": "T", "text_ko": "자주 연락하고 자주 만나는 사이"}}},
+    {"id": "q08", "axis": "R", "text_ko": "시험 기간에 함께 공부할 사람이 있다면?",
+     "options": {"a": {"direction": "T", "text_ko": "같이 도서관에 가서 대부분의 시간을 함께 보낸다"}, "b": {"direction": "I", "text_ko": "각자 공부하고 쉬는 시간에만 만난다"}}},
+    {"id": "q09", "axis": "R", "text_ko": "혼자만의 시간에 대한 나의 생각은?",
+     "options": {"a": {"direction": "I", "text_ko": "충전을 위해 혼자 있는 시간이 꼭 필요하다"}, "b": {"direction": "T", "text_ko": "혼자보다 누군가와 함께 있을 때 더 편하다"}}},
+    {"id": "q10", "axis": "R", "text_ko": "소중한 사람과 여행을 간다면?",
+     "options": {"a": {"direction": "T", "text_ko": "모든 일정을 함께하고 싶다"}, "b": {"direction": "I", "text_ko": "중간중간 각자 자유 시간도 갖고 싶다"}}},
+    {"id": "q11", "axis": "X", "text_ko": "처음 가 보는 동네에서 약속이 생겼다면?",
+     "options": {"a": {"direction": "N", "text_ko": "처음 보는 가게를 찾아가 보는 게 설렌다"}, "b": {"direction": "C", "text_ko": "검색해서 후기가 확실한 곳으로 간다"}}},
+    {"id": "q12", "axis": "X", "text_ko": "방학이나 휴일을 보내는 방식은?",
+     "options": {"a": {"direction": "C", "text_ko": "익숙한 루틴 속에서 여유롭게 쉰다"}, "b": {"direction": "N", "text_ko": "해 보지 않은 활동에 도전해 본다"}}},
+    {"id": "q13", "axis": "X", "text_ko": "식당에서 메뉴를 고를 때 나는?",
+     "options": {"a": {"direction": "C", "text_ko": "늘 먹던 메뉴가 가장 안심된다"}, "b": {"direction": "N", "text_ko": "처음 보는 메뉴에 끌린다"}}},
+    {"id": "q14", "axis": "X", "text_ko": "동아리나 모임에서 처음 보는 사람들과 어울릴 기회가 생기면?",
+     "options": {"a": {"direction": "N", "text_ko": "재미있겠다고 생각하며 바로 참여한다"}, "b": {"direction": "C", "text_ko": "아는 사람들과 함께 있는 편이 더 좋다"}}},
+    {"id": "q15", "axis": "X", "text_ko": "내가 좋아하는 하루의 모습은?",
+     "options": {"a": {"direction": "N", "text_ko": "즉흥적으로 계획이 바뀌는 하루"}, "b": {"direction": "C", "text_ko": "계획한 대로 편안하게 흘러가는 하루"}}}
+  ]
+}

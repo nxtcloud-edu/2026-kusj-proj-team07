@@ -1,0 +1,122 @@
+r"""브라우저(헤드리스 Chrome/Edge)에서 ProfileStore 점검과 전체 사용자 흐름 점검을 실행한다.
+
+pytest 수집 대상이 아니다(test_*.py 아님). 로컬 서버만 쓰며 Gemini, AWS, 외부 네트워크를 쓰지 않는다.
+    .venv\Scripts\python.exe tests\js\run_browser_checks.py
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+import uvicorn
+from fastapi import FastAPI, Request
+from fastapi.staticfiles import StaticFiles
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(ROOT))
+
+# 별도 프로세스로 실행해도 .env의 실제 키를 사용하지 못하게 한다.
+os.environ["DISABLE_EXTERNAL_AI"] = "1"
+# 새 서비스는 외부 AI 없이 Stub 모드로 점검한다.
+os.environ["AI_MODE"] = "stub"
+from google import genai
+
+
+def blocked_ai(*args, **kwargs):
+    raise AssertionError("브라우저 검사에서 실제 Gemini 호출은 금지됩니다.")
+
+
+genai.Client = blocked_ai
+
+from service.main import app as service_app  # noqa: E402
+
+import socket
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+PORT = _free_port()
+REPORTS: dict[str, dict] = {}
+
+outer = FastAPI()
+
+
+@outer.post("/__report__/{name}")
+async def report(name: str, request: Request):
+    REPORTS[name] = await request.json()
+    return {"ok": True}
+
+
+outer.mount("/__tests__", StaticFiles(directory=ROOT / "tests" / "js"), name="tests")
+outer.mount("/", service_app)
+
+BROWSERS = [
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+]
+
+
+def find_browser() -> str:
+    for b in BROWSERS:
+        if Path(b).exists():
+            return b
+    found = shutil.which("chrome") or shutil.which("msedge")
+    if not found:
+        raise SystemExit("헤드리스로 실행할 Chrome 또는 Edge를 찾지 못했어요.")
+    return found
+
+
+def run_page(browser: str, name: str, page: str, timeout: float = 90) -> dict:
+    profile_dir = tempfile.mkdtemp(prefix="tarot-browser-")
+    proc = subprocess.Popen(
+        [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-background-networking",
+         f"--user-data-dir={profile_dir}", f"http://127.0.0.1:{PORT}/__tests__/{page}"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    try:
+        end = time.time() + timeout
+        while time.time() < end and name not in REPORTS:
+            time.sleep(0.3)
+    finally:
+        proc.kill()
+        proc.wait(timeout=10)
+        shutil.rmtree(profile_dir, ignore_errors=True)
+    return REPORTS.get(name, {"name": name, "ok": False, "failures": ["보고를 받지 못했어요(시간 초과)"]})
+
+
+def main() -> int:
+    config = uvicorn.Config(outer, host="127.0.0.1", port=PORT, log_level="warning")
+    server = uvicorn.Server(config)
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    end = time.time() + 20
+    while not server.started:
+        if not thread.is_alive() or time.time() > end:
+            print("서버를 시작하지 못했어요.")
+            return 2
+        time.sleep(0.1)
+    browser = find_browser()
+    results = [
+        run_page(browser, "profile_store", "profile_store.test.html"),
+        run_page(browser, "e2e", "e2e.html"),
+        run_page(browser, "services", "e2e_services.html", timeout=240),
+        run_page(browser, "guest", "e2e_guest.html", timeout=180),
+    ]
+    server.should_exit = True
+    thread.join(timeout=5)
+    for r in results:
+        print(("통과" if r["ok"] else "실패"), r["name"], json.dumps(r["failures"], ensure_ascii=False))
+    return 0 if all(r["ok"] for r in results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

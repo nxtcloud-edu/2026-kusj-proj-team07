@@ -10,3 +10,6 @@ __pycache__/
 !.env.example
 __pycache__/
 *.pyc
+
+.hypothesis/
+.pytest_cache/

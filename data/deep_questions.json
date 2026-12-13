@@ -1,0 +1,204 @@
+{
+ "version": "rp-1.0.0",
+ "title": "조금 더 깊은 관계 프로필",
+ "note": "선택 사항이에요. 답한 내용은 상담에서 나에게 맞는 대화 방법과 위로를 고르는 데에만 쓰이고, 기본 캐릭터는 바뀌지 않아요. 진단이 아니라 내가 직접 알려 주는 선호예요.",
+ "areas": {
+  "conflict": "갈등 대응",
+  "needs": "정서적 욕구",
+  "values": "관계 가치관"
+ },
+ "questions": [
+  {
+   "id": "d1",
+   "area": "conflict",
+   "purpose": "의견 충돌 시 선호하는 대응",
+   "text_ko": "의견이 부딪혔을 때 나에게 더 편한 방식은?",
+   "options": [
+    {
+     "id": "talk_now",
+     "text_ko": "바로 이야기해서 그 자리에서 풀고 싶어요"
+    },
+    {
+     "id": "cool_down",
+     "text_ko": "잠시 시간을 두고 마음을 정리한 뒤 이야기하고 싶어요"
+    },
+    {
+     "id": "compromise",
+     "text_ko": "서로 한발씩 물러나 타협점을 찾고 싶어요"
+    },
+    {
+     "id": "let_pass",
+     "text_ko": "크지 않은 일이라면 넘어가는 편이 편해요"
+    },
+    {
+     "id": "depends",
+     "text_ko": "상황에 따라 달라요"
+    },
+    {
+     "id": "unsure",
+     "text_ko": "잘 모르겠어요"
+    }
+   ]
+  },
+  {
+   "id": "d2",
+   "area": "conflict",
+   "purpose": "갈등 후 대화를 다시 여는 방식",
+   "text_ko": "다툰 뒤 다시 가까워질 때 나는?",
+   "options": [
+    {
+     "id": "reach_first",
+     "text_ko": "내가 먼저 연락해 분위기를 풀어요"
+    },
+    {
+     "id": "wait_signal",
+     "text_ko": "상대가 먼저 다가와 주면 마음이 편해요"
+    },
+    {
+     "id": "small_gesture",
+     "text_ko": "말보다 작은 행동으로 화해 신호를 보내요"
+    },
+    {
+     "id": "clear_talk",
+     "text_ko": "무엇이 문제였는지 차분히 정리하는 대화가 필요해요"
+    },
+    {
+     "id": "depends",
+     "text_ko": "상황에 따라 달라요"
+    },
+    {
+     "id": "unsure",
+     "text_ko": "잘 모르겠어요"
+    }
+   ]
+  },
+  {
+   "id": "d3",
+   "area": "needs",
+   "purpose": "힘들 때 받고 싶은 위로의 형태",
+   "text_ko": "힘들 때 가장 받고 싶은 건 무엇인가요?",
+   "options": [
+    {
+     "id": "listen",
+     "text_ko": "판단하지 않고 내 이야기를 들어 주는 것"
+    },
+    {
+     "id": "empathy",
+     "text_ko": "따뜻한 말과 감정적인 공감"
+    },
+    {
+     "id": "solution",
+     "text_ko": "현실적으로 해결할 수 있는 방법"
+    },
+    {
+     "id": "space",
+     "text_ko": "부담 없이 혼자 쉴 수 있는 시간"
+    },
+    {
+     "id": "depends",
+     "text_ko": "상황에 따라 달라요"
+    },
+    {
+     "id": "unsure",
+     "text_ko": "잘 모르겠어요"
+    }
+   ]
+  },
+  {
+   "id": "d4",
+   "area": "needs",
+   "purpose": "정서적 안정감을 느끼는 방식",
+   "text_ko": "관계에서 가장 안심이 되는 순간은?",
+   "options": [
+    {
+     "id": "consistency",
+     "text_ko": "약속과 연락이 꾸준할 때"
+    },
+    {
+     "id": "words",
+     "text_ko": "마음을 말로 확인할 때"
+    },
+    {
+     "id": "together",
+     "text_ko": "함께 시간을 보낼 때"
+    },
+    {
+     "id": "respect",
+     "text_ko": "내 시간과 선택이 존중받을 때"
+    },
+    {
+     "id": "depends",
+     "text_ko": "상황에 따라 달라요"
+    },
+    {
+     "id": "unsure",
+     "text_ko": "잘 모르겠어요"
+    }
+   ]
+  },
+  {
+   "id": "d5",
+   "area": "values",
+   "purpose": "관계에서 중요하게 여기는 가치",
+   "text_ko": "관계에서 가장 중요하다고 생각하는 것은?",
+   "options": [
+    {
+     "id": "honesty",
+     "text_ko": "솔직함과 신뢰"
+    },
+    {
+     "id": "care",
+     "text_ko": "배려와 다정함"
+    },
+    {
+     "id": "growth",
+     "text_ko": "서로를 성장하게 하는 것"
+    },
+    {
+     "id": "fun",
+     "text_ko": "함께 있으면 즐거운 것"
+    },
+    {
+     "id": "freedom",
+     "text_ko": "서로의 자유를 지켜 주는 것"
+    },
+    {
+     "id": "unsure",
+     "text_ko": "잘 모르겠어요"
+    }
+   ]
+  },
+  {
+   "id": "d6",
+   "area": "values",
+   "purpose": "관계를 유지하고 발전시키는 요소",
+   "text_ko": "관계를 오래 잘 이어 가려면 무엇이 가장 필요할까요?",
+   "options": [
+    {
+     "id": "talk",
+     "text_ko": "자주 대화하며 생각을 나누는 것"
+    },
+    {
+     "id": "rituals",
+     "text_ko": "둘만의 작은 습관과 추억"
+    },
+    {
+     "id": "balance",
+     "text_ko": "각자의 생활과 관계 사이의 균형"
+    },
+    {
+     "id": "effort",
+     "text_ko": "서로 노력하는 모습을 보여 주는 것"
+    },
+    {
+     "id": "depends",
+     "text_ko": "상황에 따라 달라요"
+    },
+    {
+     "id": "unsure",
+     "text_ko": "잘 모르겠어요"
+    }
+   ]
+  }
+ ]
+}

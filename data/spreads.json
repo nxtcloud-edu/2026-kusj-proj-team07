@@ -1,0 +1,18 @@
+{
+ "version": "sp-1.0.0",
+ "spreads": {
+  "love": {"id": "love_three", "kind": "love", "name_ko": "사랑과 관계", "intro": "지금의 관계를 세 자리에 나누어 살펴봐요. 카드는 미래를 정하지 않고, 내가 볼 수 있는 관점을 넓혀 줘요.",
+   "positions": [
+    {"position": 1, "key": "current", "name_ko": "현재 관계와 나의 마음", "role": "지금 이 관계에서 내 마음이 어디에 머물러 있는지 비춰 보는 자리"},
+    {"position": 2, "key": "challenge", "name_ko": "마주하고 있는 어려움", "role": "지금 부딪히고 있거나 마음에 걸리는 지점을 살펴보는 자리"},
+    {"position": 3, "key": "direction", "name_ko": "앞으로 나아갈 방향", "role": "내가 선택할 수 있는 다음 한 걸음을 떠올려 보는 자리"}]},
+  "comfort": {"id": "comfort_one", "kind": "comfort", "name_ko": "마음의 위로", "intro": "지금의 마음을 떠올리며 카드 한 장을 골라 주세요. 그 카드가 오늘 나에게 건네는 메시지를 함께 읽어 봐요.",
+   "positions": [
+    {"position": 1, "key": "message", "name_ko": "지금 나에게 필요한 메시지", "role": "오늘의 감정 곁에 놓아둘 메시지를 찾는 자리"}]},
+  "date": {"id": "date_three", "kind": "date", "name_ko": "우리의 데이트", "intro": "세 장의 카드로 하루의 흐름을 그려 봐요. 카드의 분위기를 실제로 즐길 수 있는 활동과 이어 드려요.",
+   "positions": [
+    {"position": 1, "key": "mood", "name_ko": "오늘의 분위기", "role": "데이트 전체의 분위기와 마음가짐을 정하는 자리"},
+    {"position": 2, "key": "experience", "name_ko": "함께 경험하면 좋을 활동", "role": "둘이 함께 해 보면 좋을 경험을 고르는 자리"},
+    {"position": 3, "key": "closing", "name_ko": "하루를 마무리하는 방법", "role": "하루를 어떻게 정리하고 기억할지 떠올리는 자리"}]}
+ }
+}
