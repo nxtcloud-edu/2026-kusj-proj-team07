@@ -1,0 +1,59 @@
+:root { --foil:#ebcc91; --wine:#7f414d; --metal:1px solid #d2af714a; --quick:220ms; --slow:760ms; --lift:0 18px 28px #03061091 }
+body {background:radial-gradient(ellipse at 68% 18%,#242d41,transparent 52%),#0d111d;word-break:keep-all;overflow-wrap:anywhere}
+.site-header {border-bottom:var(--metal)}
+.brand {font-family:Georgia,serif}
+.hero {padding:62px 0;gap:20px}
+.hero h1 {font-size:clamp(36px,4.4vw,60px);line-height:1.35;letter-spacing:-.04em}
+.hero .lead {max-width:420px;line-height:1.9}
+.hero-fan {height:420px;display:grid;place-items:center;isolation:isolate}
+.hero-fan::before,.deck-stage::before {content:"";position:absolute;width:min(98%,422px);aspect-ratio:1;border-radius:50%;border:var(--metal);outline:1px dashed #d2af7150;outline-offset:10px;background:radial-gradient(closest-side,#af835441,transparent),repeating-conic-gradient(#d2af7140 0deg .24deg,transparent .24deg 5deg);mask:radial-gradient(closest-side,transparent 86%,black 87%);pointer-events:none}
+.hero-fan img {width:min(38%,184px);height:auto;top:15%;box-shadow:var(--lift);border:2px solid var(--foil)}
+.hero-fan img:nth-child(1){transform:translate(-115%,5%) rotate(-16deg)}
+.hero-fan img:nth-child(3){transform:translate(15%,5%) rotate(16deg)}
+.btn.primary {background:linear-gradient(120deg,#eed5a0,#d0ad70);color:#221923}
+.card-back-face {background:#131c32 url(/img/atelier.svg) center/100% 100%;border:1px solid #d3b27b;padding:0;box-shadow:0 3px 7px #0007}
+.deck-stage {position:relative;display:flex;align-items:center;justify-content:center;gap:clamp(8px,3vw,32px);min-height:338px;background:radial-gradient(ellipse,#64384861,transparent 68%);overflow:hidden}
+.deck-stage::before {width:300px}
+.deck {width:clamp(112px,30vw,164px);box-shadow:var(--lift);transform:rotate(-5deg)}
+.deck .card-back-face,.cut-option .card-back-face {box-shadow:1px 1px #f4e3be,2px 2px #655339,3px 3px #d1bd98,4px 4px #716654,5px 5px #c8b686,6px 7px #655339, var(--lift)}
+.deck.shuffling .card-back-face:nth-child(n) {animation:weave var(--slow) var(--ease);--dir:1}
+.deck.shuffling .card-back-face:nth-child(even){--dir:-1}
+.deck.shuffling .card-back-face:nth-child(n+3){animation-delay:30ms}
+@keyframes weave {30%{transform:translateX(calc(var(--dir)*62%)) rotate(calc(var(--dir)*9deg))}58%{transform:translate(calc(var(--dir)*27%),calc(var(--dir)*-10%))}78%{transform:translateX(calc(var(--dir)*-8%))}}
+.cut-option {width:min(26%,128px);position:relative;background:none;border:0;color:var(--foil);cursor:pointer;padding:0;transition:transform var(--quick)}
+.cut-option:hover {transform:translateY(-12px)}
+.cut-option .card-back-face {aspect-ratio:var(--card-ratio);height:auto;margin-bottom:16px}
+.picking, .page:has(.deck-stage),.page:has(.spread-row){text-align:center}
+.picking .track {background:radial-gradient(ellipse,#68394966,transparent 73%);padding:48px 14px 26px}
+.picking .track .pick {width:106px;margin-right:-58px;transform:translateY(var(--arc,0)) rotate(var(--tilt,0deg));scroll-snap-align:none}
+.picking .track .pick:last-child {margin-right:0}
+.picking .track .pick:is(:hover,:focus-visible,.picked){transform:translateY(-22px);z-index:1}
+.picking .track .pick.picked {opacity:.55;z-index:auto}
+@media(hover:none){.picking .track .pick:hover{z-index:auto}}
+.rail {color:var(--foil);font-variant-numeric:tabular-nums}
+.rail .btn {font-size:22px}
+.picking .slots {max-width:680px;margin:14px auto;gap:10px}
+.picking .slot {padding:10px 4px;min-height:146px;min-width:0}
+.slot.filled {background:#192238}
+.flip-inner {transition-duration:620ms}
+.flipped .front {filter:drop-shadow(0 0 14px #e6bc6c42)}
+@media(max-width:800px){
+.hero {grid-template-columns:1fr;padding:20px 0}
+.hero-fan {height:min(64vw,310px);order:-1}
+.hero-fan::before {width:min(63vw,304px)}
+.hero-fan img{width:min(30vw,136px);top:13%}
+.site-header {gap:6px;padding:12px}
+.brand {font-size:14px;letter-spacing:.12em}
+.nav {gap:0}
+.nav button {padding:8px;font-size:13px;min-height:44px}
+.picking .track .pick {width:88px;margin-right:-42px}
+.picking .slot {font-size:12px}
+.picking .track {padding:34px 12px 14px}
+.picking .row {margin-top:6px}
+.picking .rail + p {margin:4px}
+.picking h1 {font-size:22px}
+.picking .muted {font-size:14px}
+.deck-stage {min-height:276px}
+.spread-row {gap:8px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}}

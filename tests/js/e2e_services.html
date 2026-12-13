@@ -47,7 +47,7 @@
     if (!button("카드 펼치기").disabled) fail("섞기 전에 카드 펼치기가 가능함");
     await click("카드 섞기");
     await waitFor(() => text().includes("1번 섞었어요"), "섞기 횟수");
-    if (cut) { await click("덱 나누기"); await waitFor(() => text().includes("덱을 나눴어요"), "덱 나누기"); }
+    if (cut) { await click("덱 나누기"); await click("27번째부터"); await waitFor(() => text().includes("덱을 나눴어요"), "덱 나누기"); }
     await click("카드 펼치기");
     await waitFor(() => doc().querySelectorAll(".track .pick").length === 78, "78장 펼치기");
     if (!button("카드 공개하기").disabled) fail("고르기 전에 공개가 가능함");
@@ -108,7 +108,7 @@
     await click("다시 섞기");
     await waitFor(() => text().includes("새로운 리딩으로 다시 섞어요"), "다시 섞기 안내");
     await click("카드 섞기");
-    await click("덱 나누기");
+    await click("덱 나누기"); await click("27번째부터");
     await waitFor(() => text().includes("덱을 나눴어요"), "덱 나누기");
     await click("카드 펼치기");
     await waitFor(() => doc().querySelectorAll(".track .pick").length === 78, "다시 펼친 78장");

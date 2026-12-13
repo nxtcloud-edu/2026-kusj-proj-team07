@@ -259,35 +259,59 @@ function randomizeDeck() {
   R.shuffles += 1;
 }
 
+export function cutDeck(deck, k) {
+  return deck.slice(k).concat(deck.slice(0,k));
+}
+
 function shuffleStage(message) {
   const deck = h("div", { class: "deck", "aria-hidden": "true" }, Array.from({ length: 6 }, () => cardBack()));
   const count = h("p", { class: "muted center", role: "status" }, R.shuffles ? `${R.shuffles}번 섞었어요${R.cut ? " · 덱을 나눴어요" : ""}` : "아직 섞지 않았어요");
   const spreadBtn = h("button", { class: "btn primary", disabled: R.shuffles ? false : "disabled", onclick: () => pickStage() }, "카드 펼치기");
   const cutBtn = h("button", { class: "btn", disabled: R.shuffles ? false : "disabled" }, "덱 나누기");
-  const doShuffle = async () => {
+  const table = h("div", { class:"deck-stage" }, deck);
+  const mix = h("button", { class:"btn", onclick: shuffle }, "카드 섞기");
+  let busy = false;
+  async function shuffle() {
+    if (busy) return;
+    busy = true;
+    mix.disabled = spreadBtn.disabled = cutBtn.disabled = true;
+    R.cut = false;
     randomizeDeck();
-    deck.classList.remove("shuffling"); void deck.offsetWidth; deck.classList.add("shuffling");
-    count.textContent = `${R.shuffles}번 섞었어요${R.cut ? " · 덱을 나눴어요" : ""}`;
-    spreadBtn.disabled = false;
-    cutBtn.disabled = false;
-  };
+    count.textContent = "섞는 중…";
+    deck.classList.add("shuffling");
+    await sleep(810);
+    if (!table.isConnected) return;
+    deck.classList.remove("shuffling");
+    count.textContent = `${R.shuffles}번 섞었어요`;
+    busy = mix.disabled = spreadBtn.disabled = cutBtn.disabled = false;
+  }
 
-  const doCut = () => {
-    const k = 13 + randInt(52); // 덱을 무작위 지점에서 나눠 위아래를 바꾼다
-    R.deck = [...R.deck.slice(k), ...R.deck.slice(0, k)];
-    R.cut = true;
-    deck.classList.remove("cutting"); void deck.offsetWidth; deck.classList.add("cutting");
-    count.textContent = `${R.shuffles}번 섞었어요 · 덱을 나눴어요`;
-  };
+  function doCut() {
+    mix.disabled = cutBtn.disabled = spreadBtn.disabled = true;
+    count.textContent = "위로 올릴 묶음을 고르세요";
+    function finish(k) {
+      if (!table.isConnected || deck.isConnected) return;
+      if (k) R.deck = cutDeck(R.deck, k);
+      R.cut = !!k;
+      table.replaceChildren(deck);
+      mix.disabled = cutBtn.disabled = spreadBtn.disabled = false;
+      count.textContent = `${R.shuffles}번 섞었어요 · ${k ? k+"장 뒤에서 덱을 나눴어요" : "기존 순서를 유지해요"}`;
+      spreadBtn.focus();
+    }
+    const options = [0,26,52].map((k,i) => h("button", {class:"cut-option", onclick:()=>finish(k)},
+      cardBack(), h("span",{},i ? (k+1)+"번째부터" : "그대로")));
+    table.replaceChildren(...options);
+    options[1].focus();
+  }
   cutBtn.addEventListener("click", doCut);
   render(h("section", { class: "page" },
     h("div", { class: "eyebrow" }, R.spread.name_ko),
     h("h1", {}, "질문을 떠올리며 덱을 섞어 주세요"),
     h("p", { class: "muted" }, "원하는 만큼 섞은 뒤 카드를 펼쳐요. 덱 나누기는 선택이에요."),
     message ? notice("info", message) : null,
-    h("div", { class: "deck-stage" }, deck), count,
+    table, count,
     h("div", { class: "row center" },
-      h("button", { class: "btn", onclick: doShuffle }, "카드 섞기"),
+      mix,
       cutBtn,
       spreadBtn)));
 }
@@ -298,6 +322,8 @@ function pickStage() {
   const status = h("p", { class: "muted", role: "status" });
   const slots = h("div", { class: "slots", style: { "--n": String(need) } });
   const revealBtn = h("button", { class: "btn primary", disabled: "disabled", onclick: () => revealStage() }, "카드 공개하기");
+  const one = h("button", {class:"btn", disabled:true, onclick:()=>revealStage(true)}, "한 장씩 뒤집기");
+  const range = h("span", {class:"range"});
   const buttons = R.deck.map((c, i) => {
     const b = h("button", { class: "pick", type: "button", "aria-label": `${i + 1}번째 카드`, "aria-pressed": "false" }, cardBack());
     b.tabIndex = i === 0 ? 0 : -1;
@@ -320,7 +346,7 @@ function pickStage() {
       b.setAttribute("aria-label", order >= 0 ? `${i + 1}번째 카드, ${order + 1}번 자리에 선택됨` : `${i + 1}번째 카드`);
     });
     const left = need - R.picked.length;
-    status.textContent = `남은 카드 ${R.deck.length - R.picked.length}장 · ` + (left > 0 ? `${left}장 더 골라 주세요` : "모두 골랐어요. 공개할 준비가 됐어요");
+    status.textContent = `선택 ${R.picked.length}/${need} · 남은 카드 ${R.deck.length - R.picked.length}장 · ` + (left > 0 ? `${left}장 더 골라 주세요` : "모두 골랐어요. 공개할 준비가 됐어요");
     slots.replaceChildren(...R.spread.positions.map((p, k) => {
       const idx = R.picked[k];
       return h("div", { class: "slot" + (idx !== undefined ? " filled" : "") },
@@ -329,22 +355,47 @@ function pickStage() {
           ? [cardBack(), h("div", {}, `${idx + 1}번째 카드`), h("button", { class: "btn ghost", type: "button", "aria-label": `${k + 1}번 자리 선택 취소`, onclick: () => toggle(idx) }, "취소")]
           : h("div", { class: "muted" }, "비어 있어요"));
     }));
-    revealBtn.disabled = left !== 0;
+    one.disabled = revealBtn.disabled = left !== 0;
   }
   function toggle(i) {
     if (R.locked) return;
     const at = R.picked.indexOf(i);
     if (at >= 0) R.picked.splice(at, 1);
     else if (R.picked.length < need) R.picked.push(i);
+    const origin = buttons[i].getBoundingClientRect();
     update();
+    const target = slots.querySelectorAll(".card-back-face")[R.picked.indexOf(i)];
+    if (target && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const to = target.getBoundingClientRect();
+      target.animate([{transform:`translate(${origin.x-to.x}px,${origin.y-to.y}px) rotate(8deg)`,opacity:.5},
+        {transform:"none",opacity:1}], {duration:340,easing:"ease-out"});
+    }
   }
-  render(h("section", { class: "page wide" },
+  const track = h("div",{class:"track",role:"group","aria-label":"펼쳐진 덱"},buttons);
+  function layout() {
+    if (!track.isConnected) return;
+    const step = buttons[1].offsetLeft-buttons[0].offsetLeft;
+    const start = Math.floor(track.scrollLeft/step);
+    const end = Math.min(78,Math.ceil((track.scrollLeft+track.clientWidth-24)/step));
+    range.textContent = `${start+1} – ${end} / 78`;
+    for (let i=Math.max(0,start-3);i<Math.min(78,end+2);i++) {
+      const t = (i*step+step/2-track.scrollLeft)/track.clientWidth-.5;
+      buttons[i].style.setProperty("--arc", (44*t*t)+"px");
+      buttons[i].style.setProperty("--tilt", (13*t)+"deg");
+    }
+  }
+  track.onscroll = layout;
+  new ResizeObserver(layout).observe(track);
+  const move = dir => track.scrollBy({left:dir*track.clientWidth*.8,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+  render(h("section", { class: "page wide picking" },
     h("div", { class: "eyebrow" }, R.spread.name_ko),
     h("h1", {}, `마음이 가는 카드 ${need}장을 골라 주세요`),
-    h("p", { class: "muted" }, "옆으로 넘기거나 키보드 좌우 방향키로 78장 가운데 골라요. Enter로 선택해요. 고른 순서대로 배열 자리에 놓이고, 공개하기 전까지는 선택을 취소할 수 있어요."),
-    h("div", { class: "track", role: "group", "aria-label": "펼쳐진 덱" }, buttons),
+    h("p", { class: "muted" }, "옆으로 넘기거나 방향키와 Enter로 골라요. 공개 전에는 바꿀 수 있어요."),
+    track,
+    h("div",{class:"row center rail"},h("button",{class:"btn ghost",onclick:()=>move(-1),"aria-label":"앞쪽 카드"},"←"),range,
+      h("button",{class:"btn ghost",onclick:()=>move(1),"aria-label":"뒤쪽 카드"},"→")),
     status, slots,
-    h("div", { class: "row" }, revealBtn,
+    h("div", { class: "row center" }, revealBtn, one,
       h("button", { class: "btn ghost", onclick: () => { if (window.confirm("다시 섞으면 지금 고른 카드는 사라지고 새로운 리딩으로 시작해요. 다시 섞을까요?")) { R.picked = []; R.shuffles = 0; R.cut = false; shuffleStage("새로운 리딩으로 다시 섞어요."); } } }, "다시 섞기"))));
   update();
 }
@@ -353,7 +404,7 @@ function pickStage() {
 const ORI_KO = { upright: "정방향", reversed: "역방향" };
 const cardAlt = (name, ori) => `${name} 카드 그림${ori === "reversed" ? " (역방향으로 뒤집혀 있음)" : ""}`;
 
-async function revealStage() {
+async function revealStage(manual = false) {
   if (R.locked || R.picked.length !== R.spread.positions.length) return;
   const token = epoch;
   R.locked = true;
@@ -362,11 +413,11 @@ async function revealStage() {
     const c = R.deck[R.picked[k]];
     const p = R.spread.positions[k];
     const caption = h("div", { class: "card-caption" });
-    const el = h("div", { class: "flip-card", "data-card-id": sel.card_id, "data-orientation": sel.orientation },
+    const el = h("div", { class: "flip-card" },
       h("div", { class: "pos-name" }, `${k + 1}. ${p.name_ko}`),
       h("div", { class: "flip-inner" },
         h("div", { class: "face back" }, cardBack()),
-        h("div", { class: "face front" }, cardImage(c.image_url, cardAlt(c.name_ko, sel.orientation), sel.orientation === "reversed", "", false))),
+        h("div", { class: "face front" })),
       caption);
     return { el, caption, c, sel, p };
   });
@@ -377,18 +428,39 @@ async function revealStage() {
     h("h1", {}, "고른 카드를 공개해요"),
     h("div", { class: "spread-row", style: { "--n": String(items.length) } }, items.map((x) => x.el)),
     status, below));
-  for (const x of items) {
-    await sleep(matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200);
-    if (token !== epoch) return;
-    x.el.classList.add("flipped");
-    await sleep(matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 350);
-    if (token !== epoch) return;
-    x.caption.replaceChildren(h("div", { class: "card-title" }, x.c.name_ko),
-      h("div", { class: "ori" + (x.sel.orientation === "reversed" ? " reversed" : "") }, ORI_KO[x.sel.orientation]));
+  let index = 0, turning = false;
+  const next = h("button",{class:"btn primary",onclick:()=>turn(false)},"첫 카드 뒤집기");
+  const all = h("button",{class:"btn",onclick:()=>turn(true)},"모두 공개");
+  async function turn(rest) {
+    if (turning || index>=items.length || token!==epoch) return;
+    turning = next.disabled = all.disabled = true;
+    do {
+      const x = items[index++];
+      x.el.dataset.cardId = x.sel.card_id;
+      x.el.dataset.orientation = x.sel.orientation;
+      x.el.querySelector(".front").append(cardImage(x.c.image_url,cardAlt(x.c.name_ko,x.sel.orientation),x.sel.orientation==="reversed","",false));
+      x.el.classList.add("flipped");
+      await sleep(340);
+      if (token!==epoch) return;
+      x.caption.replaceChildren(h("div",{class:"card-title"},x.c.name_ko),
+        h("div",{class:"ori"+(x.sel.orientation==="reversed"?" reversed":"")},ORI_KO[x.sel.orientation]));
+    } while (rest && index<items.length);
+    if (index===items.length) {
+      status.textContent="카드의 이야기를 엮고 있어요.";
+      below.replaceChildren();
+      await sleep(650);
+      if (token===epoch) requestReading(below);
+    } else {
+      status.textContent = items[index].p.name_ko;
+      next.textContent = (index+1)+"번째 카드 뒤집기";
+      turning = next.disabled = all.disabled = false;
+      next.focus();
+    }
   }
-  status.textContent = "모든 카드를 공개했어요. 카드의 이야기를 엮고 있어요.";
-  if (token !== epoch) return;
-  requestReading(below);
+  if (manual) {
+    below.append(h("div",{class:"row center"},next,all));
+    next.focus();
+  } else turn(true);
 }
 
 function buildPayload(profile) {

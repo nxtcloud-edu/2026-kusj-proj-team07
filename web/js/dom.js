@@ -68,11 +68,7 @@ export function cardImage(url, alt, reversed = false, extraClass = "", lazy = tr
 
 // LOVE ARCANA 카드 뒷면. 앞면 정보는 담지 않는다.
 export function cardBack() {
-  return h("div", { class: "card-back-face", "aria-hidden": "true" },
-    h("div", { class: "back-frame" },
-      h("span", { class: "back-corner tl" }, "✦"), h("span", { class: "back-corner tr" }, "✦"),
-      h("span", { class: "back-corner bl" }, "✦"), h("span", { class: "back-corner br" }, "✦"),
-      h("div", { class: "back-emblem" }, h("span", {}, "☾"), h("span", { class: "star" }, "✶"), h("span", {}, "☽"))));
+  return h("div", { class: "card-back-face", "aria-hidden": "true" });
 }
 
 function characterArt(character) {
