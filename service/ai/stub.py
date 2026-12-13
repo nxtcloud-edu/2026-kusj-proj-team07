@@ -21,6 +21,13 @@ class StubAIClient:
 
     def generate(self, request: AIRequest, timeout_s: float) -> dict[str, Any]:
         self.calls.append(request)
+        if request.purpose == "legacy_tarot":
+            cards = request.payload["cards"]
+            names = ", ".join(f"{c['name']}({c['direction']})" for c in cards)
+            return {"title": "체험용 타로 · 기본 안내", "keywords": ["관찰", "선택", "성찰"],
+                    "card_meaning": names, "interpretation": "외부 AI 없이 선택한 카드를 보여 드려요.",
+                    "message": "카드는 상대의 마음을 확정하지 않아요.",
+                    "advice": "실제로 있었던 일과 내가 기대하는 점을 한 가지씩 나누어 적어 보세요."}
         if request.purpose == "conversation":
             from service.conversation import basic_reply
             return basic_reply(request.payload)

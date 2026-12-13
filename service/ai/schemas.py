@@ -133,3 +133,16 @@ class GeminiConversationSchema(BaseModel):
 
 RESULT_MODELS["conversation"] = ConversationAIResult
 GEMINI_SCHEMAS["conversation"] = GeminiConversationSchema
+
+
+class TarotResult(BaseModel):
+    title: str
+    keywords: list[str]
+    card_meaning: str
+    interpretation: str
+    message: str
+    advice: str
+
+
+RESULT_MODELS["legacy_tarot"] = TarotResult
+GEMINI_SCHEMAS["legacy_tarot"] = TarotResult
