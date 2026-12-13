@@ -86,7 +86,7 @@ def rank_parts(item: Activity | Course, q: DateQuery) -> dict[str, int]:
 
 def sort_key(item: Activity | Course, q: DateQuery) -> tuple:
     p = rank_parts(item, q)
-    return (-p["A"], -p["B"], -int(q.prefer_meal and "food" in _view(item)["types"]), -p["C1"], -p["C2"], -p["D"], _view(item)["cost"], item.id)
+    return (-p["A"], -p["B"], -int(q.prefer_meal and "food" in _view(item)["types"]), int(isinstance(item, Course) and len(item.steps) == 1), -p["C1"], -p["C2"], -p["D"], _view(item)["cost"], item.id)
 
 
 def _reasons(item, q: DateQuery, names: dict[str, dict[str, str]]) -> list[str]:
@@ -138,6 +138,20 @@ def recommend(repo: CatalogRepository, q: DateQuery, names: dict[str, dict[str, 
         if others:
             best = min(others, key=lambda c: (max(0, c.cost_per_person_krw - q.budget_krw) / 10000 + max(0, c.duration_min - q.time_min) / 60, c.id))
             closest = {"name_ko": best.name_ko, "total_cost_per_person_krw": best.cost_per_person_krw, "total_duration_min": best.duration_min}
+    if not courses:
+        if closest:
+            gaps = []
+            extra = closest["total_cost_per_person_krw"] - q.budget_krw
+            minutes = closest["total_duration_min"] - q.time_min
+            if extra > 0:
+                gaps.append(f"1인당 {extra:,}원")
+            if minutes > 0:
+                gaps.append(f"{minutes}분")
+            notes.append(f"‘{closest['name_ko']}’에는 " + "과 ".join(gaps) + "이 더 필요해요.")
+        else:
+            labels = {"companion": "동행", "preferred_activity": "필수 활동", "mood": "필수 분위기"}
+            needed = min((violations(c, q, check_budget_time=False) for c in repo.list_courses()), key=len, default=[])
+            notes.append("현재 목록에 이 조건 조합이 없어요. " + "·".join(labels[x] for x in needed) + " 선택을 확인해 주세요.")
     return {
         "activities": [_activity_out(a, q, names) for a in activities[:MAX_ACTIVITIES]],
         "courses": [_course_out(c, q, names) for c in courses[:MAX_COURSES]],

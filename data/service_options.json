@@ -12,6 +12,6 @@
     {"id": "romantic", "name_ko": "로맨틱한"},
     {"id": "cozy", "name_ko": "아늑한"}
   ],
-  "time_options_min": [60, 90, 120, 180, 240, 360],
+  "time_options_min": [60, 90, 120, 180, 240, 360, 420],
   "worry_max_length": 500
 }

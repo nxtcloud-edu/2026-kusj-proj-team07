@@ -29,7 +29,7 @@ def _int(value: Any) -> int | None:
 def parse_request(raw: Any) -> dict[str, Any]:
     if not isinstance(raw, dict):
         raise ServiceError("MISSING_FIELD", "예산과 시간을 입력해 주세요.", {"fields": ["budget_krw", "time_min"]})
-    check_keys(raw, {"budget_krw", "time_min", "companion", "preferred_activity", "mood", "mandatory_fields", "region", "food"}, "request")
+    check_keys(raw, {"budget_krw", "time_min", "companion", "preferred_activity", "mood", "mandatory_fields", "region", "food", "use_map"}, "request")
     missing = [f for f in ("budget_krw", "time_min") if raw.get(f) in (None, "")]
     if missing:
         raise ServiceError("MISSING_FIELD", "예산과 시간을 입력해 주세요.", {"fields": missing})
@@ -72,6 +72,21 @@ def _names() -> dict[str, dict[str, str]]:
         "mood": {m["id"]: m["name_ko"] for m in opts["moods"]},
         "theme": cards.meanings()["themes"],
     }
+
+
+def preview(raw):
+    """카드와 프로필은 순위만 바꾸므로 후보 존재 여부를 무료로 미리 검사한다."""
+    try:
+        req = parse_request(raw)
+        query = DateQuery(budget_krw=req["budget_krw"], time_min=req["time_min"], type_code="",
+                          tendency_scores={}, companion=req["companion"], preferred_activity=req["preferred_activity"],
+                          mood=req["mood"], mandatory=req["mandatory"], prefer_meal=bool(req["food"]))
+        result = recommend(get_repository(), query, _names())
+        return 200, {"count": len(result["candidate_course_ids"]), "notes": result["notes"], "closest": result["closest"]}
+    except ServiceError as exc:
+        return error_result(SERVICE, exc)
+    except CatalogUnavailable:
+        return 503, {"error": {"message": "추천 목록을 불러오지 못했어요."}}
 
 
 def handle(payload: Any) -> tuple[int, dict]:

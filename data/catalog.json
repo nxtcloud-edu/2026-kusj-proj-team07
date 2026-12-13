@@ -1,5 +1,5 @@
 {
- "catalog_version": "cat-1.0.0",
+ "catalog_version": "cat-1.1.0",
  "notice": "비용은 1인당 기준 추정치이고, 시간은 이동 시간을 포함한 추정치예요. 특정 장소나 실제 가격·영업시간을 보장하지 않으니 방문 전 확인해 주세요.",
  "activities": [
   {
@@ -552,6 +552,33 @@
     "romance"
    ],
    "description": "대중교통으로 갈 수 있는 가까운 곳 다녀오기"
+  },
+  {
+   "id": "act_quick_cafe",
+   "name_ko": "짧은 커피 데이트",
+   "kind_ko": "카페",
+   "activity_type": "cafe",
+   "cost_per_person_krw": 6000,
+   "duration_min": 50,
+   "companion_types": [
+    "lover",
+    "crush",
+    "friend"
+   ],
+   "mood_tags": [
+    "calm",
+    "cozy"
+   ],
+   "trait_tags": [
+    "G",
+    "C",
+    "T"
+   ],
+   "theme_tags": [
+    "conversation",
+    "rest"
+   ],
+   "description": "음료를 한 잔씩 주문하고, 서로 이번 주에 가장 웃겼던 일을 나눠 보세요."
   }
  ],
  "courses": [
@@ -710,6 +737,94 @@
    "travel_min": [
     10
    ]
+  },
+  {
+   "id": "single_park_walk",
+   "name_ko": "근처 공원 산책 · 한 곳에서",
+   "steps": [
+    "act_park_walk"
+   ],
+   "travel_min": []
+  },
+  {
+   "id": "single_quick_cafe",
+   "name_ko": "짧은 커피 데이트 · 한 곳에서",
+   "steps": [
+    "act_quick_cafe"
+   ],
+   "travel_min": []
+  },
+  {
+   "id": "single_free_exhibition",
+   "name_ko": "무료 전시·도서관 기획전 · 한 곳에서",
+   "steps": [
+    "act_free_exhibition"
+   ],
+   "travel_min": []
+  },
+  {
+   "id": "single_meal_casual",
+   "name_ko": "가성비 식사 · 한 곳에서",
+   "steps": [
+    "act_meal_casual"
+   ],
+   "travel_min": []
+  },
+  {
+   "id": "single_karaoke",
+   "name_ko": "코인노래방 · 한 곳에서",
+   "steps": [
+    "act_karaoke"
+   ],
+   "travel_min": []
+  },
+  {
+   "id": "single_boardgame",
+   "name_ko": "보드게임 카페 · 한 곳에서",
+   "steps": [
+    "act_boardgame"
+   ],
+   "travel_min": []
+  },
+  {
+   "id": "single_home_movie",
+   "name_ko": "집에서 영화 보기 · 한 곳에서",
+   "steps": [
+    "act_home_movie"
+   ],
+   "travel_min": []
+  },
+  {
+   "id": "single_day_trip",
+   "name_ko": "근교 당일치기 나들이 · 한 곳에서",
+   "steps": [
+    "act_day_trip"
+   ],
+   "travel_min": []
+  },
+  {
+   "id": "single_exhibition",
+   "name_ko": "전시 관람 · 한 곳에서",
+   "steps": [
+    "act_exhibition"
+   ],
+   "travel_min": []
+  },
+  {
+   "id": "single_workshop",
+   "name_ko": "원데이 공방 체험 · 한 곳에서",
+   "steps": [
+    "act_workshop"
+   ],
+   "travel_min": []
+  },
+  {
+   "id": "single_market",
+   "name_ko": "전통시장·푸드마켓 구경 · 한 곳에서",
+   "steps": [
+    "act_market"
+   ],
+   "travel_min": []
   }
  ]
 }

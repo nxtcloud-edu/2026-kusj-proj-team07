@@ -100,7 +100,8 @@ def run_page(browser: str, name: str, page: str, timeout: float = 90) -> dict:
         if stopped:
             shutil.rmtree(profile_dir, ignore_errors=True)
     result = REPORTS.get(name, {"name": name, "ok": False, "failures": ["보고를 받지 못했어요(시간 초과)"]})
-    return {**result, "stopped": stopped, "page": page}
+    return {**result, "stopped": stopped, "page": page,
+            "pending": None if stopped else (proc, profile_dir)}
 
 
 def main() -> int:
@@ -124,7 +125,19 @@ def main() -> int:
     ]
     server.should_exit = True
     thread.join(timeout=5)
+    # Windows에서 Chrome의 종료 신호가 첫 대기 이후 도착하는 경우가 있다.
+    # 같은 프로세스 핸들로만 다시 확인한다. 살아 있으면 실패를 유지한다.
     for r in results:
+        if r["pending"]:
+            proc, folder = r["pending"]
+            try:
+                proc.wait(timeout=10)
+            except (subprocess.TimeoutExpired, OSError):
+                pass
+            else:
+                r["stopped"] = True
+                shutil.rmtree(folder, ignore_errors=True)
+                print(r["page"], "지연 종료 확인", proc.pid)
         print(("통과" if r["ok"] else "실패"), r["page"], "종료", r["stopped"], json.dumps(r["failures"], ensure_ascii=False))
     return 0 if all(r["ok"] and r["stopped"] for r in results) else 1
 

@@ -294,7 +294,7 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
         rec = recommend(repo, query, names)
         if not rec["courses"]:  # 조건에 맞는 후보가 없으면 AI를 부르지 않는다
             body.update(ai_source="rules", source_label=SOURCE_LABELS["rules"],
-                        date={**place_search.search_info(req), "courses": [], "course": None, "picks": [], "closest": rec["closest"], "notice": date_service.NO_MATCH_MESSAGE,
+                        date={**place_search.search_info(req), "courses": [], "course": None, "picks": [], "closest": rec["closest"], "notice": " ".join(rec["notes"]) or date_service.NO_MATCH_MESSAGE,
                               "cost_basis": "per_person", "budget_krw": query.budget_krw, "time_min": query.time_min},
                         error=error_payload("NO_MATCH", "조건을 만족하는 코스가 없습니다."))
             return 200, body
@@ -306,6 +306,7 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
             food_ids = {a.id for a in repo.list_activities() if a.activity_type == "food"}
             for course in candidates["courses"]:
                 course["includes_meal"] = any(s["id"] in food_ids for s in course["steps"])
+        map_info = place_search.enrich(req, candidates)
         ai_payload["date_candidates"] = candidates
         ai_payload["request"] = {k: req[k] for k in ("budget_krw", "time_min", "companion", "preferred_activity", "mood")} | {
             "mandatory_fields": sorted(req["mandatory"]), "cost_basis": "per_person"}
@@ -341,6 +342,12 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
             body["date"] = date_output(data, candidates, repo, query, names, cards)
             source, error = "fallback", error_payload("AI_CALL_ERROR", ai_flow.FALLBACK_MESSAGE, e.details())
         body["date"].update(place_search.search_info(req))
+        places = map_info.pop("step_places", {})
+        body["date"].update(map_info)
+        for course in [body["date"]["course"], *body["date"]["alternatives"]]:
+            for step in course["steps"]:
+                if step["id"] in places:
+                    step["place"] = places[step["id"]]
     reading = {k: v for k, v in data.items() if k not in ("course_id", "activity_picks", "date_theme", "conversation_topics")}
     body.update(ai_source=source, source_label=SOURCE_LABELS[source], fallback_used=source == "fallback", reading=reading, error=error)
     if daily:

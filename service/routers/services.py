@@ -24,7 +24,8 @@ def service_status():
 
 @router.get("/api/service/options")
 def get_service_options():
-    return service_options()
+    from service.place_search import enabled, WALKS
+    return {**service_options(), "map_enabled": enabled(), "walk_guides": list(WALKS)}
 
 
 @router.get("/api/cards")
@@ -42,6 +43,11 @@ def service_cheer(payload: Any = Body(...)):
 @router.post("/api/service/advice")
 def service_advice(payload: Any = Body(...)):
     return _respond(advice.handle(payload))
+
+
+@router.post("/api/date/preview")
+def preview_date(payload: Any = Body(...)):
+    return _respond(date.preview(payload))
 
 
 @router.post("/api/service/date")

@@ -142,9 +142,14 @@ export async function openReading(kind, errorText) {
       textArea("worry", "마음에 걸리는 일이 있다면", v.worry, opts.worry_max_length, "적지 않아도 괜찮아요."));
   } else {
     const region = h("input", { id: "region", type: "text", maxlength: "50", value: v.region || "", placeholder: "예: 서울 성수동" });
-    fields.push(h("label", { class: "field", for: "region" }, "지도에서 찾아볼 지역 (선택)", region),
+    region.setAttribute("list", "walk-guides");
+    fields.push(h("label", { class: "field", for: "region" }, "기준 장소 또는 지역 (선택)", region),
+      h("datalist", { id: "walk-guides" }, (opts.walk_guides || []).map(name => h("option", { value: name }))),
+      opts.map_enabled ? h("label", { class: "check" }, h("input", { id: "use_map", type: "checkbox", checked: v.use_map }),
+        "카카오맵에서 주변 찾기 · 입력 장소와 활동 검색어가 카카오에, 조회한 후보 이름은 AI 모드에서 Gemini에 전송돼요.")
+        : h("p", { class: "hint" }, "서울숲·세종호수공원은 산책 지점을 안내해요. 그 외 장소는 일정별 지도 검색을 지원해요."),
       selectField("food", "먹고 싶은 음식", ["한식", "양식", "일식", "중식"], v.food, "상관없음", false),
-      h("p", { class: "hint" }, "지역은 지도 검색에만 사용해요. 음식을 고르면 식사가 있는 코스를 우선 고려해요. 실제 장소와 메뉴는 링크에서 확인해 주세요."));
+      h("p", { class: "hint" }, "음식을 고르면 식사 활동을 우선 고려해요. 지도 링크에서 메뉴와 영업시간을 확인해 주세요."));
     const budget = h("input", { id: "budget_krw", type: "number", min: "0", step: "1000", inputmode: "numeric", placeholder: "예: 30000" });
     budget.value = v.budget_krw ?? "";
     fields.push(h("label", { class: "field", for: "budget_krw" }, h("span", { class: "field-label" }, "1인당 예산(원)", h("span", { class: "req" }, "필수")), budget),
@@ -165,7 +170,7 @@ export async function openReading(kind, errorText) {
   render(h("section", { class: "page" }, h("div", { class: "eyebrow" }, "상담 주제"), h("h1", {}, INTRO[kind][0]), h("p", { class: "muted" }, INTRO[kind][1]), form));
 }
 
-function submitIntake(kind, form, opts) {
+async function submitIntake(kind, form, opts) {
   const val = (id) => form.querySelector("#" + id)?.value ?? "";
   const v = R.inputs[kind];
   const problems = [];
@@ -179,6 +184,8 @@ function submitIntake(kind, form, opts) {
   } else {
     Object.assign(v, { region: val("region").trim(), food: val("food"), budget_krw: val("budget_krw"), time_min: val("time_min"), companion: val("companion"), preferred_activity: val("preferred_activity"),
       mood: val("mood"), must_activity: form.querySelector("#must_activity").checked, must_mood: form.querySelector("#must_mood").checked });
+    v.use_map = !!form.querySelector("#use_map")?.checked;
+    if (v.use_map && !v.region) problems.push("주변 검색 기준 장소");
     const b = Number(v.budget_krw);
     if (v.budget_krw === "" || !Number.isInteger(b) || b < 0) problems.push("1인당 예산(0 이상의 숫자)");
     if (!v.time_min) problems.push("함께할 수 있는 시간");
@@ -187,6 +194,33 @@ function submitIntake(kind, form, opts) {
   }
   if (problems.length) { openReading(kind, `다음 항목을 확인해 주세요: ${problems.join(", ")}`); return; }
   if ((v.worry || "").length > opts.worry_max_length) { openReading(kind, `고민은 ${opts.worry_max_length}자 이하로 적어 주세요. (지금 ${v.worry.length}자)`); return; }
+  if (kind === "date") {
+    if (form.getAttribute("aria-busy") === "true") return;
+    const token = epoch;
+    form.setAttribute("aria-busy", "true");
+    const controls = [...form.querySelectorAll("input,select,button[type=submit]")];
+    controls.forEach(el => { el.disabled = true; });
+    const feedback = h("div", { role: "status" }, "예산과 시간에 맞는 일정을 확인하고 있어요…");
+    form.querySelector(".date-feedback")?.remove();
+    feedback.className = "date-feedback";
+    form.querySelector(".row").before(feedback);
+    try {
+      const check = await postJson("/api/date/preview", buildPayload(null).request);
+      if (token !== epoch) return;
+      if (!check.ok || !check.body?.count) {
+        const reason = check.body?.notes?.join(" ") || check.body?.error?.message || "조건을 확인하지 못했어요. 다시 시도해 주세요.";
+        feedback.replaceChildren(notice("warn", reason));
+        feedback.scrollIntoView({ block: "nearest" });
+        return;
+      }
+    } catch {
+      feedback.replaceChildren(notice("error", "연결을 확인한 뒤 다시 시도해 주세요."));
+      return;
+    } finally {
+      controls.forEach(el => { el.disabled = false; });
+      form.removeAttribute("aria-busy");
+    }
+  }
   spreadIntro();
 }
 
@@ -372,7 +406,7 @@ function buildPayload(profile) {
   if (R.kind === "love") body.topic_id = v.topic_id || "free";
   if (R.kind === "date") {
     body.request = {
-      ...(v.region ? { region: v.region } : {}), ...(v.food ? { food: v.food } : {}),
+      ...(v.use_map ? { use_map: true } : {}), ...(v.region ? { region: v.region } : {}), ...(v.food ? { food: v.food } : {}),
       budget_krw: Number(v.budget_krw), time_min: Number(v.time_min),
       companion: v.companion || null, preferred_activity: v.preferred_activity || null, mood: v.mood || null,
       mandatory_fields: [...(v.must_activity ? ["preferred_activity"] : []), ...(v.must_mood ? ["mood"] : [])],
@@ -502,12 +536,29 @@ function resultFooter(body) {
       h("button", { class: "btn", onclick: () => ctx.showHome() }, "다른 상담 고르기")));
 }
 // 비용과 시간은 서버가 카탈로그에서 다시 읽은 값이다(AI가 만든 숫자를 쓰지 않는다).
+function visitLink(url, label) {
+  try {
+    const dest = new URL(url);
+    if (!["https://place.map.kakao.com", "https://www.google.com"].includes(dest.origin)) return null;
+    return h("a", { class: "btn", href: dest.href, target: "_blank", rel: "noopener noreferrer" }, label);
+  } catch { return null; }
+}
+
+function stepPlace(p) {
+  if (!p) return null;
+  if (p.source === "search") return visitLink(p.url, p.name + " 지도 검색");
+  return h("div", { class: "stack" }, h("strong", {}, p.name),
+    h("span", { class: "muted" }, p.source === "guide" ? "공원 안내 자료 기반 · 산책 순서는 제안이에요." : p.address),
+    h("div", { class: "row" }, visitLink(p.url, p.end_url ? "출발 지점" : "카카오맵 보기"),
+      p.end_url ? visitLink(p.end_url, "도착 지점") : null));
+}
+
 function courseBlock(course, title) {
   const steps = [];
   course.steps.forEach((s, i) => {
     if (i > 0 && course.travel_min?.[i - 1]) steps.push(h("li", { class: "travel" }, `이동 약 ${fmtMin(course.travel_min[i - 1])}`));
     steps.push(h("li", {},
-      h("div", {}, h("strong", {}, s.name_ko), h("span", { class: "muted" }, ` · ${s.kind_ko}`), s.description ? h("div", { class: "muted" }, s.description) : null),
+      h("div", {}, h("strong", {}, s.name_ko), h("span", { class: "muted" }, ` · ${s.kind_ko}`), s.description ? h("div", { class: "muted" }, s.description) : null, stepPlace(s.place)),
       h("div", { class: "muted" }, `${won(s.cost_per_person_krw)} · ${fmtMin(s.duration_min)}`)));
   });
   return h("div", { class: "course" },
@@ -526,7 +577,8 @@ function placeSearch(d) {
   const links = [];
   for (const [key, label] of [["google_maps", "지도에서 활동 찾기"], ["place_search", "음식점 찾기"], ["exhibition_search", "전시 일정 검색"]]) {
     if (!d.links?.[key]) continue;
-    const url = new URL(d.links[key], location.origin);
+    let url;
+    try { url = new URL(d.links[key], location.origin); } catch { continue; }
     const path = key === "exhibition_search" ? "/search" : "/maps/search/";
     if (url.origin !== "https://www.google.com" || url.pathname !== path) continue;
     links.push(h("a", { class: "btn", href: url.href, target: "_blank", rel: "noopener noreferrer" }, label));
@@ -540,6 +592,9 @@ function dateSections(d) {
   const out = [];
   out.push(section(d.theme ? `오늘의 데이트 테마 · ${d.theme}` : "추천 코스",
     h("p", { class: "muted" }, `조건: 1인당 ${won(d.budget_krw)} 이하 · ${fmtMin(d.time_min)} 이내(이동 포함)`),
+    d.anchor ? h("p", {}, "검색 기준 · ", visitLink(d.anchor.url, d.anchor.name), " ", d.anchor.address, " · 반경 700m 내 검색, 실제 도보 거리는 다를 수 있어요.") : null,
+    d.map_status === "unavailable" ? notice("warn", "지도 조회가 완료되지 않아 확인 가능한 정보와 검색 링크를 보여 드려요.") : null,
+    d.map_status === "empty" ? notice("info", "주변 후보를 찾지 못했어요. 역 이름이나 구체적인 장소로 다시 검색해 보세요.") : null,
     courseBlock(d.course)));
   out.push(placeSearch(d));
   if (d.picks?.length) {
