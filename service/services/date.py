@@ -30,7 +30,7 @@ def _int(value: Any) -> int | None:
 def parse_request(raw: Any) -> dict[str, Any]:
     if not isinstance(raw, dict):
         raise ServiceError("MISSING_FIELD", "예산과 시간을 입력해 주세요.", {"fields": ["budget_krw", "time_min"]})
-    check_keys(raw, {"budget_krw", "time_min", "companion", "preferred_activity", "mood", "mandatory_fields", "region", "food", "use_map", "plan_version", "stage", "goal"}, "request")
+    check_keys(raw, {"budget_krw", "time_min", "companion", "preferred_activity", "mood", "mandatory_fields", "region", "food", "use_map", "plan_version", "stage", "goal", "outing"}, "request")
     missing = [f for f in ("budget_krw", "time_min") if raw.get(f) in (None, "")]
     if missing:
         raise ServiceError("MISSING_FIELD", "예산과 시간을 입력해 주세요.", {"fields": missing})
@@ -66,6 +66,8 @@ def parse_request(raw: Any) -> dict[str, Any]:
         bad.append("mandatory_fields")
     if bad:
         raise ServiceError("INVALID_REQUEST", "입력값을 확인해 주세요.", {"fields": bad})
+    if "outing" in raw:
+        values.update(dynamic=True, outing=planning.outing(raw["outing"], budget, time_min))
     return {**place_search.preferences(raw), "budget_krw": budget, "time_min": time_min, **values, "mandatory": frozenset(mandatory)}
 
 
@@ -90,6 +92,8 @@ def preview(raw):
             pool = planning.plans(repo,query,req)
             if pool:
                 return 200, {"count":len(pool), "notes":[], "closest":None}
+            if req.get("outing") and (req["outing"]["order"] or req.get("food")):
+                return 200, {"count":0, "notes":["선택한 순서에 맞추려면 예산이나 시간이 더 필요해요. 활동을 줄여도 좋아요."], "closest":None}
             repo = planning.ConservativeCatalog(repo)
         result = recommend(repo, query, _names())
         return 200, {"count": len(result["candidate_course_ids"]), "notes": result["notes"], "closest": result["closest"]}

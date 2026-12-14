@@ -48,6 +48,39 @@ GOALS = {"서로 알아가기":"conversation", "편안하게 쉬기":"rest", "�
          "기념일":"romance", "깊은 대화":"reflection", "함께 즐기기":"adventure"}
 
 
+# 사용자 지정 순서는 카탈로그의 검증된 활동으로만 구성한다.
+STOPS = {"전시":"exhibition", "카페":"cafe_talk", "산책":"park_walk", "식사":"meal_casual",
+         "공방":"workshop", "볼링":"bowling", "서점":"bookstore", "보드게임":"boardgame"}
+
+
+def outing(raw, budget, minutes):
+    from datetime import date, time
+    from service.services.common import ServiceError
+    try:
+        if not isinstance(raw, dict) or set(raw) - {"day","start","order","note","mobility","total_budget"}:
+            raise ValueError()
+        day = raw.get("day")
+        if day and date.fromisoformat(day).isoformat() != day:
+            raise ValueError()
+        start = raw.get("start")
+        if start:
+            t = time.fromisoformat(start)
+            if t.strftime("%H:%M") != start or t.hour*60+t.minute+minutes>1440:
+                raise ValueError()
+        order = raw.get("order", [])
+        note = raw.get("note","")
+        total = raw.get("total_budget")
+        if (type(total) is not int or total//2 != budget or not isinstance(order,list)
+                or len(order)>3 or len(set(order))!=len(order) or any(s not in STOPS for s in order)
+                or not isinstance(note,str) or len(note)>300
+                or raw.get("mobility") not in ("walk","short")
+                or not isinstance(day,str) or not isinstance(start,str)):
+            raise ValueError()
+        return dict(day=day,start=start,order=order,note=note.strip(),mobility=raw["mobility"],total_budget=total)
+    except (ValueError,TypeError):
+        raise ServiceError("INVALID_REQUEST","날짜, 시작·종료 시각, 활동 순서와 두 사람의 총예산을 확인해 주세요.") from None
+
+
 def rule(sid):
     return RULES[sid.removeprefix("act_")]
 
@@ -70,9 +103,17 @@ def details(step, req):
 def plans(repo, q, req):
     """모든 후보를 조건으로 거른 뒤 현재 요청 → 카드·성향 → 여유 시간 순으로 비교."""
     acts = sorted(repo.list_activities(), key=lambda a: (rule(a.id).order, a.id))
+    outing = req.get("outing") or {}
+    order = ["act_"+STOPS[k] for k in outing.get("order",[])]
     ranked = []
     for size in (1,2,3):
         for group in combinations(acts, size):
+            if order:
+                if {a.id for a in group} != set(order):
+                    continue
+                group = sorted(group,key=lambda a:order.index(a.id))
+            if outing and req.get("food") and not any(a.id.startswith("act_meal_") for a in group):
+                continue
             kinds = {a.activity_type for a in group}
             if len(kinds) != size or (size > 1 and kinds & {"home","travel"}):
                 continue
@@ -83,11 +124,11 @@ def plans(repo, q, req):
                 continue
             if q.prefer_meal and any(a.id=="act_market" for a in group):
                 continue
-            if q.preferred_activity == "cafe" and any(a.id=="act_bookstore" for a in group):
+            if not order and q.preferred_activity == "cafe" and any(a.id=="act_bookstore" for a in group):
                 continue
             if any(a.id=="act_quick_cafe" for a in group) and q.time_min > 90 and q.budget_krw >= 11000:
                 continue
-            spare = q.time_min - (size-1)*12 - sum(rule(a.id).minimum for a in group)
+            spare = q.time_min - (15 if outing else 0) - (size-1)*12 - sum(rule(a.id).minimum for a in group)
             if spare < 0 or sum(rule(a.id).upper for a in group) > q.budget_krw:
                 continue
             if req.get("use_map"):

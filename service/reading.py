@@ -357,7 +357,10 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
         if not dynamic:
             if req["dynamic"]:
                 repo = planning.ConservativeCatalog(repo)
-            rec = recommend(repo, query, names)
+            if req.get("outing") and (req["outing"]["order"] or req.get("food")):
+                rec = dict(courses=[], closest=None, notes=["예산·시간 또는 선택한 활동과 식사 조건을 조정해 주세요."])
+            else:
+                rec = recommend(repo, query, names)
         if not dynamic and not rec["courses"]:  # 조건에 맞는 후보가 없으면 AI를 부르지 않는다
             body.update(ai_source="rules", source_label=SOURCE_LABELS["rules"],
                         date={**place_search.search_info(req), "courses": [], "course": None, "picks": [], "closest": rec["closest"], "notice": " ".join(rec["notes"]) or date_service.NO_MATCH_MESSAGE,
@@ -380,6 +383,8 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
                 course["includes_meal"] = any(s["id"] in food_ids for s in course["steps"])
         if req["dynamic"]:
             ai_payload["preferences"] = {k:req[k] for k in ("region","food","stage","goal")}
+        if req.get("outing"):
+            ai_payload["preferences"]["outing"] = req["outing"]
         ai_payload["date_candidates"] = candidates
         ai_payload["request"] = {k: req[k] for k in ("budget_krw", "time_min", "companion", "preferred_activity", "mood")} | {
             "mandatory_fields": sorted(req["mandatory"]), "cost_basis": "per_person"}
@@ -419,6 +424,8 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
             data = validate_ai(kind, ReadingAIResult.model_validate(compose_reading(kind, ai_payload, "basic")), cards, candidates)
             body["date"] = date_output(data, candidates, repo, query, names, cards, dynamic, req)
             source, error = "fallback", error_payload("AI_CALL_ERROR", ai_flow.FALLBACK_MESSAGE, e.details())
+        if req.get("outing"):
+            body["date"]["outing"] = req["outing"]
         body["date"].update(place_search.search_info(req))
         body["date"].update(place_search.enrich(req,body["date"]["course"]))
     if not daily and source != "rules":

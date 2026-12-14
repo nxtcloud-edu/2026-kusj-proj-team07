@@ -31,6 +31,23 @@ def get_service_options():
     return {**service_options(), "map_enabled": enabled(), "walk_guides": list(WALKS)}
 
 
+@router.get("/api/date/map-config")
+def map_config():
+    import os
+    import re
+    key = os.getenv("KAKAO_JS_KEY", "").strip()
+    # 로컬 개발에서 JavaScript 키 추가 후 서버를 다시 시작하지 않아도 된다.
+    rest = os.getenv("KAKAO_REST_API_KEY", "").strip()
+    if "KAKAO_JS_KEY" not in os.environ:
+        from dotenv import dotenv_values
+        from pathlib import Path
+        env = dotenv_values(Path(__file__).resolve().parents[2]/".env",interpolate=False)
+        key = (env.get("KAKAO_JS_KEY") or "").strip()
+        if key == (env.get("KAKAO_REST_API_KEY") or "").strip():
+            key = ""
+    return _respond((200, {"js_key":key if key != rest and re.fullmatch("[a-zA-Z0-9]{32}",key) else None}))
+
+
 @router.get("/api/cards")
 def get_cards():
     from service.card_images import attribution
