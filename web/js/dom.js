@@ -96,7 +96,7 @@ export function sourceBadge(result) {
   return h("div", { class: "source-label" + (result.ai_source === "fallback" ? " fallback" : ""), role: "status" }, result.source_label);
 }
 
-export function axisBars(scores, perAxis, labels) {
+export function axisBars(scores, perAxis, labels, noteFor) {
   const pairs = { E: ["D", "G"], R: ["T", "I"], X: ["N", "C"] };
   return h("div", { class: "axes" }, ["E", "R", "X"].map((axis) => {
     const [a, b] = pairs[axis];
@@ -106,6 +106,7 @@ export function axisBars(scores, perAxis, labels) {
         h("span", { class: left > right ? "on" : "" }, `${labels[a]} ${left}`),
         h("span", { class: right > left ? "on" : "" }, `${right} ${labels[b]}`)),
       h("div", { class: "axis-bar", role: "img", "aria-label": `${labels[a]} ${left}번, ${labels[b]} ${right}번 (총 ${perAxis}문항)` },
-        Array.from({ length: perAxis }, (_, i) => h("span", { class: i < left ? "left" : "right" }))));
+        Array.from({ length: perAxis }, (_, i) => h("span", { class: i < left ? "left" : "right" }))),
+      (() => { const t = noteFor ? noteFor(labels[a], labels[b], left, right) : null; return t ? h("p", { class: "muted axis-note" }, t) : null; })());
   }));
 }

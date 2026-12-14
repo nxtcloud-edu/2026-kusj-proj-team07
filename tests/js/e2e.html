@@ -83,6 +83,24 @@
     await waitFor(() => button("성향 다시 검사하기"), "홈");
     button("성향 다시 검사하기").click();
     await waitFor(() => text().includes("질문 1 / " + TOTAL), "재검사 시작");
+    // 더블 클릭: 같은 "다음"을 연달아 눌러도 한 칸만 진행
+    doc().querySelectorAll(".option")[0].click();
+    const nextBtn = button("다음");
+    nextBtn.click(); nextBtn.click();
+    await waitFor(() => text().includes("질문 2 / " + TOTAL), "더블 클릭 뒤 질문 2");
+    await sleep(400);
+    if (!text().includes("질문 2 / " + TOTAL)) failures.push("다음 더블 클릭이 두 칸 이상 진행시킴");
+    // 이탈 확인: 취소하면 화면과 답 유지, 승인하면 이동
+    const asked = [];
+    frame.contentWindow.confirm = (m) => { asked.push(m); return false; };
+    doc().querySelector("[data-nav=profile]").click();
+    await sleep(100);
+    if (asked.length !== 1 || !asked[0].includes("검사 답변은 저장되지 않아요")) failures.push("검사 이탈 확인 문구 오류: " + asked.join("|"));
+    if (!text().includes("질문 2 / " + TOTAL)) failures.push("이탈 취소 후 질문 화면이 유지되어야 함");
+    button("이전").click();
+    await waitFor(() => text().includes("질문 1 / " + TOTAL), "이전 이동");
+    if (!doc().querySelector(".option.selected")) failures.push("이전 이동 뒤 기존 답이 유지되어야 함");
+    frame.contentWindow.confirm = () => true;
     button("취소").click();
     await waitFor(() => text().includes("나의 연애 타로 홈"), "재검사 취소 뒤 홈");
     if (localStorage.getItem("tarot.profile.v1") !== JSON.stringify(stored2)) failures.push("재검사 취소 후 프로필이 바뀜");
@@ -104,6 +122,23 @@
     if (updated.type_code === stored2.type_code) failures.push("반대 답변이 반영되지 않음");
     if (JSON.stringify(updated.activity_preferences) !== '["cafe","walk"]') failures.push("재검사에서 선호 유실");
 
+    // 개인화 토글을 끈 상태로 재검사해도 값과 선호/관계 프로필이 유지됨
+    localStorage.setItem("tarot.profile.v1", JSON.stringify({ ...updated, personalization_enabled: false, relationship_profile: { version: "rp-1.0.0", answers: { q1: "a" } } }));
+    await load();
+    await waitFor(() => button("성향 다시 검사하기"), "토글 재검사 홈");
+    button("성향 다시 검사하기").click();
+    for (let i = 1; i <= TOTAL; i++) {
+      await waitFor(() => text().includes(`질문 ${i} / ${TOTAL}`), `토글 재검사 ${i}`);
+      doc().querySelectorAll(".option")[answersPlan(i)].click();
+      button(i === TOTAL ? "결과 보기" : "다음").click();
+    }
+    await waitFor(() => button("이 결과로 프로필 바꾸기"), "토글 재검사 확정 화면");
+    button("이 결과로 프로필 바꾸기").click();
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "토글 재검사 저장 뒤 홈");
+    const kept = JSON.parse(localStorage.getItem("tarot.profile.v1"));
+    if (kept.personalization_enabled !== false) failures.push("재검사에서 personalization_enabled=false 유실");
+    if (JSON.stringify(kept.activity_preferences) !== '["cafe","walk"]') failures.push("토글 재검사에서 선호 유실");
+    if (JSON.stringify(kept.relationship_profile) !== '{"version":"rp-1.0.0","answers":{"q1":"a"}}') failures.push("토글 재검사에서 관계 프로필 유실");
     // 프로필 버전이 지원되지 않으면 복원 거절
     localStorage.setItem("tarot.profile.v1", JSON.stringify({ ...updated, test_version: "tt-9.9.9" }));
     await load();

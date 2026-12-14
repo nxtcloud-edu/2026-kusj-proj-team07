@@ -1,5 +1,6 @@
 import { shareControls } from "/js/share.js";
-import { ProfileStore, ProfileStoreError, MAX_SAVE_RETRIES, CURRENT_TEST_VERSION } from "/js/profile_store.js";
+import { ProfileStore, ProfileStoreError, MAX_SAVE_RETRIES, CURRENT_TEST_VERSION, PER_AXIS } from "/js/profile_store.js";
+import { marginNote } from "/js/axis_note.js";
 import { h, render, notice, api, characterCard, characterHero, axisBars, cardImage } from "/js/dom.js";
 import * as data from "/js/data.js";
 import { setupReading, openReading, cancelReading, openDaily } from "/js/reading.js";
@@ -34,6 +35,7 @@ async function startTest(mode) {
   state.answers = {};
   state.index = 0;
   state.pending = null;
+  advancing = false;
   try {
     await loadQuestionnaire();
   } catch (e) {
@@ -44,7 +46,7 @@ async function startTest(mode) {
   showQuestion();
 }
 
-function showQuestion(errorText) {
+function showQuestion(errorText, focus) {
   const qn = state.questionnaire;
   const q = qn.questions[state.index];
   const total = qn.total;
@@ -53,26 +55,43 @@ function showQuestion(errorText) {
   const options = Object.entries(q.options).map(([key, text]) =>
     h("button", {
       class: "option" + (chosen === key ? " selected" : ""), type: "button", "aria-pressed": chosen === key ? "true" : "false",
-      onclick: () => { state.answers[q.id] = key; showQuestion(); },
+      onclick: () => { state.answers[q.id] = key; advancing = false; showQuestion(undefined, "option:" + key); },
     }, text));
   render(h("section", { class: "page" },
     h("div", { class: "muted" }, `질문 ${state.index + 1} / ${total}`),
     h("div", { class: "progress", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": total, "aria-valuenow": state.index + 1 },
       h("span", { style: { width: `${((state.index + 1) / total) * 100}%` } })),
-    h("h2", { class: "q-title" }, q.text_ko),
+    h("p", { class: "muted", style: { fontSize: "0.85em" } }, "답변은 끝까지 마쳐야 저장돼요."),
+    h("h2", { class: "q-title", tabindex: "-1" }, q.text_ko),
     h("div", { role: "group", "aria-label": "답 고르기" }, options),
+    last ? h("p", { class: "last-note muted" }, "마지막 질문이에요. 고르고 '결과 보기'를 눌러 주세요.") : null,
     errorText ? notice("error", errorText) : null,
     h("div", { class: "row" },
-      h("button", { class: "btn", disabled: state.index === 0 ? "disabled" : false, onclick: () => { state.index -= 1; showQuestion(); } }, "이전"),
+      h("button", { class: "btn", disabled: state.index === 0 ? "disabled" : false, onclick: () => { advancing = false; state.index -= 1; showQuestion(undefined, "title"); } }, "이전"),
       h("button", { class: "btn primary", onclick: () => onNext(q, last) }, last ? "결과 보기" : "다음"),
       state.mode === "retake" ? h("button", { class: "btn ghost", onclick: () => { state.answers = {}; showHome(); } }, "취소") : null),
     state.index === 0 ? h("p", { class: "muted", style: { marginTop: "24px" } }, qn.note) : null));
+  if (focus === "title") document.querySelector("#app .q-title")?.focus();
+  else if (focus && focus.startsWith("option:")) {
+    const i = Object.keys(q.options).indexOf(focus.slice(7));
+    document.querySelectorAll("#app .option")[i]?.focus({ preventScroll: true });
+  }
 }
 
+// 짧은 시간의 반복 탭이 질문을 여러 칸 넘기거나 결과 요청을 중복 전송하지 않게 한다.
+let advancing = false;
 function onNext(q, last) {
+  if (advancing) return;
+  if (state.questionnaire.questions[state.index]?.id !== q.id) return; // 이미 넘어간 화면의 버튼
   if (!state.answers[q.id]) { showQuestion("답을 하나 골라 주세요."); return; }
-  if (!last) { state.index += 1; showQuestion(); return; }
-  submitAnswers();
+  advancing = true;
+  if (!last) {
+    state.index += 1; showQuestion(undefined, "title");
+    setTimeout(() => { advancing = false; }, 300);
+    return;
+  }
+  const done = () => { advancing = false; };
+  submitAnswers().then(done, done);
 }
 
 async function submitAnswers() {
@@ -97,29 +116,47 @@ async function submitAnswers() {
 function showResult(errorText) {
   const p = state.pending;
   const isRetake = state.mode === "retake";
-  const perAxis = state.questionnaire?.per_axis || 7;
-  render(h("section", { class: "page" },
+  const c = p.character;
+  const perAxis = PER_AXIS[p.profile?.test_version] || state.questionnaire?.per_axis || 7;
+  const detail = (title, text) => text ? h("details", { class: "detail-layer" }, h("summary", {}, title), h("p", {}, text)) : null;
+  render(h("section", { class: "page result-screen" },
     h("h1", { class: "sr-only" }, "당신의 기본 타로 캐릭터"),
-    characterHero(p.character, "당신의 기본 타로 캐릭터", h("p", {}, p.character.description)),
+    characterHero(c, "당신의 기본 타로 캐릭터"),
+    h("h2", {}, "핵심 성향"),
+    h("p", {}, c.description),
     h("hr", { class: "divider" }),
     h("h2", {}, "세 가지 성향의 선택 분포"),
     h("p", { class: "muted" }, `축마다 ${perAxis}문항 중 더 많이 고른 쪽이 캐릭터를 정해요. 막대는 실제로 고른 횟수예요.`),
-    axisBars(p.scores, perAxis, data.DIR_LABEL),
+    axisBars(p.scores, perAxis, data.DIR_LABEL, (ll, rl, l, r) => marginNote(l, r, ll, rl)),
     h("hr", { class: "divider" }),
     h("div", { class: "stack" },
-      h("div", {}, h("h3", {}, "관계에서 드러날 수 있는 장점"), h("p", {}, p.character.strength)),
-      h("div", {}, h("h3", {}, "함께 돌아볼 수 있는 관점"), h("p", {}, p.character.tip))),
-    shareControls(p.character),
-    notice("info", p.disclaimer),
+      h("div", {}, h("h3", {}, "관계에서 드러날 수 있는 강점"), h("p", {}, c.strength)),
+      h("div", {}, h("h3", {}, "함께 조율해 볼 지점"), h("p", {}, c.friction_point))),
+    h("h2", {}, "더 자세히 보기"),
+    h("div", { class: "detail-list" },
+      detail("애정 표현", c.affection_style),
+      detail("편안한 관계 환경", c.comfort_environment),
+      detail("갈등이 생기면", c.conflict_watch),
+      detail("어울리는 데이트", c.date_fit),
+      detail("이 카드인 이유", c.card_connection),
+      detail("스스로에게 물어보기", c.reflection_question)),
+    h("h2", {}, "AI 상담에서의 활용"),
+    h("p", {}, "상담에서는 이 성향을 설명 방식과 대화 제안을 고를 때 참고해요. 직접 말해 준 고민이 언제나 우선이고, 내 프로필에서 개인화를 끌 수도 있어요."),
+    h("hr", { class: "divider" }),
+    shareControls(c),
+    h("p", { class: "muted" }, "이 결과는 지금의 경향을 보여 줄 뿐, 고정된 정체성이 아니에요."),
+    notice("info", c.disclaimer || p.disclaimer),
     errorText ? notice("error", errorText) : null,
     h("div", { class: "row" },
-      h("button", { class: "btn primary", onclick: saveProfile },
+      h("button", { class: "btn primary", onclick: () => saveProfile() },
         state.saveFailures > 0 ? `다시 저장하기 (${state.saveFailures}/${MAX_SAVE_RETRIES}회 실패)` : (isRetake ? "이 결과로 프로필 바꾸기" : "프로필 저장하고 시작하기")),
+      isRetake ? null : h("button", { class: "btn", onclick: () => saveProfile("love") }, "프로필 저장하고 상담 시작"),
+      isRetake ? null : h("button", { class: "btn", onclick: () => saveProfile("date") }, "저장하고 데이트 추천 보기"),
       isRetake ? h("button", { class: "btn ghost", onclick: () => { state.pending = null; showHome(); } }, "취소")
         : h("button", { class: "btn ghost", onclick: () => startTest("first") }, "다시 해 보기"))));
 }
 
-function saveProfile() {
+function saveProfile(next) {
   const p = state.pending;
   if (state.saveFailures >= MAX_SAVE_RETRIES) {
     showResult("저장에 계속 실패했어요. 브라우저의 저장 공간(시크릿 모드, 저장 차단 설정)을 확인한 뒤 페이지를 새로고침해 주세요. 결과는 이 화면에 남아 있어요.");
@@ -135,6 +172,7 @@ function saveProfile() {
     // 재검사해도 활동 선호와 심화 관계 프로필은 그대로 둔다.
     profile = { ...profile, activity_preferences: old?.activity_preferences ?? [] };
     if (old?.relationship_profile) profile.relationship_profile = old.relationship_profile;
+    if (old && Object.prototype.hasOwnProperty.call(old, "personalization_enabled")) profile.personalization_enabled = old.personalization_enabled;
   }
   try {
     store.save(profile);
@@ -148,7 +186,8 @@ function saveProfile() {
   }
   state.homeNotice = "프로필을 저장했어요. 같은 브라우저로 다시 방문하면 테스트 없이 이 프로필을 불러와요.";
   state.pending = null;
-  showHome();
+  const home = showHome();
+  if (next) Promise.resolve(home).then(() => openReading(next));
 }
 
 // ---------- 공통 셸: 내비게이션, 진행 중 상담 보호, AI 모드 표시 ----------
@@ -156,7 +195,11 @@ function saveProfile() {
 function consultationActive() {
   return Boolean(document.querySelector("#app .result, #app .guided"));
 }
+function testActive() {
+  return Boolean(document.querySelector("#app .q-title"));
+}
 function leaveConsultation() {
+  if (testActive()) return window.confirm("진행 중인 검사 답변은 저장되지 않아요. 나가면 처음부터 다시 해야 해요. 나갈까요?");
   if (!consultationActive()) return true;
   return window.confirm("진행 중인 상담은 저장되지 않아요. 이 화면을 떠나면 카드와 대화가 사라져요. 이동할까요?");
 }
@@ -261,8 +304,13 @@ function profilePanel(st, character, profile) {
   return h("aside", { class: "me-panel", "aria-label": "연애 성향 검사" },
     h("div", { class: "me-copy" },
       h("strong", {}, "나의 연애 타로 캐릭터 알아보기"),
-      h("p", { class: "muted" }, "21개 질문으로 감정 표현, 관계의 거리, 경험 선호를 살펴 8가지 캐릭터 중 하나를 만나요. 약 4분 · 결과는 이 브라우저에만 저장돼요."),
-      h("p", { class: "muted" }, "검사를 하지 않아도 모든 상담을 이용할 수 있어요.")),
+      h("p", { class: "muted" }, "21개 질문 · 약 3~4분 · 감정 표현, 거리와 자율성, 경험 선호 세 가지를 살펴봐요."),
+      h("ul", { class: "muted me-points" },
+        h("li", {}, "결과: 8가지 타로 캐릭터 중 하나와 세 축의 경향, 관계에서의 강점과 조율할 점"),
+        h("li", {}, "활용: AI 상담과 데이트 추천이 설명하는 방식에 참고해요. 내 프로필에서 끌 수 있어요."),
+        h("li", {}, "선택: 검사를 하지 않아도 모든 상담을 이용할 수 있어요."),
+        h("li", {}, "결과는 이 브라우저에만 저장돼요.")),
+      h("p", { class: "muted" }, "검증된 심리 진단이 아니라 재미와 자기 이해를 위한 도구예요.")),
     h("div", { class: "me-actions" }, h("button", { class: "btn", onclick: () => startTest("first") }, "테스트 시작하기 · 연애 성향")));
 }
 
