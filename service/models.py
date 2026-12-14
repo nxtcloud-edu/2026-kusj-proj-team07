@@ -16,3 +16,4 @@ class UserProfile(BaseModel):
     activity_preferences: list[str] = Field(default_factory=list, max_length=3)
     # 선택형 심화 관계 프로필 {version, answers}. 답하지 않으면 없다.
     relationship_profile: dict | None = None
+    personalization_enabled: bool = True

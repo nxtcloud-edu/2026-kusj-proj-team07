@@ -7,6 +7,7 @@ import { inspect } from "/js/atlas.js";
 import { DailyStore, koreaDate } from "/js/daily_store.js";
 import * as data from "/js/data.js";
 import { conversationPanel } from "/js/conversation.js";
+import { profileForRequest } from "/js/personalization.js";
 
 const AI_TIMEOUT_MS = 45000; // 서버의 AI 최대 대기(잠정 30초)보다 길게
 let ctx = null;
@@ -37,7 +38,7 @@ export function shuffleInPlace(arr) {
 function loadProfile() {
   try {
     if (ctx.guestMode()) return null;
-    return ctx.store.load();
+    return profileForRequest(ctx.store.load());
   } catch (e) {
     render(h("section", { class: "page" }, h("h2", {}, "프로필을 불러오지 못했어요"), notice("error", "저장된 프로필을 읽을 수 없어요. (프로필 저장 문제)"),
       h("div", { class: "row" }, h("button", { class: "btn primary", onclick: () => ctx.startTest("first") }, "성향 테스트 다시 하기"), h("button", { class: "btn", onclick: ctx.showGuestHome }, "프로필 없이 이용하기"))));

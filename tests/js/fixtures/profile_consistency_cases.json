@@ -1,0 +1,691 @@
+{
+ "note": "Python validate_profile과 JS profileProblems가 같은 판정을 내려야 한다. 서버만 확인하는 규칙(rp 선택지 ID)은 제외.",
+ "cases": [
+  {
+   "name": "tt-1.0.0 기본",
+   "valid": true,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0"
+   }
+  },
+  {
+   "name": "tt-2.0.0 기본",
+   "valid": true,
+   "profile": {
+    "type_code": "GIC",
+    "character_id": "character:hermit",
+    "tendency_scores": {
+     "E": {
+      "D": 2,
+      "G": 5
+     },
+     "R": {
+      "T": 3,
+      "I": 4
+     },
+     "X": {
+      "N": 1,
+      "C": 6
+     }
+    },
+    "test_version": "tt-2.0.0"
+   }
+  },
+  {
+   "name": "활동 선호 포함",
+   "valid": true,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0",
+    "activity_preferences": [
+     "cafe",
+     "walk"
+    ]
+   }
+  },
+  {
+   "name": "토글 true",
+   "valid": true,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0",
+    "personalization_enabled": true
+   }
+  },
+  {
+   "name": "토글 false",
+   "valid": true,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0",
+    "personalization_enabled": false
+   }
+  },
+  {
+   "name": "tt-2.0.0 토글 false",
+   "valid": true,
+   "profile": {
+    "type_code": "GIC",
+    "character_id": "character:hermit",
+    "tendency_scores": {
+     "E": {
+      "D": 2,
+      "G": 5
+     },
+     "R": {
+      "T": 3,
+      "I": 4
+     },
+     "X": {
+      "N": 1,
+      "C": 6
+     }
+    },
+    "test_version": "tt-2.0.0",
+    "personalization_enabled": false
+   }
+  },
+  {
+   "name": "rp-1.0.0 포함",
+   "valid": true,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0",
+    "relationship_profile": {
+     "version": "rp-1.0.0",
+     "answers": {
+      "d1": "talk_now",
+      "d5": "unsure"
+     }
+    }
+   }
+  },
+  {
+   "name": "rp 빈 답",
+   "valid": true,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0",
+    "relationship_profile": {
+     "version": "rp-1.0.0",
+     "answers": {}
+    }
+   }
+  },
+  {
+   "name": "rp null",
+   "valid": true,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0",
+    "relationship_profile": null
+   }
+  },
+  {
+   "name": "모든 선택 필드와 토글 false",
+   "valid": true,
+   "profile": {
+    "type_code": "GIC",
+    "character_id": "character:hermit",
+    "tendency_scores": {
+     "E": {
+      "D": 2,
+      "G": 5
+     },
+     "R": {
+      "T": 3,
+      "I": 4
+     },
+     "X": {
+      "N": 1,
+      "C": 6
+     }
+    },
+    "test_version": "tt-2.0.0",
+    "activity_preferences": [
+     "cafe"
+    ],
+    "relationship_profile": {
+     "version": "rp-1.0.0",
+     "answers": {
+      "d1": "talk_now",
+      "d5": "unsure"
+     }
+    },
+    "personalization_enabled": false
+   }
+  },
+  {
+   "name": "토글 문자열",
+   "valid": false,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0",
+    "personalization_enabled": "yes"
+   }
+  },
+  {
+   "name": "토글 1",
+   "valid": false,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0",
+    "personalization_enabled": 1
+   }
+  },
+  {
+   "name": "토글 0",
+   "valid": false,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0",
+    "personalization_enabled": 0
+   }
+  },
+  {
+   "name": "토글 null",
+   "valid": false,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0",
+    "personalization_enabled": null
+   }
+  },
+  {
+   "name": "알 수 없는 필드",
+   "valid": false,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0",
+    "extra": 1
+   }
+  },
+  {
+   "name": "필수 필드 누락",
+   "valid": false,
+   "profile": {
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0"
+   }
+  },
+  {
+   "name": "지원하지 않는 버전",
+   "valid": false,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-9.9.9"
+   }
+  },
+  {
+   "name": "축 합계 오류",
+   "valid": false,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 3,
+      "G": 3
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0"
+   }
+  },
+  {
+   "name": "tt-2.0.0 축 합계 오류",
+   "valid": false,
+   "profile": {
+    "type_code": "GIC",
+    "character_id": "character:hermit",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 2
+     },
+     "R": {
+      "T": 3,
+      "I": 4
+     },
+     "X": {
+      "N": 1,
+      "C": 6
+     }
+    },
+    "test_version": "tt-2.0.0"
+   }
+  },
+  {
+   "name": "점수와 코드 불일치",
+   "valid": false,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 1,
+      "G": 4
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0"
+   }
+  },
+  {
+   "name": "캐릭터 불일치",
+   "valid": false,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:fool",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0"
+   }
+  },
+  {
+   "name": "활동 선호 4개",
+   "valid": false,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0",
+    "activity_preferences": [
+     "cafe",
+     "walk",
+     "food",
+     "home"
+    ]
+   }
+  },
+  {
+   "name": "활동 선호 중복",
+   "valid": false,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0",
+    "activity_preferences": [
+     "cafe",
+     "cafe"
+    ]
+   }
+  },
+  {
+   "name": "rp 버전 오류",
+   "valid": false,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0",
+    "relationship_profile": {
+     "version": "rp-9",
+     "answers": {}
+    }
+   }
+  },
+  {
+   "name": "rp 답이 문자열 아님",
+   "valid": false,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0",
+    "relationship_profile": {
+     "version": "rp-1.0.0",
+     "answers": {
+      "d1": 3
+     }
+    }
+   }
+  },
+  {
+   "name": "rp answers가 객체 아님",
+   "valid": false,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0",
+    "relationship_profile": {
+     "version": "rp-1.0.0",
+     "answers": [
+      "talk_now"
+     ]
+    }
+   }
+  },
+  {
+   "name": "토글만 잘못된 rp와 함께",
+   "valid": false,
+   "profile": {
+    "type_code": "DTN",
+    "character_id": "character:sun",
+    "tendency_scores": {
+     "E": {
+      "D": 4,
+      "G": 1
+     },
+     "R": {
+      "T": 3,
+      "I": 2
+     },
+     "X": {
+      "N": 4,
+      "C": 1
+     }
+    },
+    "test_version": "tt-1.0.0",
+    "relationship_profile": {
+     "version": "x",
+     "answers": {}
+    },
+    "personalization_enabled": true
+   }
+  }
+ ]
+}

@@ -1,10 +1,124 @@
 <!doctype html><meta charset="utf-8"><title>ProfileStore checks</title>
 <pre id="result">running</pre>
 <script type="module">
-  import { runProfileStoreChecks } from "/__tests__/profile_store_checks.mjs";
+  import { runProfileStoreChecks, SAMPLE } from "/__tests__/profile_store_checks.mjs";
+  import { profileProblems } from "/js/profile_store.js";
   let report;
   try {
     const failures = runProfileStoreChecks();
+    const check = (name, fn) => { try { fn(); } catch (e) { failures.push(name + ": " + (e && e.message ? e.message : e)); } };
+    const assert = (c, m) => { if (!c) throw new Error(m || "assertion failed"); };
+    const SAMPLE_V2 = {
+      type_code: "GIC", character_id: "character:hermit",
+      tendency_scores: { E: { D: 2, G: 5 }, R: { T: 3, I: 4 }, X: { N: 1, C: 6 } },
+      test_version: "tt-2.0.0",
+    };
+    const RP = { version: "rp-1.0.0", answers: { d1: "talk_now", d5: "unsure" } };
+
+    check("personalization_enabled boolean은 통과", () => {
+      for (const v of [true, false]) assert(profileProblems({ ...SAMPLE, personalization_enabled: v }).length === 0, String(v));
+    });
+    check("personalization_enabled 누락은 통과", () => {
+      assert(!("personalization_enabled" in SAMPLE));
+      assert(profileProblems(SAMPLE).length === 0);
+    });
+    check("personalization_enabled가 boolean이 아니면 거부", () => {
+      for (const v of ["yes", 1, 0, null]) {
+        const probs = profileProblems({ ...SAMPLE, personalization_enabled: v });
+        assert(probs.includes("personalization_enabled_type"), JSON.stringify(v) + " -> " + probs);
+      }
+    });
+    check("기존 tt-1.0.0, tt-2.0.0, rp-1.0.0 프로필 통과", () => {
+      assert(profileProblems(SAMPLE).length === 0);
+      assert(profileProblems(SAMPLE_V2).length === 0);
+      assert(profileProblems({ ...SAMPLE, relationship_profile: RP }).length === 0);
+    });
+
+    const resp = await fetch("/__tests__/fixtures/profile_consistency_cases.json");
+    const fixture = await resp.json();
+    assert(fixture.cases.length > 0, "fixture 비어 있음");
+    for (const c of fixture.cases) {
+      check("일관성: " + c.name, () => {
+        const probs = profileProblems(structuredClone(c.profile));
+        assert((probs.length === 0) === c.valid, "expected valid=" + c.valid + ", problems=" + JSON.stringify(probs));
+      });
+    }
+    // Feature: love-profile-phase2, Property 8: Stored_Profile 저장·로드 라운드트립
+    // Validates: Requirements 13.6
+    {
+      const { ProfileStore } = await import("/js/profile_store.js");
+      const optionsJson = await (await fetch("/api/profile/options")).json();
+      const deepJson = await (await fetch("/api/profile/deep-questions")).json();
+      const activityIds = optionsJson.options.map((o) => o.id);
+      const deepQs = deepJson.questions.map((q) => ({ id: q.id, options: q.options.map((o) => o.id) }));
+      assert(activityIds.length > 0 && deepQs.length > 0, "옵션/심화 질문 비어 있음");
+      let seed = 20260508;
+      const rand = () => { // mulberry32
+        seed = (seed + 0x6D2B79F5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const randInt = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
+      const pick = (arr) => arr[randInt(0, arr.length - 1)];
+      const AX = { E: ["D", "G"], R: ["T", "I"], X: ["N", "C"] };
+      const CH = { DTN: "sun", DTC: "empress", DIN: "magician", DIC: "star", GTN: "lovers", GTC: "high_priestess", GIN: "fool", GIC: "hermit" };
+      const genProfile = () => {
+        const version = rand() < 0.5 ? "tt-2.0.0" : "tt-1.0.0";
+        const per = version === "tt-2.0.0" ? 7 : 5;
+        const min = Math.floor(per / 2) + 1;
+        const scores = {}; let code = "";
+        for (const axis of ["E", "R", "X"]) {
+          const [f, s] = AX[axis];
+          const fv = randInt(0, per);
+          scores[axis] = { [f]: fv, [s]: per - fv };
+          code += fv >= min ? f : s;
+        }
+        const p = { type_code: code, character_id: "character:" + CH[code], tendency_scores: scores, test_version: version };
+        const pool = [...activityIds]; const prefs = [];
+        for (let n = randInt(0, 3); n > 0; n--) prefs.push(pool.splice(randInt(0, pool.length - 1), 1)[0]);
+        p.activity_preferences = prefs;
+        if (rand() < 0.5) {
+          const answers = {};
+          for (const q of deepQs) if (rand() < 0.6) answers[q.id] = pick(q.options);
+          p.relationship_profile = { version: "rp-1.0.0", answers };
+        }
+        const t = rand();
+        if (t < 1 / 3) p.personalization_enabled = true;
+        else if (t < 2 / 3) p.personalization_enabled = false;
+        return p;
+      };
+      const mem = new Map(); // 격리된 메모리 저장소: 실제 localStorage를 건드리지 않는다.
+      const storage = {
+        getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+        setItem: (k, v) => { mem.set(k, String(v)); },
+        removeItem: (k) => { mem.delete(k); },
+      };
+      const store = new ProfileStore(storage);
+      const N = 150;
+      let withRp = 0, withAbsent = 0, withTrue = 0, withFalse = 0;
+      for (let i = 0; i < N; i++) {
+        const p = genProfile();
+        if (p.relationship_profile) withRp++;
+        if (!("personalization_enabled" in p)) withAbsent++; else if (p.personalization_enabled) withTrue++; else withFalse++;
+        check("Property 8 표본 " + i, () => {
+          const probs = profileProblems(p);
+          assert(probs.length === 0, "생성 표본이 유효하지 않음: " + probs + " " + JSON.stringify(p));
+          store.save(p);
+          const back = store.load();
+          assert(JSON.stringify(back) === JSON.stringify(JSON.parse(JSON.stringify(p))), "라운드트립 불일치: " + JSON.stringify(p));
+          assert(!("personalization_enabled" in p) || back.personalization_enabled === p.personalization_enabled, "토글 불일치");
+          assert("personalization_enabled" in p || !("personalization_enabled" in back), "누락 토글이 생김");
+          assert(Object.keys(back).sort().join() === Object.keys(p).sort().join(), "키 집합 불일치");
+        });
+      }
+      check("Property 8 표본 분포", () => {
+        assert(withRp > 20 && withRp < N - 20, "rp 분포 편중 " + withRp);
+        assert(withAbsent > 20 && withTrue > 20 && withFalse > 20, "토글 분포 편중");
+      });
+      store.clear();
+      check("Property 8 저장소 정리", () => assert(mem.size === 0));
+    }
     report = { name: "profile_store", ok: failures.length === 0, failures };
   } catch (e) {
     report = { name: "profile_store", ok: false, failures: ["runner: " + e] };

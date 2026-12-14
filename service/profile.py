@@ -37,7 +37,7 @@ def validate_profile(profile: Any) -> UserProfile:
     for key in required:
         if key not in profile:
             reasons.append(f"missing:{key}")
-    extra = set(profile) - set(required) - {"activity_preferences", "relationship_profile"}
+    extra = set(profile) - set(required) - {"activity_preferences", "relationship_profile", "personalization_enabled"}
     if extra:
         reasons.append("unknown_fields")
     if reasons:
@@ -87,6 +87,9 @@ def validate_profile(profile: Any) -> UserProfile:
             reasons.append("activity_preferences_duplicate")
         if any(p not in characters.allowed_activity_ids() for p in prefs):
             reasons.append("activity_preferences_not_allowed")
+
+    if "personalization_enabled" in profile and not isinstance(profile["personalization_enabled"], bool):
+        reasons.append("personalization_enabled_type")
 
     reasons.extend(relationship_profile.problems(profile.get("relationship_profile")))
 

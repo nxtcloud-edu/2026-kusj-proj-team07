@@ -98,7 +98,7 @@ def profile_validate(payload: dict[str, Any] = Body(...)):
     return {
         "success": True,
         "valid": True,
-        "profile": profile.model_dump(),
+        "profile": profile.model_dump(exclude=set() if "personalization_enabled" in profile.model_fields_set else {"personalization_enabled"}),
         "character": characters.character_by_id(profile.character_id),
     }
 

@@ -37,7 +37,8 @@ export function profileProblems(p) {
     if (!(k in p)) problems.push("missing:" + k);
   }
   if (problems.length) return problems;
-  if (Object.keys(p).some((k) => !["type_code", "character_id", "tendency_scores", "test_version", "activity_preferences", "relationship_profile"].includes(k))) problems.push("unknown_fields");
+  if (Object.keys(p).some((k) => !["type_code", "character_id", "tendency_scores", "test_version", "activity_preferences", "relationship_profile", "personalization_enabled"].includes(k))) problems.push("unknown_fields");
+  if (p.personalization_enabled !== undefined && typeof p.personalization_enabled !== "boolean") problems.push("personalization_enabled_type");
   const perAxis = PER_AXIS[p.test_version];
   if (!perAxis) return ["unsupported_test_version"];
   const code = p.type_code;

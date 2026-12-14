@@ -1,0 +1,168 @@
+<!doctype html><meta charset="utf-8"><title>personalization checks</title>
+<pre id="result">running</pre>
+<script type="module">
+  import { profileForRequest, personalizationEnabled } from "/js/personalization.js";
+  import { ProfileStore, profileProblems } from "/js/profile_store.js";
+  import * as data from "/js/data.js";
+
+  // ---- 공용: 시드 PRNG(mulberry32)와 유효 Stored_Profile 생성기 (후속 속성 섹션에서 재사용) ----
+  function makeRng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const randInt = (rng, lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+
+  const AXES = [["E", "D", "G"], ["R", "T", "I"], ["X", "N", "C"]];
+  const SLUG = { DTN: "sun", DTC: "empress", DIN: "magician", DIC: "star", GTN: "lovers", GTC: "high_priestess", GIN: "fool", GIC: "hermit" };
+  // 실제 활동 옵션/심화 질문(서버 제공)에서 id를 가져온다.
+  const ACTIVITIES = (await data.activityOptions()).options.map((o) => o.id);
+  const deep = await data.deepQuestions();
+
+  function genTendency(rng, version) {
+    const total = version === "tt-2.0.0" ? 7 : 5;
+    const minWin = Math.floor(total / 2) + 1;
+    const scores = {};
+    let code = "";
+    for (const [axis, l, r] of AXES) {
+      const win = randInt(rng, minWin, total);
+      const leftWins = rng() < 0.5;
+      scores[axis] = { [l]: leftWins ? win : total - win, [r]: leftWins ? total - win : win };
+      code += leftWins ? l : r;
+    }
+    return { scores, code };
+  }
+
+  function genProfile(rng, enabled) {
+    const version = rng() < 0.5 ? "tt-2.0.0" : "tt-1.0.0";
+    const { scores, code } = genTendency(rng, version);
+    const pool = ACTIVITIES.slice();
+    const prefs = [];
+    for (let n = randInt(rng, 0, 3); n > 0; n--) prefs.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+    const p = {
+      test_version: version,
+      type_code: code,
+      character_id: "character:" + SLUG[code],
+      tendency_scores: scores,
+      activity_preferences: prefs,
+    };
+    if (rng() < 0.5) {
+      const answers = {};
+      const qs = deep.questions.slice();
+      for (let n = randInt(rng, 1, qs.length); n > 0; n--) {
+        const q = qs.splice(Math.floor(rng() * qs.length), 1)[0];
+        answers[q.id] = q.options[Math.floor(rng() * q.options.length)].id;
+      }
+      p.relationship_profile = { version: "rp-1.0.0", answers };
+    }
+    if (enabled === true || enabled === false) p.personalization_enabled = enabled;
+    return p;
+  }
+
+  // 테스트 전용 저장소 스텁(실제 localStorage와 키를 건드리지 않는다)
+  function memoryStorage() {
+    const m = new Map();
+    return {
+      getItem: (k) => (m.has(k) ? m.get(k) : null),
+      setItem: (k, v) => { m.set(k, String(v)); },
+      removeItem: (k) => { m.delete(k); },
+    };
+  }
+
+  const failures = [];
+  let report;
+  try {
+    // 생성기 자체 검증: 모든 생성 프로필이 유효해야 한다.
+    {
+      const rng = makeRng(0x5EED0001);
+      for (let i = 0; i < 300; i++) {
+        const p = genProfile(rng, [true, false, undefined][i % 3]);
+        const pr = profileProblems(p);
+        if (pr.length) failures.push(`GEN #${i} 유효하지 않은 프로필: ${pr.join(",")}`);
+      }
+    }
+
+    // Feature: love-profile-phase2, Property 5
+    // Validates: 토글이 꺼진 프로필은 요청에서 완전히 제외된다
+    {
+      const rng = makeRng(0x5EED0005);
+      const N = 200;
+      for (let i = 0; i < N; i++) {
+        const off = genProfile(rng, false);
+        if (profileForRequest(off) !== null) failures.push(`P5 #${i} 꺼진 프로필이 null 아님`);
+        if (profileForRequest(off) !== profileForRequest(null)) failures.push(`P5 #${i} null 입력 결과와 다름`);
+        if (personalizationEnabled(off) !== false) failures.push(`P5 #${i} personalizationEnabled true`);
+        const state = [true, undefined][i % 2];
+        const on = genProfile(rng, state);
+        if (profileForRequest(on) !== on) failures.push(`P5 #${i} 켜진/미지정 프로필이 같은 객체 아님`);
+      }
+      if (profileForRequest(undefined) !== undefined) failures.push("P5 undefined 통과 실패");
+      if (profileForRequest(null) !== null) failures.push("P5 null 통과 실패");
+    }
+
+    // Feature: love-profile-phase2, Property 7
+    // Validates: 토글 변경은 다른 프로필 필드를 바꾸지 않는다
+    {
+      const rng = makeRng(0x5EED0007);
+      const N = 200;
+      const FIELDS = ["tendency_scores", "type_code", "character_id", "test_version", "activity_preferences", "relationship_profile"];
+      for (let i = 0; i < N; i++) {
+        const original = genProfile(rng, [true, false, undefined][i % 3]);
+        const store = new ProfileStore(memoryStorage(), { key: "test.profile.p7" });
+        store.save(original);
+        const before = store.load();
+        const beforeJson = JSON.stringify(before);
+        const wasEnabled = before.personalization_enabled !== false;
+        // profile_page.js의 토글 갱신과 같은 방식
+        store.save({ ...before, personalization_enabled: !wasEnabled });
+        const after = store.load();
+        for (const f of FIELDS) {
+          if (JSON.stringify(after[f]) !== JSON.stringify(before[f])) failures.push(`P7 #${i} ${f} 변경됨`);
+        }
+        if (after.personalization_enabled !== !wasEnabled) failures.push(`P7 #${i} 토글 값 반영 안 됨`);
+        const extra = Object.keys(after).filter((k) => !FIELDS.includes(k) && k !== "personalization_enabled");
+        if (extra.length) failures.push(`P7 #${i} 예상 밖 필드 ${extra}`);
+        if (JSON.stringify(before) !== beforeJson) failures.push(`P7 #${i} 이전 객체가 변형됨`);
+        // 한 번 더 토글하면 원래 값으로 돌아온다
+        store.save({ ...after, personalization_enabled: wasEnabled });
+        const back = store.load();
+        if (JSON.stringify({ ...back, personalization_enabled: undefined }) !== JSON.stringify({ ...before, personalization_enabled: undefined })) failures.push(`P7 #${i} 되돌린 뒤 다른 필드 변경`);
+      }
+    }
+
+    // Feature: love-profile-phase2, Property 9
+    // Validates: Requirements 9.12, 13.8 (토글 필드 누락은 항상 "켜짐"으로 해석된다)
+    {
+      const rng = makeRng(0x5EED0009);
+      const N = 120;
+      for (const state of [true, false, undefined]) {
+        for (let i = 0; i < N; i++) {
+          const original = genProfile(rng, state);
+          const store = new ProfileStore(memoryStorage(), { key: "test.profile.p9" });
+          store.save(original);
+          const loaded = store.load();
+          const tag = `P9[${state}] #${i}`;
+          if (loaded === null || loaded === undefined) { failures.push(`${tag} 로드 실패`); continue; }
+          const got = personalizationEnabled(loaded);
+          if (got !== personalizationEnabled(original)) failures.push(`${tag} 저장 전후 해석 불일치`);
+          const expected = state === false ? false : true;
+          if (got !== expected) failures.push(`${tag} 기대 ${expected}, 실제 ${got}`);
+          if (state === undefined && "personalization_enabled" in loaded && loaded.personalization_enabled !== undefined) {
+            failures.push(`${tag} 누락 필드가 로드 후 생김`);
+          }
+        }
+      }
+    }
+
+    report = { name: "personalization", ok: failures.length === 0, failures };
+  } catch (e) {
+    report = { name: "personalization", ok: false, failures: ["runner: " + e] };
+  }
+  document.getElementById("result").textContent = JSON.stringify(report);
+  await fetch("/__report__/personalization", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) });
+</script>

@@ -78,3 +78,67 @@ def test_property_3_generated_profiles_are_valid(answers, prefs):
     broken["type_code"] = ("G" if broken["type_code"][0] == "D" else "D") + broken["type_code"][1:]
     with pytest.raises(ProfileError):
         validate_profile(broken)  # 성향 점수 및 캐릭터와 어긋나면 반드시 거부
+
+
+# --- personalization_enabled 검증과 서버·클라이언트 일관성 (Task 7.7) ---
+import json
+from pathlib import Path
+from service import relationship_profile
+from service.profile import VERSION_FILES
+
+CONSISTENCY_FIXTURE = Path(__file__).parent / "js" / "fixtures" / "profile_consistency_cases.json"
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_personalization_enabled_bool_passes(value):
+    p = good_profile()
+    p["personalization_enabled"] = value
+    assert validate_profile(p).personalization_enabled is value
+
+
+def test_personalization_enabled_missing_passes_and_defaults_on():
+    p = good_profile()
+    assert "personalization_enabled" not in p
+    assert validate_profile(p).personalization_enabled is True
+
+
+@pytest.mark.parametrize("value", ["yes", 1, 0, None])
+def test_personalization_enabled_non_bool_rejected(value):
+    p = good_profile()
+    p["personalization_enabled"] = value
+    code, reasons = invalid_reasons(p)
+    assert code == "PROFILE_INVALID"
+    assert "personalization_enabled_type" in reasons
+
+
+def test_existing_version_profiles_still_pass():
+    assert VERSION_FILES.keys() >= {"tt-1.0.0", "tt-2.0.0"}
+    for version in ("tt-1.0.0", "tt-2.0.0"):
+        draft = create_profile_draft(analyze(answers_for_code("GIC", version=version), version), ["cafe"])
+        assert validate_profile(draft).test_version == version
+    rp = {"version": "rp-1.0.0", "answers": {"d1": "talk_now", "d5": "unsure"}}
+    p = good_profile()
+    p["relationship_profile"] = rp
+    assert validate_profile(p).relationship_profile == rp
+
+
+def test_every_deep_question_has_a_neutral_option():
+    qs = relationship_profile.questions()["questions"]
+    assert len(qs) == 6
+    for q in qs:
+        ids = {o["id"] for o in q["options"]}
+        assert ids & {"depends", "unsure"}, q["id"]
+
+
+def _consistency_cases():
+    return json.loads(CONSISTENCY_FIXTURE.read_text(encoding="utf-8"))["cases"]
+
+
+@pytest.mark.parametrize("case", _consistency_cases(), ids=lambda c: c["name"])
+def test_consistency_fixture_matches_server_validation(case):
+    try:
+        validate_profile(copy.deepcopy(case["profile"]))
+        accepted = True
+    except ProfileError:
+        accepted = False
+    assert accepted is case["valid"]
