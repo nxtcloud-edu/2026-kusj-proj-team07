@@ -51,7 +51,7 @@ def start(payload, result, source):
                   "initial_source": source, "history": [], "additional_cards": []})
 
 
-def _open(token):
+def _open(token, *, phase="reading"):
     if not isinstance(token, str) or len(token) > MAX_TOKEN:
         raise ServiceError("INVALID_REQUEST", "대화 정보가 올바르지 않아요.")
     try:
@@ -62,6 +62,8 @@ def _open(token):
         context = json.loads(base64.b64decode(encoded, altchars=b"-_", validate=True))
     except (ValueError, UnicodeError, TypeError):
         raise ServiceError("INVALID_REQUEST", "대화 정보가 만료되었거나 바뀌었어요. 새 리딩을 시작해 주세요.") from None
+    if context.get("phase", "reading") != phase:
+        raise ServiceError("INVALID_REQUEST", "현재 상담 단계와 맞지 않는 대화예요.")
     if time.time() - context["created"] > TTL_SECONDS:
         raise ServiceError("INVALID_REQUEST", "대화 시간이 만료됐어요. 새 리딩을 시작해 주세요.")
     if len(context["history"]) >= MAX_TURNS:

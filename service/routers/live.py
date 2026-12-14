@@ -85,6 +85,7 @@ def context_for(state, guide):
     card = ctx["cards"][guide["position"] - 1]
     return {"situation": ctx["situation"], "user": ctx["user"],
             "preferences": ctx.get("relationship_profile", {}),
+            **({"pre_reading": ctx["pre_reading"]} if "pre_reading" in ctx else {}),
             "card": _card_view(card), "focus": guide["symbol_id"],
             "revealed": [{"position": c["position"], "name_ko": c["name_ko"], "orientation_ko": c["orientation_ko"],
                           "core": (c.get("knowledge") or {}).get("core")} for c in ctx["cards"][:guide["position"]]],
@@ -101,7 +102,9 @@ def config_for(context):
         response_modalities=["AUDIO"], input_audio_transcription={}, output_audio_transcription={},
         realtime_input_config={"automatic_activity_detection": {"disabled": True}},
         tools=TOOLS,
-        system_instruction=PROMPT + json.dumps(context, ensure_ascii=False),
+        system_instruction=PROMPT + (
+            "pre_reading에서 user의 추가 진술은 기억하고 assistant의 제안은 사실과 구분하세요. "
+            if "pre_reading" in context else "") + json.dumps(context, ensure_ascii=False),
     )
 
 

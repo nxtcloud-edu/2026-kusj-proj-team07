@@ -28,6 +28,9 @@ class StubAIClient:
                     "card_meaning": names, "interpretation": "외부 AI 없이 선택한 카드를 보여 드려요.",
                     "message": "카드는 상대의 마음을 확정하지 않아요.",
                     "advice": "실제로 있었던 일과 내가 기대하는 점을 한 가지씩 나누어 적어 보세요."}
+        if request.purpose == "prepare":
+            from service.pre_reading import preview
+            return preview(request.payload)
         if request.purpose == "conversation":
             from service.conversation import basic_reply
             return basic_reply(request.payload)

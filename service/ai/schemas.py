@@ -172,3 +172,19 @@ class TarotResult(BaseModel):
 
 RESULT_MODELS["legacy_tarot"] = TarotResult
 GEMINI_SCHEMAS["legacy_tarot"] = TarotResult
+
+
+class GeminiPreparation(BaseModel):
+    reply: str
+    focus: str
+    ready: bool
+
+
+class PreparationResult(BaseModel):
+    reply: Line
+    focus: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    ready: bool = Field(strict=True)
+
+
+RESULT_MODELS["prepare"] = PreparationResult
+GEMINI_SCHEMAS["prepare"] = GeminiPreparation

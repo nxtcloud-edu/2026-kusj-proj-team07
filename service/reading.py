@@ -294,7 +294,7 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
         return 404, body
     try:
         payload = require_object(raw)
-        check_keys(payload, {"schema_version", "spread_id", "situation", "cards", "topic_id"} | (set() if guest else {"profile"}) | ({"request"} if kind == "date" else set()), "request")
+        check_keys(payload, {"schema_version", "spread_id", "situation", "cards", "topic_id"} | ({"pre_token"} if kind == "love" else set()) | (set() if guest else {"profile"}) | ({"request"} if kind == "date" else set()), "request")
         if daily:
             check_keys(payload, {"schema_version", "spread_id", "cards"}, "request")
         spread = spread_for(kind)
@@ -312,6 +312,10 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
         if kind=="love" and any(explicit_stop(sit.get(k,"")) for k in ("worry","question")):
             sit["contact_boundary"]="no_contact"
         cards = parse_cards(payload.get("cards"), spread)
+        preparation = None
+        if "pre_token" in payload:
+            from service.pre_reading import transition
+            preparation = transition(payload, sit)
         req = date_service.parse_request(payload.get("request")) if kind == "date" else None
     except ServiceError as e:
         body = empty(kind)
@@ -334,6 +338,8 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
                   "relationship_profile": relationship_profile.summary(profile.relationship_profile) if profile else {}, "situation": sit}
     if topic:
         ai_payload["topic"] = topic
+    if preparation:
+        ai_payload["pre_reading"] = preparation
     candidates = query = repo = names = None
     if kind == "date":
         try:
