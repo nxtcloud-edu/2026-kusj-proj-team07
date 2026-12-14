@@ -316,7 +316,7 @@
                 id="courseRecommendButton"
                 onclick="goToCourseRecommendation()"
             >
-                ✦ 이 운세에 맞는 장소 추천 보러 가기 ✦
+                ✦ LOVE ARCANA에서 데이트 코스 새로 보기 ✦
             </button>
         </div>
 
@@ -554,19 +554,7 @@ async function getReading() {
         document.getElementById("advice").textContent =
             data.advice;
 
-        sessionStorage.setItem(
-            "tarotReadingContext",
-            JSON.stringify({
-                category: category,
-                question: question,
-                cards: selectedCards,
-                title: data.title || "",
-                keywords: data.keywords || [],
-                advice: data.advice || ""
-            })
-        );
-
-        status.textContent = "✦ AI 타로 해석 완료";
+        status.textContent = "✦ 타로 결과 준비 완료";
 
         result.style.display = "block";
 

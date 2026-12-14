@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from google.genai import errors
+from service.ai.errors import AICallError
 
 from tarot_ai import generate_tarot_reading, TarotResult
 from tarot_cards import TAROT_CARDS, normalize_card
@@ -123,6 +124,13 @@ def tarot_reading(request: TarotRequest):
         )
 
         return result
+
+    except AICallError as e:
+        unavailable = e.kind in ("TIMEOUT", "RATE_LIMITED") or e.status in (429, 500, 503)
+        if e.reason in ("DISABLE_EXTERNAL_AI", "UNKNOWN_MODE", "NO_API_KEY", "BLOCKED"):
+            unavailable = True
+        raise HTTPException(status_code=503 if unavailable else 502,
+                            detail="타로 해석을 지금 이용할 수 없어요.") from None
 
     except errors.APIError as e:
 

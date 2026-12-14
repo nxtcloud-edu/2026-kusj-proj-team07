@@ -1,26 +1,15 @@
 
-import os
 import json
-import time
 from pathlib import Path
 
 from dotenv import load_dotenv
-from google import genai
-from google.genai import types, errors
-from pydantic import BaseModel
+from service.ai.schemas import TarotResult
+from service.ai.factory import build_ai_module
+from service.ai.module import AIRequest
 
 load_dotenv(Path(__file__).with_name(".env"))
 
 MODEL_NAME = "gemini-3.5-flash-lite"
-
-
-class TarotResult(BaseModel):
-    title: str
-    keywords: list[str]
-    card_meaning: str
-    interpretation: str
-    message: str
-    advice: str
 
 
 def generate_tarot_reading(
@@ -28,11 +17,6 @@ def generate_tarot_reading(
     category="종합운",
     question="오늘의 운세가 궁금합니다."
 ):
-    api_key = os.getenv("GEMINI_API_KEY")
-
-    if not api_key:
-        raise ValueError("Gemini API 키가 없습니다.")
-
     if not isinstance(cards, list) or not 1 <= len(cards) <= 10:
         raise ValueError("카드는 1장 이상 10장 이하로 입력하세요.")
 
@@ -45,8 +29,6 @@ def generate_tarot_reading(
 
     if not isinstance(question, str) or len(question) > 1000:
         raise ValueError("질문은 1000자 이하로 입력하세요.")
-
-    client = genai.Client(api_key=api_key)
 
     user_data = {
         "cards": cards,
@@ -77,37 +59,8 @@ def generate_tarot_reading(
     각 해석은 2~4문장으로 작성하세요.
     """
 
-    for attempt in range(3):
-        try:
-            response = client.models.generate_content(
-                model=MODEL_NAME,
-                contents=json.dumps(
-                    user_data,
-                    ensure_ascii=False
-                ),
-                config=types.GenerateContentConfig(
-                    system_instruction=system_prompt,
-                    temperature=0.7,
-                    response_mime_type="application/json",
-                    response_schema=TarotResult
-                )
-            )
-
-            if not response.text:
-                raise RuntimeError("AI 응답이 비어 있습니다.")
-
-            result = TarotResult.model_validate_json(
-                response.text
-            )
-
-            return result.model_dump()
-
-        except errors.APIError as e:
-            if e.code in [500, 503] and attempt < 2:
-                print("서버 오류 발생. 다시 시도합니다.")
-                time.sleep(2 ** (attempt + 1))
-            else:
-                raise
+    request = AIRequest("legacy_tarot", system_prompt, user_data)
+    return build_ai_module().call(request).model_dump()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,179 @@
+<!doctype html><meta charset="utf-8"><title>Phase 2 UI checks</title>
+<iframe id="f" src="about:blank" style="width:480px;height:900px"></iframe>
+<pre id="result">running</pre>
+<script type="module">
+  // Phase 2 화면 점검: 소개 문구, 결과 화면 순서와 상세 접기, 근소한 차이 안내, 가로 스크롤 없음,
+  // 탭 영역, 포커스 이동, 동작 축소 규칙, 내 프로필 완성도/토글/심화 프로필 "답하지 않기".
+  const failures = [];
+  const fail = (m) => failures.push(m);
+  const frame = document.getElementById("f");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const doc = () => frame.contentDocument;
+  const text = () => doc().body.innerText;
+  async function waitFor(fn, label, ms = 10000) {
+    const end = Date.now() + ms;
+    while (Date.now() < end) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(50); }
+    let snap = ""; try { snap = text().replace(/\s+/g, " ").slice(0, 160); } catch (e) {}
+    throw new Error("시간 초과: " + label + " | 화면: " + snap);
+  }
+  const button = (label) => [...doc().querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(label));
+  async function load(confirmValue = true) {
+    await new Promise((r) => { frame.onload = r; frame.src = "/?t=" + Date.now(); });
+    frame.contentWindow.confirm = () => confirmValue;
+  }
+  const WIDTHS = [360, 390, 768, 1280];
+  // 각 너비에서 가로 스크롤이 없고, 눌러야 하는 요소가 44px 이상인지 본다.
+  async function checkLayout(label, tapSelector) {
+    for (const w of WIDTHS) {
+      frame.style.width = w + "px";
+      await sleep(150);
+      const root = doc().documentElement;
+      if (root.scrollWidth > root.clientWidth) fail(`${label} ${w}px: 가로 스크롤 (scrollWidth ${root.scrollWidth} > clientWidth ${root.clientWidth})`);
+      if (tapSelector) {
+        const small = [...doc().querySelectorAll(tapSelector)].filter((el) => el.offsetParent !== null)
+          .filter((el) => el.getBoundingClientRect().height < 43.5);
+        if (small.length) fail(`${label} ${w}px: 탭 영역 44px 미만 ${small.length}개 (${small.slice(0, 3).map((e) => (e.textContent || e.className).trim().slice(0, 14) + "=" + Math.round(e.getBoundingClientRect().height)).join(", ")})`);
+      }
+    }
+    frame.style.width = "480px";
+    await sleep(100);
+  }
+  const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+
+  try {
+    localStorage.clear();
+
+    // 한 축이 4:3으로 갈리는 답 패턴을 분석 API로 찾는다(선택지 방향은 화면에 노출되지 않는다).
+    const qn = await (await fetch("/api/tendency/questions")).json();
+    const ids = qn.questions.map((q) => q.id);
+    let plan = null, seed = 12345;
+    for (let t = 0; t < 200 && !plan; t++) {
+      const pick = ids.map(() => { seed = (seed * 1103515245 + 12345) % 2147483648; return (seed >> 8) % 2; });
+      const r = await post("/api/tendency/analyze", { test_version: qn.test_version, answers: ids.map((id, i) => ({ question_id: id, option: pick[i] ? "b" : "a" })) });
+      const s = r.tendency_scores;
+      if (s && ["E", "R", "X"].some((a) => { const v = Object.values(s[a]); return Math.abs(v[0] - v[1]) === 1; })) plan = pick;
+    }
+    if (!plan) throw new Error("4:3 축을 만드는 답 패턴을 찾지 못함");
+
+    // ---- 홈 소개 문구 ----
+    await load();
+    await waitFor(() => button("테스트 시작하기"), "소개가 있는 홈");
+    for (const s of ["21개 질문", "약 3~4분", "검증된 심리 진단이 아니라"]) if (!text().includes(s)) fail("홈 소개 문구 없음: " + s);
+    if (!text().includes("검사를 하지 않아도")) fail("홈 소개에 선택 사항 안내 없음");
+    if (!text().includes("상담 메뉴 보기")) fail("프로필 없이 둘러보기 동작 없음");
+
+    // ---- 질문 화면 ----
+    button("테스트 시작하기").click();
+    await waitFor(() => /질문 1 \/ 21/.test(text()), "질문 1");
+    await checkLayout("질문 화면", ".option, .page .btn");
+    doc().querySelectorAll(".option")[plan[0]].click();
+    await waitFor(() => doc().querySelector(".option.selected"), "선택 표시");
+    if (!doc().activeElement?.classList.contains("option")) fail("선택 뒤 포커스가 선택지에 있어야 함(키보드 흐름)");
+    if (!doc().querySelector(".option.selected")?.getAttribute("aria-pressed")) fail("선택 상태에 aria-pressed 없음");
+    button("다음").click();
+    await waitFor(() => /질문 2 \/ 21/.test(text()), "질문 2");
+    if (!doc().activeElement?.classList.contains("q-title")) fail("다음 뒤 포커스가 질문 제목으로 이동해야 함 (현재: " + doc().activeElement?.tagName + "." + doc().activeElement?.className + ")");
+    for (let i = 2; i <= 21; i++) {
+      await waitFor(() => text().includes(`질문 ${i} / 21`), `질문 ${i}`);
+      if (i === 21 && !text().includes("마지막 질문이에요")) fail("마지막 질문 안내 없음");
+      doc().querySelectorAll(".option")[plan[i - 1]].click();
+      await waitFor(() => doc().querySelector(".option.selected"), "선택");
+      button(i === 21 ? "결과 보기" : "다음").click();
+    }
+
+    // ---- 결과 화면 ----
+    await waitFor(() => button("프로필 저장하고 시작하기"), "결과 화면", 15000);
+    const t = text();
+    const order = ["핵심 성향", "세 가지 성향의 선택 분포", "관계에서 드러날 수 있는 강점", "함께 조율해 볼 지점", "더 자세히 보기", "AI 상담에서의 활용"];
+    let last = -1;
+    for (const s of order) {
+      const at = t.indexOf(s);
+      if (at < 0) fail("결과 화면에 섹션 없음: " + s);
+      else { if (at < last) fail("결과 화면 순서 오류: " + s); last = at; }
+    }
+    const heroAt = doc().querySelector(".result-screen .tarot-card, .result-screen [class*=hero]");
+    const coreHead = [...doc().querySelectorAll("h2")].find((e) => e.textContent === "핵심 성향");
+    if (heroAt && coreHead && !(heroAt.compareDocumentPosition(coreHead) & Node.DOCUMENT_POSITION_FOLLOWING)) fail("캐릭터 공개가 핵심 성향보다 앞에 와야 함");
+    const layers = doc().querySelectorAll("details.detail-layer");
+    if (layers.length < 6) fail("details.detail-layer가 6개 미만: " + layers.length);
+    if ([...layers].some((d) => d.open)) fail("상세는 접힌 채로 시작해야 함");
+    const tap = parseFloat(getComputedStyle(doc().documentElement).getPropertyValue("--tap")) || 48;
+    for (const s of doc().querySelectorAll(".detail-layer summary")) if (s.getBoundingClientRect().height < Math.min(tap, 44) - 0.5) fail("summary 높이 부족: " + s.textContent);
+    layers[0].querySelector("summary").click();
+    if (!layers[0].open) fail("summary 클릭으로 상세가 열려야 함");
+    if (!doc().querySelector(".axis-note")) fail("4:3 축에 근소한 차이 안내(.axis-note)가 없음");
+    else if (!doc().querySelector(".axis-note").textContent.includes("상황에 따라")) fail("근소한 차이 안내 문구 오류");
+    if (/%|확률|정확도|백분위/.test(doc().querySelector(".axes")?.innerText || "")) fail("축 시각화에 확률/백분위 표현이 있음");
+    for (const s of ["고정된 정체성이 아니", "검증된 진단이 아닙니다"]) if (!t.includes(s)) fail("결과 화면 문구 없음: " + s);
+    layers[0].open = false;
+    await checkLayout("결과 화면", ".option, .page .btn, .detail-layer summary");
+
+    // 동작 축소 규칙
+    const hasReduced = [...doc().styleSheets].some((sheet) => {
+      try { return [...sheet.cssRules].some((r) => r.media && /prefers-reduced-motion:\s*reduce/.test(r.conditionText || r.media.mediaText)); } catch (e) { return false; }
+    });
+    if (!hasReduced) fail("prefers-reduced-motion: reduce 규칙이 로드된 스타일시트에 없음");
+    const hasFocus = [...doc().styleSheets].some((sheet) => {
+      try { return [...sheet.cssRules].some((r) => r.selectorText && r.selectorText.includes(":focus-visible")); } catch (e) { return false; }
+    });
+    if (!hasFocus) fail(":focus-visible 규칙 없음");
+
+    // ---- 저장 후 내 프로필 ----
+    button("프로필 저장하고 시작하기").click();
+    await waitFor(() => button("내 프로필 관리"), "저장 뒤 홈");
+    button("내 프로필 관리").click();
+    await waitFor(() => doc().getElementById("deep-completion"), "내 프로필 화면");
+    const comp = doc().getElementById("deep-completion").textContent.trim();
+    if (!/^\d\/6$/.test(comp)) fail("심화 프로필 완성도 형식 오류: " + comp);
+    const sectionOrder = ["현재 캐릭터", "기본 테스트 결과", "심화 프로필 완성도", "개인화 사용", "좋아하는 활동", "심화 관계 프로필", "관리"];
+    last = -1;
+    for (const s of sectionOrder) {
+      const at = [...doc().querySelectorAll("h2")].findIndex((e) => e.textContent === s);
+      if (at < 0) fail("프로필 섹션 없음: " + s); else { if (at < last) fail("프로필 섹션 순서 오류: " + s); last = at; }
+    }
+    await checkLayout("내 프로필 화면", ".page .btn, .choice");
+
+    // 토글 켜짐 -> 끄기(확인 취소): 켜짐 유지
+    const stateOf = () => doc().getElementById("personalization-state").textContent.trim();
+    const stored = () => JSON.parse(localStorage.getItem("tarot.profile.v1"));
+    if (stateOf() !== "켜짐") fail("새 프로필은 개인화가 켜짐이어야 함: " + stateOf());
+    let asked = [];
+    frame.contentWindow.confirm = (m) => { asked.push(m); return false; };
+    doc().getElementById("personalization-toggle").click();
+    await sleep(150);
+    if (asked.length !== 1 || !asked[0].includes("AI에 전달되지 않아요")) fail("끄기 확인 창 문구 오류: " + asked.join("|"));
+    if (stateOf() !== "켜짐" || !doc().getElementById("personalization-toggle").checked) fail("확인 취소 뒤 켜짐이 유지되어야 함");
+    if (stored().personalization_enabled === false) fail("확인 취소했는데 저장값이 꺼짐으로 바뀜");
+
+    // 확인 승인: 꺼짐, 새로고침 뒤에도 유지
+    frame.contentWindow.confirm = () => true;
+    doc().getElementById("personalization-toggle").click();
+    await waitFor(() => stateOf() === "꺼짐", "꺼짐 표시");
+    if (stored().personalization_enabled !== false) fail("저장값이 false가 아님");
+    await load();
+    await waitFor(() => button("내 프로필 관리"), "새로고침 뒤 홈");
+    button("내 프로필 관리").click();
+    await waitFor(() => doc().getElementById("personalization-state"), "새로고침 뒤 프로필");
+    if (stateOf() !== "꺼짐" || doc().getElementById("personalization-toggle").checked) fail("새로고침 뒤 꺼짐 상태 유지 실패");
+    // 다시 켤 때는 확인 창이 없다
+    asked = [];
+    frame.contentWindow.confirm = (m) => { asked.push(m); return true; };
+    doc().getElementById("personalization-toggle").click();
+    await waitFor(() => stateOf() === "켜짐", "다시 켜짐");
+    if (asked.length) fail("켤 때는 확인 창이 없어야 함");
+    if (stored().personalization_enabled !== true) fail("켠 뒤 저장값이 true가 아님");
+
+    // 심화 프로필: 문항마다 "답하지 않기"
+    button("작성·수정하기").click();
+    await waitFor(() => doc().querySelector("form.form fieldset"), "심화 프로필 폼");
+    const sets = [...doc().querySelectorAll("form.form fieldset")];
+    if (sets.length !== 6) fail("심화 프로필 문항 수 " + sets.length);
+    for (const [i, fs] of sets.entries()) if (![...fs.querySelectorAll("label")].some((l) => l.textContent.includes("답하지 않기"))) fail(`심화 문항 ${i + 1}에 '답하지 않기' 없음`);
+    await checkLayout("심화 프로필 폼", ".page .btn, .choice");
+  } catch (e) {
+    fail("예외: " + e.message);
+  }
+  const report = { name: "phase2_ui", ok: failures.length === 0, failures };
+  document.getElementById("result").textContent = JSON.stringify(report);
+  await fetch("/__report__/phase2_ui", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) });
+</script>

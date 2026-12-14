@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><title>axis_note checks</title>
+<pre id="result">running</pre>
+<script type="module">
+  import { marginNote } from "/js/axis_note.js";
+  // Feature: love-profile-phase2, Property 10
+  // Validates: 근소한 축 점수 차이(<=1)는 양방향 성향 안내를 보여 준다
+  const failures = [];
+  let report;
+  try {
+    for (const total of [7, 5]) {
+      for (let left = 0; left <= total; left++) {
+        const right = total - left;
+        const plain = marginNote(left, right);
+        const labeled = marginNote(left, right, "왼쪽성향", "오른쪽성향");
+        if (Math.abs(left - right) <= 1) {
+          if (typeof plain !== "string" || !plain) failures.push(`plain ${left}/${right} 안내 없음`);
+          if (typeof labeled !== "string" || !labeled.includes("왼쪽성향") || !labeled.includes("오른쪽성향")) {
+            failures.push(`labeled ${left}/${right} 라벨 누락`);
+          }
+        } else {
+          if (plain !== null) failures.push(`plain ${left}/${right} null 아님`);
+          if (labeled !== null) failures.push(`labeled ${left}/${right} null 아님`);
+        }
+      }
+    }
+    const invalid = [[-1, 2], [2, -1], [1.5, 2], [2, 1.5], ["3", 3], [3, "3"], [null, 3], [undefined, 3], [NaN, 3], [3, Infinity]];
+    for (const [l, r] of invalid) {
+      if (marginNote(l, r) !== null) failures.push(`잘못된 입력 ${String(l)}/${String(r)} null 아님`);
+      if (marginNote(l, r, "가", "나") !== null) failures.push(`잘못된 입력(라벨) ${String(l)}/${String(r)} null 아님`);
+    }
+    report = { name: "axis_note", ok: failures.length === 0, failures };
+  } catch (e) {
+    report = { name: "axis_note", ok: false, failures: ["runner: " + e] };
+  }
+  document.getElementById("result").textContent = JSON.stringify(report);
+  await fetch("/__report__/axis_note", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) });
+</script>

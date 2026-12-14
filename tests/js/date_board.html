@@ -1,0 +1,67 @@
+<!doctype html><meta charset="utf-8"><title>데이트 일정 지도 연동 검사</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/atelier.css">
+  <link rel="stylesheet" href="/css/foundation.css">
+  <link rel="stylesheet" href="/css/intake.css">
+  <link rel="stylesheet" href="/css/consultation.css">
+  <link rel="stylesheet" href="/css/date-board.css">
+<section class="page wide result" data-kind="date"><article class="sheet"><div class="initial-reading" id="fixture"></div></article></section>
+<script type="module">
+import {dateBoard} from "/js/date-board.js";
+const failures=[];
+const check=(ok,label)=>{if(!ok) failures.push(label);};
+try {
+  // 모의 SDK로 콜백과 좌표 전달만 검사한다. 외부 SDK 및 타일 요청 없음.
+  const drawn=[];
+  window.kakao={maps:{
+    LatLng: class {constructor(y,x){this.y=y;this.x=x;}},
+    LatLngBounds:class {extend(){}},
+    Map:class {constructor(el){this.el=el;} setBounds(){} getBounds(){return {contain:()=>true};}},
+    CustomOverlay:class {constructor({map,position,content}){content.dataset.x=position.x;map.el.append(content);}},
+    Polyline:class {constructor({path}){drawn.push(path);}}
+  }};
+  const place=i=>({name:"가상장소"+i,address:"가상주소"+i,id:String(i),x:127+i/1000,y:37,category:"카페",url:"https://place.map.kakao.com/"+i});
+  const route=i=>({steps:[1,i].map(n=>({id:n===1?"gallery":"cafe",place:place(n),duration_min:40,cost_per_person_krw:8000})),
+    walking_paths:[[[127,37],[127.001,37]],[[127.001,37],[place(i).x,37]]],
+    walk_links:["#1","#2"],arrival_min:5,travel_min:[i],distance_m:[200,100],
+    total_duration_min:85+i,total_pair_krw:32000,travel_min_total:5+i});
+  const cards=[1,2,3].map(position=>({position,card_id:"c"+position,name_ko:"카드"+position,
+    position_name:["분위기","경험","마무리"][position-1],orientation:position===2?"reversed":"upright",
+    image_url:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='110'/%3E"}));
+  const picks=cards.map(({position})=>({position,activity:{id:position===1?"gallery":"cafe"},reason:"근거"+position}));
+  const reading={cards:cards.map(c=>({...c,interpretation:"관점"+c.position})).reverse()};
+  let viewed;
+  const board=dateBoard({picks,anchor:place(0),outing:{start:"14:00"},course:route(2),replacements:[route(3)],time_min:180},cards,reading,c=>viewed=c.card_id);
+  document.querySelector("#fixture").append(board);
+  const wait=()=>new Promise(resolve=>setTimeout(resolve,50));
+  await wait();
+  const markers=()=>board.querySelectorAll(".trip-marker");
+  check(markers().length===3 && drawn.length===2,"마커 및 구간 수");
+  const luminance=color=>{
+    const rgb=color.match(/[0-9.]+/g).slice(0,3).map(Number).map(v=>v/255)
+      .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+    return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+  };
+  for(const el of board.querySelectorAll(".trip-stats strong,.trip-title strong,.trip-meta,.trip-action,.trip-reason,.trip-tile, a")){
+    const bg=luminance(getComputedStyle(el.closest(".active,[aria-pressed=true],.sheet")).backgroundColor);
+    check((bg+.05)/(luminance(getComputedStyle(el).color)+.05)>=4.5,"대비 "+el.className);
+  }
+  const tiles=()=>board.querySelectorAll(".trip-tile");
+  check(tiles().length===3 && tiles()[1].querySelector(".trip-reversed"),"세 장과 역방향");
+  tiles()[2].click();
+  check(markers()[2].getAttribute("aria-pressed")==="true" && board.querySelector(".trip-insight").innerText.includes("관점3"),"마무리 해석과 지도");
+  board.querySelector(".trip-art").click();
+  check(viewed==="c3" && board.querySelectorAll(".trip-stop.active .trip-reason").length===2,"그림 탐색 및 한 활동 두 관점");
+  markers()[2].click();
+  check(board.querySelector(".trip-focus").innerText.includes("가상주소2"),"지도 → 일정");
+  board.querySelector(".trip-title").click();
+  check(markers()[1].getAttribute("aria-pressed")==="true","일정 → 지도");
+  tiles()[2].click();
+  board.querySelector(".trip-action").click();
+  await wait();
+  check(tiles()[2].innerText.includes("가상장소3") && tiles()[2].getAttribute("aria-pressed")==="true","교체 뒤 카드 연결");
+  check(markers()[2].dataset.x==="127.003" && drawn.at(-1).at(-1).x===127.003,"교체 후 마커 및 경로");
+  check(board.innerText.includes("14:48") && board.innerText.includes("가상장소3"),"교체 후 시각");
+} catch(e){failures.push(String(e));}
+await fetch("/__report__/dateboard",{method:"POST",body:JSON.stringify({ok:!failures.length,failures})});
+</script>

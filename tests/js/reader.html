@@ -1,0 +1,87 @@
+<!doctype html><meta charset="utf-8"><title>Guided reading</title>
+<iframe id="f" src="about:blank" style="width:390px;height:900px"></iframe><pre id="result">running</pre>
+<script type="module">
+
+
+const failures = [];
+const assert = (ok, label) => { if (!ok) throw new Error(label); };
+const frame = document.getElementById("f");
+const doc = () => frame.contentDocument;
+const text = () => doc().body.innerText;
+const pause = ms => new Promise(r => setTimeout(r, ms));
+async function wait(fn, label, ms = 15000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if (fn()) return; await pause(40); }
+  throw new Error(label + " | " + text().slice(0, 300));
+}
+async function click(label) {
+  let b;
+  await wait(() => { b = [...doc().querySelectorAll("button,a")].find(x => (x.textContent.includes(label) || x.getAttribute("aria-label")?.includes(label)) && !x.disabled); return b; }, label);
+  b.click();
+}
+let requests = [];
+async function load() {
+  await new Promise(r => { frame.onload = r; frame.src = "/?guest-check=" + Date.now(); });
+  const w = frame.contentWindow;
+  const real = w.fetch.bind(w);
+  w.fetch = (url, options) => { if (options?.method === "POST") requests.push({ url, body: JSON.parse(options.body) }); return real(url, options); };
+  w.addEventListener("error", e => failures.push("브라우저 오류: " + e.message));
+  w.addEventListener("unhandledrejection", e => failures.push("비동기 오류: " + String(e.reason)));
+}
+function set(id, value) { const e = doc().getElementById(id); e.value = value; e.dispatchEvent(new Event("change", { bubbles: true })); }
+function noOverflow(label) { assert(doc().documentElement.scrollWidth <= frame.clientWidth + 2, label + " 가로 넘침"); }
+try {
+  await load();
+  const w=frame.contentWindow;
+  const q=sel=>doc().querySelector(sel);
+  const real=w.fetch;
+  w.fetch=(url,opts)=>{
+    if (url==="/api/reading/guest/love") {
+      const body=JSON.parse(opts.body);
+      // 이 테스트에서만 카드가 정해진 응답을 사용한다.
+      const ids=["major_17_the_star","major_06_the_lovers","major_19_the_sun"];
+      body.cards.forEach((c,i)=>{c.card_id="card:"+ids[i];c.orientation="upright";});
+      opts={...opts,body:JSON.stringify(body)};
+    }
+    return real(url,opts);
+  };
+  await click("상담 메뉴 보기");
+  await click("사랑과 관계");
+  await wait(()=>q("#topic_id"),"입력");
+  set("worry","답장은 오는데 매번 저만 먼저 연락해요.");
+  q('[data-goal="understand"]').click();
+  await click("카드 고르러 가기");
+  await wait(()=>q("#guided-reading"),"상담 선택");
+  q("#guided-reading").click();
+  await click("바로 섞고 고르기");
+  await wait(()=>q(".track .pick"),"카드");
+  [...doc().querySelectorAll(".track .pick")].slice(0,3).forEach(b=>b.click());
+  await click("첫 카드 함께 읽기");
+  await wait(()=>q(".pin"),"마커");
+  const pin=()=>q('.pin[aria-pressed="true"]')?.dataset.symbol;
+  assert(pin()==="light" && !q(".reading-card"),"첫 해설과 미공개");
+  assert(requests[0].body.situation.help_goal==="understand","도움 선택 전달");
+  noOverflow("첫 화면");
+  await click("다음 상징");
+  await wait(() => pin() === "jugs" && q(".reader-view .symbol-note").querySelectorAll(".loupe img").length === 2, "상징 전환");
+  assert(requests.length===1,"탐색으로 생성 요청 증가");
+  await click("내 생각 나누기");set("followup-message","기다리기 불안해요.");
+  await click("이어서 이야기하기");
+  await wait(()=>text().includes("추가 대화 7회"),"대화");
+  assert(requests.at(-1).body.guide.symbol_id==="jugs","그림 맥락");
+  await click("다음 카드 공개");
+  await wait(()=>q(".bridge")?.textContent.includes("불안"),"응답 반영");
+  await click("전체 결과 보기");
+  assert(doc().querySelectorAll(".reading-card").length===3,"전체 전환");
+  assert(text().includes("추가 대화 7회"),"토큰 유지");
+  assert(q(".initial-archive") && !q(".initial-archive").open && q(".reader-updates").textContent.includes("마지막 대화에서"),"수정 전 조언 접기");
+  await click("한 장씩 함께 읽기");
+  await wait(()=>q(".pin"),"복원");
+  await click("이전 카드");
+  await click("상담 종료");
+  assert(requests.length===2,"종료 정리");
+} catch (e) { failures.push(e.stack || String(e)); }
+const report = { name: "reader", ok: !failures.length, failures };
+document.getElementById("result").textContent = JSON.stringify(report);
+await fetch("/__report__/reader", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) });
+</script>

@@ -1,0 +1,554 @@
+{
+ "deck": "Rider–Waite–Smith tarot (1909), illustrated by Pamela Colman Smith",
+ "source": "Wikimedia Commons",
+ "license_note": "1929년 이전 출판으로 미국에서 퍼블릭 도메인이며, 작가(1951년 사망) 사후 70년이 지나 저작권 보호 기간이 끝난 국가에서도 퍼블릭 도메인이다. 파일별 라이선스 표시는 cards 항목에 기록한다. 1971년 이후 U.S. Games Systems 재채색판은 사용하지 않는다.",
+ "width_px": 360,
+ "cards": {
+  "card:major_00_the_fool": {
+   "file": "major_00_the_fool.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_00_Fool.jpg",
+   "source_file": "File:RWS Tarot 00 Fool.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_01_the_magician": {
+   "file": "major_01_the_magician.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_01_Magician.jpg",
+   "source_file": "File:RWS Tarot 01 Magician.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_02_the_high_priestess": {
+   "file": "major_02_the_high_priestess.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_02_High_Priestess.jpg",
+   "source_file": "File:RWS Tarot 02 High Priestess.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_03_the_empress": {
+   "file": "major_03_the_empress.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_03_Empress.jpg",
+   "source_file": "File:RWS Tarot 03 Empress.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_04_the_emperor": {
+   "file": "major_04_the_emperor.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_04_Emperor.jpg",
+   "source_file": "File:RWS Tarot 04 Emperor.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_05_the_hierophant": {
+   "file": "major_05_the_hierophant.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_05_Hierophant.jpg",
+   "source_file": "File:RWS Tarot 05 Hierophant.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_06_the_lovers": {
+   "file": "major_06_the_lovers.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_06_Lovers.jpg",
+   "source_file": "File:RWS Tarot 06 Lovers.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_07_the_chariot": {
+   "file": "major_07_the_chariot.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_07_Chariot.jpg",
+   "source_file": "File:RWS Tarot 07 Chariot.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_08_strength": {
+   "file": "major_08_strength.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_08_Strength.jpg",
+   "source_file": "File:RWS Tarot 08 Strength.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_09_the_hermit": {
+   "file": "major_09_the_hermit.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_09_Hermit.jpg",
+   "source_file": "File:RWS Tarot 09 Hermit.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_10_wheel_of_fortune": {
+   "file": "major_10_wheel_of_fortune.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_10_Wheel_of_Fortune.jpg",
+   "source_file": "File:RWS Tarot 10 Wheel of Fortune.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_11_justice": {
+   "file": "major_11_justice.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_11_Justice.jpg",
+   "source_file": "File:RWS Tarot 11 Justice.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_12_the_hanged_man": {
+   "file": "major_12_the_hanged_man.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_12_Hanged_Man.jpg",
+   "source_file": "File:RWS Tarot 12 Hanged Man.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_13_death": {
+   "file": "major_13_death.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_13_Death.jpg",
+   "source_file": "File:RWS Tarot 13 Death.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_14_temperance": {
+   "file": "major_14_temperance.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_14_Temperance.jpg",
+   "source_file": "File:RWS Tarot 14 Temperance.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_15_the_devil": {
+   "file": "major_15_the_devil.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_15_Devil.jpg",
+   "source_file": "File:RWS Tarot 15 Devil.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_16_the_tower": {
+   "file": "major_16_the_tower.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_16_Tower.jpg",
+   "source_file": "File:RWS Tarot 16 Tower.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_17_the_star": {
+   "file": "major_17_the_star.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_17_Star.jpg",
+   "source_file": "File:RWS Tarot 17 Star.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_18_the_moon": {
+   "file": "major_18_the_moon.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_18_Moon.jpg",
+   "source_file": "File:RWS Tarot 18 Moon.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_19_the_sun": {
+   "file": "major_19_the_sun.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_19_Sun.jpg",
+   "source_file": "File:RWS Tarot 19 Sun.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_20_judgement": {
+   "file": "major_20_judgement.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_20_Judgement.jpg",
+   "source_file": "File:RWS Tarot 20 Judgement.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:major_21_the_world": {
+   "file": "major_21_the_world.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_21_World.jpg",
+   "source_file": "File:RWS Tarot 21 World.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:wands_01_ace_of_wands": {
+   "file": "wands_01_ace_of_wands.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Wands01.jpg",
+   "source_file": "File:Wands01.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:wands_02_two_of_wands": {
+   "file": "wands_02_two_of_wands.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Wands02.jpg",
+   "source_file": "File:Wands02.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:wands_03_three_of_wands": {
+   "file": "wands_03_three_of_wands.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Wands03.jpg",
+   "source_file": "File:Wands03.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:wands_04_four_of_wands": {
+   "file": "wands_04_four_of_wands.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Wands04.jpg",
+   "source_file": "File:Wands04.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:wands_05_five_of_wands": {
+   "file": "wands_05_five_of_wands.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Wands05.jpg",
+   "source_file": "File:Wands05.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:wands_06_six_of_wands": {
+   "file": "wands_06_six_of_wands.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Wands06.jpg",
+   "source_file": "File:Wands06.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:wands_07_seven_of_wands": {
+   "file": "wands_07_seven_of_wands.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Wands07.jpg",
+   "source_file": "File:Wands07.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:wands_08_eight_of_wands": {
+   "file": "wands_08_eight_of_wands.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Wands08.jpg",
+   "source_file": "File:Wands08.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:wands_09_nine_of_wands": {
+   "file": "wands_09_nine_of_wands.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Wands09.jpg",
+   "source_file": "File:Wands09.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:wands_10_ten_of_wands": {
+   "file": "wands_10_ten_of_wands.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Wands10.jpg",
+   "source_file": "File:Wands10.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:wands_11_page_of_wands": {
+   "file": "wands_11_page_of_wands.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Wands11.jpg",
+   "source_file": "File:Wands11.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:wands_12_knight_of_wands": {
+   "file": "wands_12_knight_of_wands.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Wands12.jpg",
+   "source_file": "File:Wands12.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:wands_13_queen_of_wands": {
+   "file": "wands_13_queen_of_wands.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Wands13.jpg",
+   "source_file": "File:Wands13.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:wands_14_king_of_wands": {
+   "file": "wands_14_king_of_wands.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Wands14.jpg",
+   "source_file": "File:Wands14.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:cups_01_ace_of_cups": {
+   "file": "cups_01_ace_of_cups.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Cups01.jpg",
+   "source_file": "File:Cups01.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:cups_02_two_of_cups": {
+   "file": "cups_02_two_of_cups.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Cups02.jpg",
+   "source_file": "File:Cups02.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:cups_03_three_of_cups": {
+   "file": "cups_03_three_of_cups.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Cups03.jpg",
+   "source_file": "File:Cups03.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:cups_04_four_of_cups": {
+   "file": "cups_04_four_of_cups.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Cups04.jpg",
+   "source_file": "File:Cups04.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:cups_05_five_of_cups": {
+   "file": "cups_05_five_of_cups.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Cups05.jpg",
+   "source_file": "File:Cups05.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:cups_06_six_of_cups": {
+   "file": "cups_06_six_of_cups.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Cups06.jpg",
+   "source_file": "File:Cups06.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:cups_07_seven_of_cups": {
+   "file": "cups_07_seven_of_cups.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Cups07.jpg",
+   "source_file": "File:Cups07.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:cups_08_eight_of_cups": {
+   "file": "cups_08_eight_of_cups.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Cups08.jpg",
+   "source_file": "File:Cups08.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:cups_09_nine_of_cups": {
+   "file": "cups_09_nine_of_cups.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Cups09.jpg",
+   "source_file": "File:Cups09.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:cups_10_ten_of_cups": {
+   "file": "cups_10_ten_of_cups.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Cups10.jpg",
+   "source_file": "File:Cups10.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:cups_11_page_of_cups": {
+   "file": "cups_11_page_of_cups.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Cups11.jpg",
+   "source_file": "File:Cups11.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:cups_12_knight_of_cups": {
+   "file": "cups_12_knight_of_cups.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Cups12.jpg",
+   "source_file": "File:Cups12.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:cups_13_queen_of_cups": {
+   "file": "cups_13_queen_of_cups.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Cups13.jpg",
+   "source_file": "File:Cups13.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:cups_14_king_of_cups": {
+   "file": "cups_14_king_of_cups.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Cups14.jpg",
+   "source_file": "File:Cups14.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:swords_01_ace_of_swords": {
+   "file": "swords_01_ace_of_swords.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Swords01.jpg",
+   "source_file": "File:Swords01.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:swords_02_two_of_swords": {
+   "file": "swords_02_two_of_swords.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Swords02.jpg",
+   "source_file": "File:Swords02.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:swords_03_three_of_swords": {
+   "file": "swords_03_three_of_swords.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Swords03.jpg",
+   "source_file": "File:Swords03.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:swords_04_four_of_swords": {
+   "file": "swords_04_four_of_swords.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Swords04.jpg",
+   "source_file": "File:Swords04.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:swords_05_five_of_swords": {
+   "file": "swords_05_five_of_swords.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Swords05.jpg",
+   "source_file": "File:Swords05.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:swords_06_six_of_swords": {
+   "file": "swords_06_six_of_swords.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Swords06.jpg",
+   "source_file": "File:Swords06.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:swords_07_seven_of_swords": {
+   "file": "swords_07_seven_of_swords.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Swords07.jpg",
+   "source_file": "File:Swords07.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:swords_08_eight_of_swords": {
+   "file": "swords_08_eight_of_swords.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Swords08.jpg",
+   "source_file": "File:Swords08.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:swords_09_nine_of_swords": {
+   "file": "swords_09_nine_of_swords.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Swords09.jpg",
+   "source_file": "File:Swords09.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:swords_10_ten_of_swords": {
+   "file": "swords_10_ten_of_swords.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Swords10.jpg",
+   "source_file": "File:Swords10.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:swords_11_page_of_swords": {
+   "file": "swords_11_page_of_swords.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Swords11.jpg",
+   "source_file": "File:Swords11.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:swords_12_knight_of_swords": {
+   "file": "swords_12_knight_of_swords.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Swords12.jpg",
+   "source_file": "File:Swords12.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:swords_13_queen_of_swords": {
+   "file": "swords_13_queen_of_swords.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Swords13.jpg",
+   "source_file": "File:Swords13.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:swords_14_king_of_swords": {
+   "file": "swords_14_king_of_swords.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Swords14.jpg",
+   "source_file": "File:Swords14.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:pentacles_01_ace_of_pentacles": {
+   "file": "pentacles_01_ace_of_pentacles.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Pents01.jpg",
+   "source_file": "File:Pents01.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:pentacles_02_two_of_pentacles": {
+   "file": "pentacles_02_two_of_pentacles.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Pents02.jpg",
+   "source_file": "File:Pents02.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:pentacles_03_three_of_pentacles": {
+   "file": "pentacles_03_three_of_pentacles.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Pents03.jpg",
+   "source_file": "File:Pents03.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:pentacles_04_four_of_pentacles": {
+   "file": "pentacles_04_four_of_pentacles.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Pents04.jpg",
+   "source_file": "File:Pents04.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:pentacles_05_five_of_pentacles": {
+   "file": "pentacles_05_five_of_pentacles.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Pents05.jpg",
+   "source_file": "File:Pents05.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:pentacles_06_six_of_pentacles": {
+   "file": "pentacles_06_six_of_pentacles.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Pents06.jpg",
+   "source_file": "File:Pents06.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:pentacles_07_seven_of_pentacles": {
+   "file": "pentacles_07_seven_of_pentacles.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Pents07.jpg",
+   "source_file": "File:Pents07.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:pentacles_08_eight_of_pentacles": {
+   "file": "pentacles_08_eight_of_pentacles.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Pents08.jpg",
+   "source_file": "File:Pents08.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:pentacles_09_nine_of_pentacles": {
+   "file": "pentacles_09_nine_of_pentacles.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Pents09.jpg",
+   "source_file": "File:Pents09.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:pentacles_10_ten_of_pentacles": {
+   "file": "pentacles_10_ten_of_pentacles.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Pents10.jpg",
+   "source_file": "File:Pents10.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:pentacles_11_page_of_pentacles": {
+   "file": "pentacles_11_page_of_pentacles.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Pents11.jpg",
+   "source_file": "File:Pents11.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:pentacles_12_knight_of_pentacles": {
+   "file": "pentacles_12_knight_of_pentacles.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Pents12.jpg",
+   "source_file": "File:Pents12.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:pentacles_13_queen_of_pentacles": {
+   "file": "pentacles_13_queen_of_pentacles.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Pents13.jpg",
+   "source_file": "File:Pents13.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  },
+  "card:pentacles_14_king_of_pentacles": {
+   "file": "pentacles_14_king_of_pentacles.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:Pents14.jpg",
+   "source_file": "File:Pents14.jpg",
+   "license": "Public domain",
+   "artist": "Pamela Colman Smith"
+  }
+ }
+}
