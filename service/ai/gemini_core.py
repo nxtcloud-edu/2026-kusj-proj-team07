@@ -142,6 +142,63 @@ class GeminiClient:
             return self._generate(request,timeout_s)
 
     def _generate(self,request,timeout_s):
+        import os
+
+        lambda_name = os.getenv("AWS_LAMBDA_FUNCTION")
+
+        if request.purpose == "reading_date" and lambda_name:
+            import boto3
+            from botocore.config import Config
+            from botocore.exceptions import ReadTimeoutError, ConnectTimeoutError
+
+            try:
+                client = boto3.client(
+                    "lambda",
+                    region_name=os.getenv("AWS_REGION", "us-east-1"),
+                    config=Config(
+                        connect_timeout=2,
+                        read_timeout=max(1, timeout_s - 2),
+                        retries={"total_max_attempts": 1},
+                    ),
+                )
+
+                payload = {
+                    "action": "reading_date",
+                    "input": model_payload(request),
+                    "system": request.system_prompt,
+                    "schema": provider_response_schema(request).model_json_schema(),
+                }
+
+                response = client.invoke(
+                    FunctionName=lambda_name,
+                    InvocationType="RequestResponse",
+                    Payload=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                )
+
+                if response.get("FunctionError"):
+                    raise AICallError("UPSTREAM", reason="LAMBDA_ERROR")
+
+                result = json.loads(response["Payload"].read())
+
+                if not result.get("success"):
+                    if result.get("errorStatus") == 429:
+                        raise AICallError("RATE_LIMITED", status=429)
+                    raise AICallError("UPSTREAM", reason="LAMBDA_FAILED")
+
+                data = result.get("result")
+
+                if not isinstance(data, dict):
+                    raise AICallError("INVALID_RESPONSE")
+
+                return data
+
+            except AICallError:
+                raise
+            except (ReadTimeoutError, ConnectTimeoutError):
+                raise AICallError("TIMEOUT") from None
+            except Exception:
+                raise AICallError("UPSTREAM", reason="LAMBDA_ERROR") from None
+
         from google import genai
         from google.genai import errors, types
 
