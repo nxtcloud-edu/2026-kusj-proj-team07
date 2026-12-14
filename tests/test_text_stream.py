@@ -69,7 +69,7 @@ def test_unknown_focus_is_ignored(monkeypatch, change):
     _, result = initial(monkeypatch)
     state = conversation._open(result["conversation_token"])
     actual = dict(position=1, card_id=result["cards"][0]["card_id"])
-    assert conversation.checked_focus({**actual, **change}, state, {"revealed": 1}) is None
+    assert conversation.checked_focus({**actual, **change}, state, {"revealed": 1}, "설명") is None
 
 
 def test_incomplete_json_rolls_back_to_labeled_fallback(monkeypatch):
@@ -77,3 +77,14 @@ def test_incomplete_json_rolls_back_to_labeled_fallback(monkeypatch):
     events = stream("prepare", situation={"worry": "도와주세요."})
     assert events[-1]["body"]["turn"]["source"] == "fallback"
     assert len(calls) == 1
+
+
+def test_focus_needs_matching_text_even_when_ids_are_valid():
+    cards = [{"card_id": "card:major_03_the_empress", "name_ko": "여황제"},
+             {"card_id": "card:major_18_the_moon", "name_ko": "달"}]
+    state = {"context": {"cards": cards}}
+    guide = {"position": 1, "revealed": 2}
+    focus = dict(position=2, card_id=cards[1]["card_id"], symbol_id="face")
+    assert conversation.checked_focus(focus, state, guide, "세 번 만남이 성사되지 않았군요.") is None
+    assert conversation.checked_focus(focus, state, guide, "달 카드의 가재를 볼까요?") is None
+    assert conversation.checked_focus(focus, state, guide, "달 카드의 달의 얼굴을 볼까요?") == focus

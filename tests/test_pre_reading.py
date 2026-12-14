@@ -120,10 +120,21 @@ def test_gemini_receives_observations_without_reader_assumptions(monkeypatch, up
     assert model_payload(stub.calls[0])["pre_reading"] == expected
     assert assumption in str(stub.calls[0].payload["pre_reading"])
     follow = dict(schema_version="1", conversation_token=result["conversation_token"], message=news, mode="update")
-    assert client.post("/api/reading/continue", json=follow).json()["success"]
+    response = client.post("/api/reading/continue", json=follow).json()
+    assert response["success"]
     data = model_payload(stub.calls[-1])
     assert data["message"] == news and data["context"]["pre_reading"] == expected
     assert assumption not in str(data)
+    second_follow = {**follow, "message": "그 뒤 먼저 만나자고 했어요. 뭐가 달라졌나요?",
+                     "conversation_token": response["conversation_token"]}
+    assert client.post("/api/reading/continue", json=second_follow).json()["success"]
+    later = model_payload(stub.calls[-1])
+    assert later["history"] == [{"turn": 1, "user": news}]
+    assert later["reader_history"][0]["turn"] == 1
+    assert "user" not in later["reader_history"][0]
+    assert later["message"] == second_follow["message"]
+    assert later["context"]["pre_reading"] == expected
+    assert "assistant" in stub.calls[-1].payload["history"][0]
 
 
 def test_last_turn_does_not_ask_an_unanswerable_question(monkeypatch):

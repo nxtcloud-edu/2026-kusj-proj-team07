@@ -60,6 +60,14 @@ def model_payload(request: AIRequest) -> dict:
     if request.purpose not in ("prepare", "reading_love", "conversation"):
         return payload
     context = payload["context"] if request.purpose == "conversation" else payload
+    if request.purpose == "conversation" and context.get("reading_kind") == "love":
+        # 이전 조언을 검토할 수 있도록 남기되, 누가 말했는지와 순서를 분리한다.
+        history = payload.get("history", [])
+        reader = [{**{k: v for k, v in turn.items() if k != "user"}, "turn": i}
+                  for i, turn in enumerate(history, 1)]
+        users = [{"turn": i, "user": turn["user"]} for i, turn in enumerate(history, 1)]
+        payload = {k: v for k, v in payload.items() if k not in ("history", "message", "created")}
+        payload.update(reader_history=reader, history=users, message=request.payload["message"])
     key = "history" if request.purpose == "prepare" else "pre_reading"
     turns = context.get(key)
     if not turns:

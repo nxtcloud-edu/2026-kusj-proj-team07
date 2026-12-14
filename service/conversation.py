@@ -163,7 +163,7 @@ def validate_guide(focus, state, mode):
              "next_position": pos + 1 if pos < len(spread) else None}
 
 
-def checked_focus(raw, state, guide):
+def checked_focus(raw, state, guide, answer):
     if not guide or not isinstance(raw, dict) or not raw.get("card_id") or "revealed" in raw:
         return None
     try:
@@ -171,6 +171,18 @@ def checked_focus(raw, state, guide):
     except ServiceError:
         return None
     if target["position"] > guide["revealed"]:
+        return None
+    # 유효한 ID라도 답변과 무관한 카드로 화면을 이동하지 않는다.
+    card = state["context"]["cards"][target["position"] - 1]
+    text = "".join(answer.split())
+    name = "".join(card.get("name_ko", "").split())
+    if target["symbol_id"]:
+        from service.cards import verified_symbols
+        symbol = next(s for s in verified_symbols(target["card_id"]) if s["symbol_id"] == target["symbol_id"])
+        label = "".join(symbol["name"].split())
+        if not label or label not in text:
+            return None
+    if target["position"] != guide.get("position") and (not name or name not in text):
         return None
     return {k: target[k] for k in ("position", "card_id", "symbol_id")}
 
@@ -239,7 +251,7 @@ def handle(raw):
         if not added and not (guide and guide["next_position"] and boundary != "no_contact"):
             reply["card_insight"] = None
         reply = ConversationAIResult.model_validate(reply).model_dump()
-        target = checked_focus(reply.pop("focus", None), state, guide) if source == "gemini" else None
+        target = checked_focus(reply.pop("focus", None), state, guide, reply["answer"]) if source == "gemini" else None
         suggest = reply.pop("suggest_card", False) and source == "gemini" and not added and (
             state["context"]["reading_kind"] == "love" and len(state["additional_cards"]) < MAX_CARDS
             and len(state["history"]) + 1 < MAX_TURNS)

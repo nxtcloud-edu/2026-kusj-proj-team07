@@ -159,7 +159,7 @@ class ConversationAIResult(BaseModel):
 
 
 class GeminiConversationSchema(BaseModel):
-    answer: str = Field(description="질문에 대한 직접 답변. 문구 요청은 초안부터, 새 사실이 있으면 달라진 선택과 근거부터 쓴다.")
+    answer: str = Field(description="질문에 대한 직접 답변. 문구는 초안부터, 변화는 달라진 판단과 근거부터. 현재 사용자 진술로 확인할 수 없는 감정을 이전 리딩에서 가져오지 않는다. 그림 질문은 현재 카드에서 보이는 장면을 구체적으로 설명한다.")
     focus: CardFocus | None = Field(default=None, description="설명하는 공개 카드의 실제 position, card_id와 해당 motifs의 symbol_id. 관련 없으면 null")
     suggest_card: bool = Field(default=False, description="새로운 관점이 필요하고 사용자가 원할 때만 추가 뽑기를 제안")
     action: str | None = None
