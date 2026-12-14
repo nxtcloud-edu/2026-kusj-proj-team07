@@ -34,12 +34,6 @@ try {
   await load();
   const w=frame.contentWindow;
   const q=sel=>doc().querySelector(sel);
-  let spoken=null, paused=false, calls=0, local=true;
-  Object.defineProperty(w,"speechSynthesis",{value:{
-    getVoices:()=>[{lang:"ko-KR",voiceURI:"ko",name:"시험",localService:local}],
-    speak:u=>{spoken=u;calls++}, cancel:()=>{spoken=null}, pause:()=>{paused=true}, resume:()=>{paused=false}
-  }});
-  Object.defineProperty(w,"SpeechSynthesisUtterance",{value:class {constructor(t){this.text=t}}});
   const real=w.fetch;
   w.fetch=(url,opts)=>{
     if (url==="/api/reading/guest/love") {
@@ -65,17 +59,11 @@ try {
   await click("첫 카드 함께 읽기");
   await wait(()=>q(".pin"),"마커");
   const pin=()=>q('.pin[aria-pressed="true"]')?.dataset.symbol;
-  assert(pin()==="light" && !q(".reading-card") && !calls,"첫 해설과 미공개");
+  assert(pin()==="light" && !q(".reading-card"),"첫 해설과 미공개");
   assert(requests[0].body.situation.help_goal==="understand","도움 선택 전달");
   noOverflow("첫 화면");
-  await click("해설 듣기");
-  assert(spoken.text.includes(q(".reader-line").textContent),"음성 자막");
-  await click("일시정지"); assert(paused,"일시정지");
-  await click("계속 듣기");assert(!paused,"재개");
   await click("다음 상징");
-  assert(!spoken && pin()==="jugs" && doc().querySelectorAll(".loupe img").length===2,"상징 전환");
-  await click("해설 듣기");
-  [...doc().querySelectorAll(".reader-audio button")].find(b=>b.textContent==="정지").click();assert(!spoken,"정지");
+  assert(pin()==="jugs" && doc().querySelectorAll(".loupe img").length===2,"상징 전환");
   assert(requests.length===1,"탐색으로 생성 요청 증가");
   await click("내 생각 나누기");set("followup-message","기다리기 불안해요.");
   await click("이어서 이야기하기");
@@ -83,21 +71,15 @@ try {
   assert(requests.at(-1).body.guide.symbol_id==="jugs","그림 맥락");
   await click("다음 카드 공개");
   await wait(()=>q(".bridge")?.textContent.includes("불안"),"응답 반영");
-  await click("해설 듣기");
   await click("전체 결과 보기");
-  assert(!spoken && doc().querySelectorAll(".reading-card").length===3,"전체 전환");
+  assert(doc().querySelectorAll(".reading-card").length===3,"전체 전환");
   assert(text().includes("추가 대화 7회"),"토큰 유지");
   assert(q(".initial-archive") && !q(".initial-archive").open && text().includes("마지막 대화에서"),"수정 전 조언 접기");
-  local=false;
   await click("한 장씩 함께 읽기");
   await wait(()=>q(".pin"),"복원");
-  assert(q(".reader-audio .row").hidden && text().includes("글로 안내"),"원격 음성 차단");
-  local=true;
   await click("이전 카드");
-  await click("해설 듣기");
-  assert(spoken,"다시 듣기");
   await click("상담 종료");
-  assert(!spoken && requests.length===2,"종료 정리");
+  assert(requests.length===2,"종료 정리");
 } catch (e) { failures.push(e.stack || String(e)); }
 const report = { name: "reader", ok: !failures.length, failures };
 document.getElementById("result").textContent = JSON.stringify(report);

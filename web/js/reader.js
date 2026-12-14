@@ -1,6 +1,5 @@
 import { h, render, sourceBadge, notice, cardBack, cardImage } from "/js/dom.js";
 import { inspect } from "/js/atlas.js";
-import { narration } from "/js/narration.js";
 
 const button = (text, onclick, primary=false) =>
   h("button",{class:primary?"btn primary":"btn",type:"button",onclick},text);
@@ -14,17 +13,15 @@ export function symbolLine(s) {
 }
 
 export function readerSession(body, exit, safety) {
-  let live, showChat, previous, room=false, revealed=0;
+  let showChat, previous, room=false, revealed=0;
   const remembered = new Map();
-  let index=0, symbol=null, busy=false, active=false, full, chat, voice, view=null, controls=[];
+  let index=0, symbol=null, busy=false, active=false, full, chat, view=null, controls=[];
   const bridges = new Map();
   let latest;
   const updates = h("div",{class:"reader-updates"});
   const reopen = button("한 장씩 함께 읽기",()=>open(index));
   function stop() {
-    live?.stop();
-    voice?.dispose();
-    voice=null;
+    view=null;
   }
   function finish() { stop(); exit(); }
   function summary() {
@@ -38,10 +35,6 @@ export function readerSession(body, exit, safety) {
   }
   function open(i) {
     if (busy) return;
-    // 카드를 넘겨도 음성 상담 세션은 유지한다. 기기 낭독과 재생 중인 답만 멈춘다.
-    live?.stopPlayback?.();
-    voice?.dispose();
-    voice=null;
     active=true;
     index=i;
     revealed=Math.max(revealed,i+1);
@@ -51,7 +44,6 @@ export function readerSession(body, exit, safety) {
     const selected = remembered.has(i) ? remembered.get(i) : original.symbol_id;
     const content=h("div",{class:"atlas-body"},h("p",{role:"status"},"그림을 준비하고 있어요…"));
     const caption=h("div",{class:"reader-caption"});
-    const audio=voice=narration();
     const back=button("이전 카드",()=>open(i-1));
     back.disabled=i===0;
     const next=button(i+1===n?"종합 리딩 보기":i+1<revealed?"다음 카드":"다음 카드 공개",()=>i+1===n?summary():open(i+1),true);
@@ -62,7 +54,6 @@ export function readerSession(body, exit, safety) {
       if(!opener.hidden) opener.click();
     };
     const ask=button("내 생각 나누기",()=>{
-      audio.stop();
       const input=chat.querySelector("textarea");
       showChat();
       if (!input.disabled) input.focus();
@@ -78,7 +69,7 @@ export function readerSession(body, exit, safety) {
     if (room) {
       caption.append(current,seat);
     } else {
-      caption.append(current,nav,live?.node,audio.node,seat);
+      caption.append(current,nav,seat);
     }
     const cards = room ? body.cards.map((c,j)=>{
       const shown=j<revealed;
@@ -105,19 +96,16 @@ export function readerSession(body, exit, safety) {
       chat.classList.remove("sheet");
       chat.querySelector(".conversation-open").hidden=true;
       chat.querySelector(".conversation-inside").hidden=false;
-      if (live?.node) caption.insertBefore(live.node,seat);
-      caption.append(nav,h("details",{class:"local-audio"},h("summary",{},"기기에서 해설 듣기"),audio.node));
+      caption.append(nav);
     }
     render(scene);
     function onSymbol(s) {
-      if (voice !== audio) return;
+      if (view?.content !== content) return;
       if (busy) return;
-      live?.stopPlayback?.();
       const earlier=current.closest(".earlier-line");
       if (earlier) earlier.open=true;
       symbol=s?.symbol_id;
       remembered.set(i,symbol);
-      live?.setCard(card,s?.name);
       const primary=!s || symbol===original.symbol_id;
       const lead=room ? (!latest && (i===0 || body.listening) ? body.reading.summary : "") : latest || (i===0 || body.listening ? body.reading.summary : "");
       const line=primary
@@ -128,18 +116,13 @@ export function readerSession(body, exit, safety) {
       const prior=caption.querySelector(".bridge");
       prior?.remove();
       if (bridge && primary) current.prepend(h("p",{class:"bridge"},"앞선 대화에서 · "+bridge));
-      audio.set([line,prompt.textContent].join(" "));
     }
     view={content,caption,onSymbol,room};
-    live?.setCard(card);
     inspect(card,original,selected,view);
   }
   return {
     reopen,updates,stop,
-    attach(widget){live=widget;},
-    switchToText(){live?.stop();},
     visit(position){if (position>=1 && position<=body.cards.length) open(position-1);},
-    // Gemini Live가 고른 강조. 지금 보고 있는 카드의 검수된 상징만 받는다(서버에서도 확인).
     highlight(f) {
       if (!active || !view?.select || !f || f.position!==index+1 || f.card_id!==body.cards[index]?.card_id) return false;
       return view.select(f.symbol_id);
@@ -155,8 +138,7 @@ export function readerSession(body, exit, safety) {
     focus:()=>active?{position:index+1,card_id:body.cards[index].card_id,...(symbol?{symbol_id:symbol}:{})}:null,
     waiting(value) {
       busy=value;
-      voice?.stop();
-      if(active) document.querySelectorAll(".reader-view .atlas-tools,.reader-view .overlay,.reader-view .atlas-tabs,.reader-audio").forEach(el=>{el.inert=value;});
+      if(active) document.querySelectorAll(".reader-view .atlas-tools,.reader-view .overlay,.reader-view .atlas-tabs").forEach(el=>{el.inert=value;});
       for (const el of controls) el.disabled=value;
       reopen.disabled=value;
     },

@@ -140,7 +140,6 @@ def main() -> int:
         time.sleep(0.1)
     browser = find_browser()
     results = [
-        run_page(browser, "live", "live.html"),
         run_page(browser, "reader", "reader.html", timeout=90),
         run_page(browser, "atlas", "atlas.html"),
         run_page(browser, "profile_store", "profile_store.test.html"),

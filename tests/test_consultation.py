@@ -2,7 +2,6 @@ import pytest
 
 from service import reading, conversation
 from service.ai.prompts import CONSULTATION, PROMPTS
-from service.routers import live
 from scripts.consultation_cases import A, B1, B2, C, D, CHANGE, request
 from tests.service_helpers import use_stub
 
@@ -59,17 +58,8 @@ def test_goal_and_common_prompt(offline):
     assert reading.handle("love", request(A, help_goal="bogus"), guest=True)[0] == 422
     assert "발표" in start(B1, help_goal="message")["reading"]["summary"]
     assert offline.calls[-1].payload["situation"]["help_goal"] == "message"
-    for prompt in [live.PROMPT, PROMPTS["reading_love"], PROMPTS["conversation"]]:
+    for prompt in [PROMPTS["reading_love"], PROMPTS["conversation"]]:
         assert CONSULTATION in prompt
-    assert "함수 호출 없이" in live.PROMPT
-
-
-def test_current_card_only():
-    from types import SimpleNamespace
-    state = conversation._open(start(A)["conversation_token"])
-    call = SimpleNamespace(name="highlight_symbol", args={"position": 1, "symbol_id": "jugs"})
-    assert live.check_focus(state, call, 1)
-    assert not live.check_focus(state, call, 2)
 
 
 def test_topic_suggestions_are_not_user_facts(offline):
@@ -82,16 +72,4 @@ def test_topic_suggestions_are_not_user_facts(offline):
     assert state["context"]["topic"] == payload["topic"]
     assert "action" not in state["context"]["topic"]
     assert "answer 첫 줄" in PROMPTS["conversation"]
-    assert "피한 행동을 명시적 거절" in live.PROMPT
-
-
-def test_live_context_keeps_user_update_separate_from_prior_interpretation():
-    source = conversation._open(start(A)["conversation_token"])
-    source["initial_source"] = "fallback"
-    source["history"] = [{"user": D[3], "assistant": {"answer": "이전 해석"}}]
-    ctx = live.context_for(source, {"position": 1, "symbol_id": "jugs"})
-    assert ctx["situation"]["worry"] == A
-    assert ctx["history"] == [{"user": D[3], "answer": "이전 해석"}]
-    assert ctx["card"]["name_ko"] != "jugs"
-    assert ctx["focus"] == "jugs"
-    assert len(ctx["revealed"]) == 1
+    assert "피한 행동을 명시적 거절" in PROMPTS["conversation"]

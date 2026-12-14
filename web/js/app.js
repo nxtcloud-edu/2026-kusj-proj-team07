@@ -236,7 +236,7 @@ const modeReady = data.aiStatus().then((s) => {
     const [label, desc] = MODE_TEXT[s.ai_mode] || MODE_TEXT.blocked;
     pill.hidden = false;
     pill.dataset.mode = s.ai_mode;
-    pill.querySelector(".mode-text").textContent = label + (s.ai_mode === "gemini" && s.voice_live ? " · 음성" : "");
+    pill.querySelector(".mode-text").textContent = label;
     pill.title = desc;
   }
   return s;
@@ -276,7 +276,7 @@ function serviceCard(s) {
 
 function modeHint(s) {
   if (!s) return "";
-  if (s.ai_mode === "gemini") return s.voice_live ? "글이나 음성으로 이어서 물어볼 수 있어요." : "글로 이어서 물어볼 수 있어요.";
+  if (s.ai_mode === "gemini") return "글로 이어서 물어볼 수 있어요.";
   return "체험 모드에서는 상담 문장을 규칙으로 만들어요.";
 }
 

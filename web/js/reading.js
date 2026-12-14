@@ -274,7 +274,6 @@ export async function openReading(kind, errorText) {
   try { [opts, acts, spreads, status, topics] = await Promise.all([data.serviceOptions(), data.activityOptions(), data.spreads(), data.aiStatus(), data.readingTopics()]); }
   catch (e) { if (token !== epoch) return; render(h("section", { class: "page" }, h("h2", {}, "상담을 준비하지 못했어요"), notice("error", "서버가 켜져 있는지 확인해 주세요."))); return; }
   if (token !== epoch) return;
-  R.live = status?.voice_live === true;
   R.kind = kind;
   R.spread = spreads.spreads[kind];
   const v = (R.inputs[kind] ||= {});
@@ -756,7 +755,7 @@ function showResult(body) {
     reader = readerSession(body, () => { cancelReading(); ctx.showHome(); }, result => { cancelReading(); showSafety(result); });
   }
   const storyContext = body.kind === "love" ? R.inputs.love : null;
-  const chat = conversationPanel(body, { isActive: () => epoch === resultEpoch, shuffle: shuffleInPlace, reader, liveEnabled:R.live });
+  const chat = conversationPanel(body, { isActive: () => epoch === resultEpoch, shuffle: shuffleInPlace, reader });
   const page = h("section", { class: "page wide result", "data-kind": body.kind },
     h("div", { class: "eyebrow" }, eyebrowText(body.kind, body)),
     recap(storyContext),

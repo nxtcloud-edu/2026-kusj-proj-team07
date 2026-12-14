@@ -1,9 +1,8 @@
 // 같은 화면에 있는 동안만 대화 유지. 토큰과 고민은 저장소·URL에 기록하지 않는다.
 import { h, notice, postJson, sourceBadge, cardBack, cardImage } from "/js/dom.js";
-import { liveVoice } from "/js/live-voice.js";
 import { cardList } from "/js/data.js";
 
-export function conversationPanel(body, { isActive, shuffle, reader, liveEnabled }) {
+export function conversationPanel(body, { isActive, shuffle, reader }) {
   if (!body.conversation_token || body.daily) return null;
   let token = body.conversation_token, turns = 8, cardsLeft = 2, busy = false, selected = null, deck = null;
   const used = new Set(body.cards.map(c => c.card_id));
@@ -51,34 +50,6 @@ export function conversationPanel(body, { isActive, shuffle, reader, liveEnabled
     const info=inside.firstElementChild, hint=info.nextElementSibling;
     inside.append(h("details",{class:"session-info"},h("summary",{},"상담과 개인정보 안내"),info,hint));
   }
-  if (reader && !body.date) {
-    reader.attach(liveVoice({
-      returnToText: () => reader.showChat(),
-      enabled: liveEnabled && ["gemini","fallback"].includes(body.ai_source),
-      focus: f=>reader.highlight(f),
-      begin() {
-        const guide=reader.focus();
-        if (!guide || busy || !token || boundary.value || !isActive()) return null;
-        busy=controls.disabled=true;
-        reader.waiting(true);
-        return {conversation_token:token,guide};
-      },
-      failed(replacement) {
-        if (replacement) token=replacement;
-        busy=controls.disabled=false;
-        reader.waiting(false);
-      },
-      complete(next,guide) {
-        if (!isActive()) return;
-        busy=controls.disabled=false;
-        reader.waiting(false);
-        if (next.safety || next.ai_source==="rules") return reader.interrupt(next);
-        reader.showChat();
-        record(next,guide,next.message,"voice");
-      }
-    }));
-  }
-
   async function chooseCard() {
     cardSlot.replaceChildren();
     if (mode.value !== "card") return;
@@ -136,7 +107,6 @@ export function conversationPanel(body, { isActive, shuffle, reader, liveEnabled
     if (guide && chosenMode !== "card") payload.guide = guide;
     if (boundary.value) payload.contact_boundary = boundary.value;
     if (chosenMode === "card") payload.card = { position: 1, card_id: selected.card_id, orientation: selected.orientation };
-    reader?.switchToText();
     const options=controls.querySelector(".conversation-options");
     if (options && chosenMode!=="card") options.open=false;
     reader?.waiting(true);
@@ -181,10 +151,9 @@ export function conversationPanel(body, { isActive, shuffle, reader, liveEnabled
     }
     token = next.conversation_token; turns = next.remaining_turns; cardsLeft = next.remaining_cards;
     if (next.card) { used.add(next.card.card_id); selected = null; deck = null; }
-    if (chosenMode !== "voice") { text.value = ""; mode.value = "question"; cardSlot.replaceChildren(); }
+    text.value = ""; mode.value = "question"; cardSlot.replaceChildren();
     count.textContent = `추가 대화 ${turns}회 · 추가 카드 ${cardsLeft}장 남음`;
     if (!token) { controls.disabled = true; count.textContent += " · 현재 대화가 끝났어요. 아래에서 새 리딩을 시작할 수 있어요."; }
-    if (chosenMode==="voice") return;
     if (guide) log.lastElementChild.scrollIntoView({block:"center"});
     else if (token) text.focus();
   }

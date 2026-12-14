@@ -2,7 +2,6 @@
 import pytest
 
 from service import conversation
-from service.routers import live
 from tests.service_helpers import client, profile, scripted, use_stub
 from tests.test_guest_reading import guest
 
@@ -46,8 +45,6 @@ def test_pre_to_reading_and_continue(monkeypatch, personal):
         (c["card_id"], c["orientation"]) for c in body["cards"]]
     token = result["conversation_token"]
     state = conversation._open(token)
-    state["initial_source"] = "gemini"  # Live 문맥 변환만 확인
-    assert live.context_for(state, {"position": 1, "symbol_id": None})["pre_reading"] == payload["pre_reading"]
     follow = dict(schema_version="1", conversation_token=token, message="어떤 말을 할까요?", mode="question")
     assert client.post("/api/reading/continue", json=follow).json()["success"]
     assert stub.calls[-1].payload["context"]["pre_reading"] == payload["pre_reading"]

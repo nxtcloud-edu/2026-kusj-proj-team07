@@ -1,4 +1,4 @@
-/* 대화, 카드 테이블, 음성 턴은 기존 앱의 색상과 글꼴을 공유한다. */
+/* 대화, 카드 테이블은 기존 앱의 색상과 글꼴을 공유한다. */
 .story-intake { max-width: 750px; }
 .story-intake > :is(.eyebrow,h1,.muted,.story-personal) { text-align:center; }
 .story-intake h1 { font-size:clamp(23px,4vw,32px); }
@@ -79,17 +79,6 @@
 .room-copy .reader-step { border-top:1px solid var(--c-line); padding-top:10px; }
 .room-copy .reader-step .btn:nth-child(2) { display:none; }
 .room-copy .reader-step .btn:last-child { margin-left:auto; }
-.room-copy .live-turn:not(:has(input)) { display:none; }
-.live-turn [hidden] { display:none!important; }
-.live-turn.speaking { text-align:center; padding:14px; border-radius:18px; background:var(--c-surface-2); border:1px solid var(--c-line-strong); scroll-margin:80px; }
-.live-turn.speaking > .row { justify-content:center; gap:6px; }
-.live-turn.speaking > label { font-size:12px; text-align:left; }
-.live-stage strong { color:var(--c-accent); }
-.live-portrait { display:grid; justify-items:center; gap:6px; margin:12px auto; }
-.live-portrait .card-img { height:min(23dvh,190px); width:auto; }
-.live-subtitle:not(:empty) { padding:10px; max-height:21dvh; overflow:auto; background:var(--c-accent-soft); border-radius:12px; }
-.live-level { display:flex; height:58px; align-items:center; justify-content:center; gap:5px; }
-.live-level i { background:var(--c-accent); width:5px; height:4px; border-radius:4px; }
 @media(max-width:849px) {
   .reading-room .reader-view .atlas-body { grid-template-columns:minmax(0,1fr); gap:6px; padding:12px; }
   .room-art .atlas-art { max-width:360px; margin:auto; }
@@ -106,12 +95,11 @@
   .room-copy .reader-line { font-size:15px; }
   .reading-room .reader-top .eyebrow { width:100%; }
   .deck-dialogue { font-size:14px; }
-  .live-turn.speaking { padding:8px; }
 }
 
 .thread .extra-slot:empty { display:none; }
 .thread .extra-slot:not(:empty) { grid-row:2; }
-.room-copy .hint,.room-copy .live-turn,.room-copy .live-turn .check { color:var(--c-text-muted); }
+.room-copy .hint { color:var(--c-text-muted); }
 .room-copy .symbol-note { background:var(--c-accent-soft); color:var(--c-text); }
 .room-copy .symbol-note :is(h3,small) { color:var(--c-accent); }
 .room-copy .reader-current .reader-line { color:var(--c-text); }
@@ -119,31 +107,24 @@
 .room-copy .reader-seat .thread .course .source-label { display:block; width:fit-content; }
 .room-copy .conversation-inside > .stack { max-height:44dvh; overflow:auto; }
 .room-copy .conversation-inside > .stack:empty { display:none; }
-.room-copy .live-turn.speaking { background:var(--c-surface); }
-.room-copy:has(.live-turn.speaking) > :not(.reader-caption),
-.room-copy:has(.live-turn.speaking) .reader-caption > :not(.live-turn),
-.reading-room:has(.live-turn.speaking) > :is(.card-table,h1,.source-label,.story-recap),
-.reading-room:has(.live-turn.speaking) .room-art { display:none; }
-.reading-room:has(.live-turn.speaking) .atlas-body { grid-template-columns:minmax(0,1fr); max-width:640px; margin:auto; }
-.room-copy .live-turn .check { font-size:13px; }
 
 .reading-room .room-copy .thread,.reading-room .thread .course :is(h3,p),.reading-room .thread .course { color:var(--c-text); }
 .reading-room .thread .thread-message textarea { color:var(--c-text); background:var(--c-surface-2); }
 .reading-room .thread .thread-message textarea::placeholder { color:var(--c-text-muted); }
 .reading-room .thread .course h3 { color:var(--c-accent); }
 @media(min-width:1000px) {
-  .reading-room:not(:has(.live-turn.speaking)) {
+  .reading-room {
     display:grid; grid-template-columns:minmax(0,42%) minmax(0,1fr);
     align-items:start; column-gap:24px; max-width:1160px;
   }
   .reading-room > :is(.reader-top,h1,.story-recap,.source-label) { grid-column:1/-1; }
   .reading-room .reader-top { margin:0; }
   .reading-room h1 { margin:0; }
-  .reading-room:not(:has(.live-turn.speaking)) :is(.reader-view,.atlas-body) { display:contents; }
+  .reading-room :is(.reader-view,.atlas-body) { display:contents; }
   .reading-room .card-table { grid-column:1; grid-row:5; width:100%; margin:0; gap:8px; }
   .reading-room .table-card .card-img { height:min(19dvh,176px); }
   .reading-room .room-art { grid-column:1; grid-row:6; margin-top:12px; }
-  .reading-room:not(:has(.live-turn.speaking)) .room-copy {
+  .reading-room .room-copy {
     grid-column:2; grid-row:5/7; padding:20px; background:var(--c-surface-2);
     border:1px solid var(--c-line); border-radius:18px; position:sticky; top:76px;
   }
