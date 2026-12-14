@@ -18,24 +18,42 @@ export function conversationPanel(body, { isActive, shuffle, reader, liveEnabled
   const boundary = h("select", { id: "followup-boundary" },
     h("option", { value: "" }, "앞서 알려 준 상황 유지"),
     h("option", { value: "no_contact" }, "상대가 연락하지 말아 달라고 했어요"));
-  const cardSlot = h("div", {});
+  const cardSlot = h("div", { class:"extra-slot" });
   const send = h("button", { class: "btn primary", type: "submit" }, "이어서 이야기하기");
+  const threaded = body.kind==="love" && !!reader;
   const controls = h("fieldset", { style: { border: "0", padding: "0", minWidth: "0" } },
     h("label", { class: "field", for: "followup-mode" }, "어떻게 이어갈까요?", mode),
     h("label", { class: "field", for: "followup-message" }, "이어갈 이야기 (1~500자)", text),
     h("label", { class: "field", for: "followup-boundary" }, "연락 경계에 새로 알려 줄 내용", boundary),
     cardSlot, send);
+  if (threaded) {
+    const options=h("details",{class:"conversation-options"},
+      h("summary",{},"추가 카드 · 상황 변화 · 연락 경계"),mode.parentElement,boundary.parentElement);
+    controls.prepend(options);
+    const label=text.parentElement;
+    label.firstChild.textContent="";
+    text.setAttribute("aria-label","이어갈 이야기 (1~500자)");
+    text.placeholder="이 카드나 지금 상황에 대해 더 이야기해 주세요.";
+    text.rows=2;
+    controls.className="thread-compose";
+    label.classList.add("thread-message");
+  }
   const form = h("form", { class: "form", novalidate: "novalidate" }, controls);
-  const inside = h("div", { class: "stack", hidden: true },
+  const inside = h("div", { class: "stack conversation-inside", hidden: true },
     notice("info", "처음 고민과 카드, 이전 답변을 함께 참고해요. AI 모드에서는 이 대화도 Gemini로 전송돼요. 대화는 저장하지 않으며 새로고침·화면 이동 시 사라져요. 2시간 또는 추가 대화 8회까지 이어갈 수 있어요."),
     h("p", { class: "hint" }, "추가 카드는 다른 질문을 살펴볼 때만 선택하세요. 같은 질문에 원하는 답이 나올 때까지 뽑을 필요는 없어요."),
     log, count, errors, form);
-  const opener = h("button", { class: "btn primary", type: "button", onclick: () => {
+  const opener = h("button", { class: "btn primary conversation-open", type: "button", onclick: () => {
     inside.hidden = false; opener.hidden = true; text.focus();
   } }, "이 이야기 이어가기");
 
+  if (threaded) {
+    const info=inside.firstElementChild, hint=info.nextElementSibling;
+    inside.append(h("details",{class:"session-info"},h("summary",{},"상담과 개인정보 안내"),info,hint));
+  }
   if (reader && !body.date) {
     reader.attach(liveVoice({
+      returnToText: () => reader.showChat(),
       enabled: liveEnabled && ["gemini","fallback"].includes(body.ai_source),
       focus: f=>reader.highlight(f),
       begin() {
@@ -118,6 +136,9 @@ export function conversationPanel(body, { isActive, shuffle, reader, liveEnabled
     if (guide && chosenMode !== "card") payload.guide = guide;
     if (boundary.value) payload.contact_boundary = boundary.value;
     if (chosenMode === "card") payload.card = { position: 1, card_id: selected.card_id, orientation: selected.orientation };
+    reader?.switchToText();
+    const options=controls.querySelector(".conversation-options");
+    if (options && chosenMode!=="card") options.open=false;
     reader?.waiting(true);
     busy = true; controls.disabled = true; send.textContent = "앞선 이야기를 함께 읽고 있어요…";
     errors.replaceChildren();
@@ -134,7 +155,7 @@ export function conversationPanel(body, { isActive, shuffle, reader, liveEnabled
     record(response.body,guide,message,chosenMode);
   });
   function record(next,guide,message,chosenMode) {
-    log.append(h("section", { class: "course" }, h("h3", {}, chosenMode === "update" ? "내가 해 본 결과" : "내 이야기"), h("p", {}, message)));
+    log.append(h("section", { class: "course thread-mine" }, h("h3", {}, chosenMode === "update" ? "내가 해 본 결과" : "내 이야기"), h("p", {}, message)));
     if (reader && (next.safety || next.ai_source === "rules")) {
       reader.interrupt(next);
       return;
@@ -144,20 +165,28 @@ export function conversationPanel(body, { isActive, shuffle, reader, liveEnabled
       token = null; controls.disabled = true; count.textContent = "타로 대화를 멈추고 안전한 도움을 먼저 확인해 주세요."; return;
     }
     const reply = next.reply;
-    log.append(h("section", { class: "course" }, h("h3", {}, "앞선 이야기에 이어서"), sourceBadge(next),
+    log.append(h("section", { class: "course" }, h("h3", {}, "앞선 이야기에 이어서"),
+      guide ? h("small",{class:"thread-card"},body.cards[guide.position-1].name_ko," · ",body.cards[guide.position-1].position_name) : null,
+      sourceBadge(next),
       next.fallback_used ? notice("warn", next.error.message) : null,
       next.card ? h("p", {}, `추가 카드: ${next.card.name_ko} · ${next.card.orientation_ko}`) : null,
       h("p", {}, reply.answer), reply.card_insight ? h("p", {}, reply.card_insight) : null,
       reply.action ? h("p", {}, "선택할 수 있는 행동: ", reply.action) : null,
       reply.question ? h("p", {}, "더 살펴볼 점: ", reply.question) : null));
     reader?.answer(next,guide);
+    const note=next.next_card_note;
+    if (guide && note && note.position===guide.position+1 && body.cards[note.position-1]?.card_id===note.card_id) {
+      log.lastElementChild.append(h("button",{class:"btn",type:"button",
+        onclick:()=>reader.visit(note.position)},"다음 카드로 이어서 보기"));
+    }
     token = next.conversation_token; turns = next.remaining_turns; cardsLeft = next.remaining_cards;
     if (next.card) { used.add(next.card.card_id); selected = null; deck = null; }
     if (chosenMode !== "voice") { text.value = ""; mode.value = "question"; cardSlot.replaceChildren(); }
     count.textContent = `추가 대화 ${turns}회 · 추가 카드 ${cardsLeft}장 남음`;
     if (!token) { controls.disabled = true; count.textContent += " · 현재 대화가 끝났어요. 아래에서 새 리딩을 시작할 수 있어요."; }
+    if (chosenMode==="voice") return;
     if (guide) log.lastElementChild.scrollIntoView({block:"center"});
     else if (token) text.focus();
   }
-  return h("section", { class: "sheet conversation", "aria-label": "연속 타로 대화" }, h("h2", {}, "한 번의 답으로 끝내지 않아도 괜찮아요"), opener, inside);
+  return h("section", { class: "sheet conversation"+(threaded?" thread":""), "aria-label": "연속 타로 대화" }, h("h2", {}, "한 번의 답으로 끝내지 않아도 괜찮아요"), opener, inside);
 }

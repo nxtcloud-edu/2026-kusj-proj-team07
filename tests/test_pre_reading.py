@@ -21,8 +21,9 @@ def send(**extra):
 @pytest.mark.parametrize("personal", [False, True])
 def test_pre_to_reading_and_continue(monkeypatch, personal):
     opts = {"profile": profile()} if personal else {}
-    reply = {"reply": "먼저 말을 걸면 대화는 어떻게 이어지나요?", "focus": "어떤 관계를 원하나요?", "ready": False}
-    ai = scripted(monkeypatch, [reply, dict(reply, ready=True, reply="세 장으로 함께 살펴볼까요?")])
+    question = "먼저 말을 걸면 대화는 어떻게 이어지나요?"
+    reply = {"reply": "먼저 말을 거는 쪽이 궁금하시군요.", "focus": "어떤 관계를 원하나요?", "clarification": question}
+    ai = scripted(monkeypatch, [reply, dict(reply, clarification=None, reply="세 장으로 함께 살펴볼까요?")])
     first = send(**opts)
     assert ai.calls[0].purpose == "prepare" and "cards" not in ai.calls[0].payload
     assert bool(ai.calls[0].payload["user"]) == personal
@@ -38,7 +39,8 @@ def test_pre_to_reading_and_continue(monkeypatch, personal):
     assert payload["situation"] == SIT
     assert payload["pre_reading"] == [first["turn"], second["turn"]]
     assert payload["pre_reading"][1]["user"] == update
-    assert payload["pre_reading"][0]["assistant"] == reply
+    assert first["turn"]["assistant"]["reply"].endswith(question)
+    assert not first["turn"]["assistant"]["ready"] and second["turn"]["assistant"]["ready"]
     assert payload["user"] == ai.calls[0].payload["user"]
     assert [(c["card_id"], c["orientation"]) for c in payload["cards"]] == [
         (c["card_id"], c["orientation"]) for c in body["cards"]]
@@ -95,3 +97,42 @@ def test_safety_updates_and_fallback(monkeypatch):
     use_stub(monkeypatch)
     next_turn = send(pre_token=failed["pre_token"], message="그냥 위로받고 싶어요.")
     assert client.post(LOVE, json=guest(**FIRST, pre_token=next_turn["pre_token"])).json()["listening"]
+
+
+@pytest.mark.parametrize("update,news", [
+    ("답장도 잘해 주고 먼저 만나자고 한 적도 있어요.", "그 뒤로는 세 번 피했어요. 다시 제안할까요?"),
+    ("답장은 단답이고 만나자는 제안을 세 번이나 피했어요.", "이번엔 먼저 토요일 점심을 제안했어요. 뭐라고 답할까요?"),
+])
+def test_gemini_receives_observations_without_reader_assumptions(monkeypatch, update, news):
+    from service.ai.gemini_core import model_payload
+
+    question = "상대는 대화를 어떻게 이어가나요?"
+    assumption = "거절당해서 불안하군요."
+    ai = scripted(monkeypatch, [
+        dict(reply=assumption, clarification=question, focus="연락 방식은 어떤가요?"),
+        dict(reply=assumption, clarification=None, focus="어떤 선택을 할까요?"),
+    ])
+    first = send()
+    second = send(pre_token=first["pre_token"], message=update)
+    assert model_payload(ai.calls[1])["history"][0]["reader_question"] == question
+    assert assumption not in str(model_payload(ai.calls[1]))
+    stub = use_stub(monkeypatch)
+    result = client.post(LOVE, json=guest(**FIRST, pre_token=second["pre_token"])).json()
+    expected = [{"user": SIT["worry"], "reader_question": question},
+                {"user": update, "reader_focus": "어떤 선택을 할까요?"}]
+    assert model_payload(stub.calls[0])["pre_reading"] == expected
+    assert assumption in str(stub.calls[0].payload["pre_reading"])
+    follow = dict(schema_version="1", conversation_token=result["conversation_token"], message=news, mode="update")
+    assert client.post("/api/reading/continue", json=follow).json()["success"]
+    data = model_payload(stub.calls[-1])
+    assert data["message"] == news and data["context"]["pre_reading"] == expected
+    assert assumption not in str(data)
+
+
+def test_last_turn_does_not_ask_an_unanswerable_question(monkeypatch):
+    scripted(monkeypatch, [dict(reply="함께 살펴볼게요.", clarification="더 들려주시겠어요?", focus="무엇을 원하나요?")] * 3)
+    turn = send()
+    for text in ("한 가지 더 있어요.", "이제 뽑을게요."):
+        turn = send(pre_token=turn["pre_token"], message=text)
+    assert turn["remaining"] == 0 and turn["turn"]["assistant"]["ready"]
+    assert "더 들려" not in turn["turn"]["assistant"]["reply"]

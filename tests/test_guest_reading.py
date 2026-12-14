@@ -57,7 +57,7 @@ def test_six_topics_use_authoritative_positions_and_context(monkeypatch):
         assert b["success"]
         assert b["spread"]["positions"] == t["positions"]
         assert [c["position_role"] for c in stub.calls[-1].payload["cards"]] == [p["role"] for p in t["positions"]]
-        assert stub.calls[-1].payload["topic"] == t
+        assert stub.calls[-1].payload["topic"] == {key: t[key] for key in ("id", "name_ko", "guide")}
         summaries.add(b["reading"]["summary"])
     assert len(summaries) == 6
     for value in (None, [], {}, "unknown"):

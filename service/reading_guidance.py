@@ -4,6 +4,37 @@
 문구는 자체 작성이며 상담기관이 작성하거나 검증한 응답이 아니다.
 """
 
+import re
+
+
+def contact_signal(text):
+    """체험 모드 한정. 명시된 행동만 구분하고 모호하면 일반 안내를 쓴다."""
+    compact = "".join(text.split())
+    if re.search(r"(약속|만남|만나).{0,18}(피했|피해|피하|거절|미뤘)", compact):
+        return "declined"
+    if re.search(r"(저|제|내|나)(만|가)(항상|매번|늘|먼저|계속).{0,6}(연락|대화|시작)", compact):
+        return "initiative"
+    if "응원" in compact and "보내" in compact:
+        return "support"
+    return None
+
+
+def contact_help(signal, text):
+    if signal == "declined":
+        count = "세 번 " if re.search(r"(세|3)\s*번", text) else ""
+        return (f"답장을 받더라도 만남을 {count}피했다면 지금은 다시 약속을 제안하지 않는 편이 좋아요. 그 이유까지는 알 수 없어요.",
+                "약속 이야기는 여기서 멈추고, 상대가 먼저 구체적인 일정을 꺼낼 때 다시 생각해도 돼요.",
+                "나에게 할 말: 답장을 받았다고 해서 만날 의사까지 확인한 건 아니야.")
+    if signal == "initiative":
+        return ("계속 먼저 연락할 의무는 없어요. 대화를 시작하는 일과 답하는 일은 달라요. 양쪽에서 어떤 노력을 하는지 나눠 볼 수 있어요.",
+                "다음 대화까지 혼자 계획하지 않아도 돼요. 잠시 쉬거나, 서로 먼저 말을 걸었으면 좋겠다는 바람을 전할 수 있어요.",
+                "나도 가끔은 네가 먼저 안부를 물어주면 반가울 것 같아.")
+    if signal == "support":
+        example = "내일 발표 잘하길 응원할게! 답장은 신경 쓰지 마." if "내일" in text and "발표" in text else "오늘 네가 하는 일 응원할게. 답장은 편할 때 해도 돼."
+        return ("응원만 전하고 싶다면 짧은 한마디로 충분해요. 답장이나 다음 약속을 요구할 필요는 없어요.",
+                "평소 편하게 연락하는 사이라면 응원만 남기고 상대가 준비에 집중할 여유를 줘도 좋아요.", example)
+
+
 GUIDES = {
     "crush": (
         "호감의 증거를 카드에서 찾기보다, 관찰한 행동과 내 기대를 나누어 보세요.",
@@ -13,7 +44,7 @@ GUIDES = {
     "contact": (
         "먼저 연락해도 되는지는 카드가 결정하지 않아요. 상대가 정한 경계를 먼저 확인하세요.",
         "연락을 원치 않는다는 요청이 없고 평소 대화하던 사이라면, 목적과 제안을 두 문장 이내로 써 보세요. 보내지 않는 선택도 가능해요.",
-        "너와 조금 더 이야기해 보고 싶어. 이번 주에 잠깐 만날 시간 있을까? 어렵다면 괜찮아.",
+        "지금 잠깐 이야기해도 괜찮아? 바쁘면 나중에 답해도 돼.",
         "보내기 전: 답이 없거나 거절해도 재촉하지 않을 준비가 됐나요? 답장 속도만으로 마음을 판단하고 있지는 않나요?"),
     "breakup": (
         "재회 여부보다 지금 지켜야 할 연락의 경계와 내 일상을 먼저 살펴보세요.",
@@ -49,22 +80,35 @@ def love_guidance(payload):
         question = "경계를 지키면서 오늘 나를 돌보기 위해 누구에게 도움을 요청하거나 어떤 일상을 이어 갈 수 있나요?"
     else:
         scene = ((sit.get("worry") or "")+(sit.get("question") or "")).replace(" ","")
-        if topic in ("contact","crush") and any(s in scene for s in ("나만먼저","항상내가","저만먼저","답이없","답장이없")):
-            summary = "먼저 연락한 횟수만으로 호감을 알 수는 없어요. 대화를 이어 가는 노력이 양쪽에서 나오는지 살펴보세요."
-            action = "답을 기다리는 중이라면 메시지를 더 보내지 말고, 지난 대화에서 상대도 질문하거나 다음 약속을 제안했는지 돌아보세요."
-            example = "나에게 할 말: 답이 늦은 이유는 아직 몰라. 다음 대화도 내가 책임질 필요는 없어."
+        signal = contact_signal(scene) if topic in ("contact", "crush", "free") else None
+        if signal:
+            summary, action, example = contact_help(signal, scene)
+            question = "내가 원하는 변화와 상대가 실제로 표현한 뜻은 어떻게 다른가요?"
+        elif topic in ("contact", "crush") and not scene:
+            question = "지금 전하고 싶은 말의 목적은 무엇인가요?"
         elif topic=="couple" and any(s in scene for s in ("반복","매번","또싸","자꾸")):
             summary = "지난 다툼이 다시 시작된 순간을 하나만 골라 보세요. 반복되는 말과 그때 필요했던 도움은 다를 수 있어요."
             example = "우리 같은 일로 자꾸 부딪히는 것 같아. 다음엔 잠깐 쉬고 다시 이야기할 시간을 같이 정할까?"
         elif topic in ("contact","crush") and "고백" in scene:
             summary = "고백의 성공을 예측할 수는 없어요. 상대가 다른 답을 해도 받아들일 수 있는지 먼저 살펴보세요."
             example = "너를 좋아하는 마음이 생겼어. 바로 답하지 않아도 되고, 같은 마음이 아니어도 존중할게."
+        if sit.get("help_goal") == "comfort":
+            return {"summary": "지금은 결론을 내리거나 무언가를 보내지 않아도 괜찮아요.",
+                    "actions": ["지금은 답을 정하지 않아도 돼요."],
+                    "conversation_examples": ["나에게 할 말: 내 마음을 당장 설명할 필요는 없어."],
+                    "reflection_questions": []}
         axes = (payload.get("user") or {}).get("axes") or []
         # 현재 요청과 경계를 성향보다 우선하며, 실제 응답에서 확인된 표현 선호만 사용한다.
         expression = next((a for a in axes if a["letter"] in ("D", "G")), None)
-        if expression and topic not in ("breakup", "new") and not example.startswith("나에게") and 2*expression["count"]-expression["of"]>=3:
+        if expression and signal != "declined" and topic not in ("breakup", "new") and not example.startswith("나에게") and 2*expression["count"]-expression["of"]>=3:
             action += (" 천천히 표현하는 쪽을 선택했다면 먼저 초안만 쓰고 편할 때 다시 읽어 보세요."
                        if expression["letter"] == "G" else
                        " 먼저 표현하는 쪽을 선택했더라도 보내기 전에 상대가 거절할 여지가 있는 문장인지 확인해 보세요.")
+        if signal == "initiative":
+            from service.cards import knowledge
+            first = (payload.get("cards") or [{}])[-1]
+            lens = knowledge().get(first.get("card_id"), {}).get("topics", {}).get("돌아보기")
+            if lens and not any(x in lens for x in ("끝을 인정", "애도")):
+                question = lens
     return {"summary": summary, "actions": [action], "conversation_examples": [example],
             "reflection_questions": [question]}

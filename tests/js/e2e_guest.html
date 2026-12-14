@@ -161,9 +161,23 @@ try {
   await click("바로 섞고 고르기");
   await click("빈자리 채우기");
   await click("카드 공개하기");
-  await wait(() => doc().querySelector(".result .story-recap"), "리딩에서 대화 연결");
+  await wait(() => doc().querySelector(".reading-room .story-recap"), "리딩에서 대화 연결");
   assert(requests.at(-1).body.pre_token && requests.at(-1).body.situation.worry === openingStory, "서명된 사전 대화 전달");
   assert(![localStorage, sessionStorage].some(s => JSON.stringify(s).includes(update)), "사전 대화 미저장");
+  const readingCount = requests.length;
+  await wait(() => doc().querySelector(".room-copy"), "상담 테이블");
+  const tiles=doc().querySelectorAll(".table-card");
+  assert(tiles.length===3 && tiles[0].getAttribute("aria-pressed")==="true", "카드 세 장");
+  tiles[1].click();
+  await wait(() => doc().querySelector(".room-copy"), "카드 재탐색");
+  assert(requests.length===readingCount, "카드 이동 시 AI 호출 없음");
+  noOverflow("상담 테이블");
+  set("followup-message","이번에는 상대가 먼저 연락했어요.");
+  await click("이어서 이야기하기");
+  await wait(()=>text().includes("추가 대화 7회"),"리딩 후 질문");
+  assert(requests.at(-1).body.guide.card_id===requests[readingCount-1].body.cards[1].card_id,"현재 카드 전달");
+  await click("전체 결과 보기");
+  assert(text().includes("이번에는 상대가 먼저 연락했어요."),"전체 리딩과 대화 동기화");
   await click("다른 상담 고르기");
 
   // 공개 도중 화면 이동: 늦은 요청/결과가 현재 화면을 덮지 않는다.

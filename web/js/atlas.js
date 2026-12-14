@@ -164,10 +164,26 @@ export async function inspect(card, reading, selected, guide) {
     guide?null:h("h2",{},card.name_ko," ",h("span",{},card.name_en)),
     reading?h("p",{class:"reading-tag"},card.position_name+" · 리딩은 "+card.orientation_ko+" / 그림은 정방향"):null,
     guide && symbols.length?note:null,guide?.caption,guide?null:note,tabs,reading && !guide?section("이번 리딩",reading.interpretation):null,extra);
-  content.replaceChildren(h("div",{class:"atlas-art"},art,nav),pane);
+  if (guide?.room) {
+    const picture=h("details",{class:"room-art",open:matchMedia("(min-width: 850px)").matches},
+      h("summary",{},"그림 속 상징 탐색 · 정방향 원본"),
+      h("div",{class:"atlas-art"},art,nav),tabs,extra);
+    const panel=h("div",{class:"room-copy"},
+      h("small",{class:"room-byline"},reading.orientation_ko || card.position_name," · ",card.name_ko," 카드"),
+      symbols.length ? note : null,guide.caption);
+    content.replaceChildren(picture,panel);
+  } else content.replaceChildren(h("div",{class:"atlas-art"},art,nav),pane);
   if(!card.image_url || (img.complete && !img.naturalWidth)) fail();
   show(symbols.findIndex(s=>s.symbol_id===selected));
-  if (guide) { guide.select=sid=>show(symbols.findIndex(s=>s.symbol_id===sid)); return; }
+  if (guide) {
+    guide.select=sid=>{
+      const at=symbols.findIndex(s=>s.symbol_id===sid);
+      if (at<0) return false;
+      show(at);
+      return true;
+    };
+    return;
+  }
   dialog.onkeydown=e=>{
     if(symbols.length && ["ArrowLeft","ArrowRight"].includes(e.key)){
       e.preventDefault(); step(e.key==="ArrowLeft"?-1:1);

@@ -59,7 +59,7 @@ async def main(base, wavs):
         print(json.dumps(report, ensure_ascii=False, indent=1))
         return
     host = base.split("//", 1)[1]
-    first = {"conversation_token": body["conversation_token"], "guide": {"position": 1, "symbol_id": cards[0].get("symbol_id")}}
+    first = {"consent": True, "conversation_token": body["conversation_token"], "guide": {"position": 1, "symbol_id": cards[0].get("symbol_id")}}
     guides = [None, {"position": 1, "symbol_id": cards[0].get("symbol_id")}, {"position": 2, "symbol_id": cards[1].get("symbol_id")}]
     turns = []
     async with websockets.connect("ws://" + host + "/api/reading/live", origin=base, max_size=8_000_000) as ws:
@@ -79,6 +79,8 @@ async def main(base, wavs):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--base", default="http://127.0.0.1:8013")
+    ap.add_argument("--consent", required=True, action="store_true",
+                    help="음성·상담 이력을 Gemini에 전송하는 데 동의")
     ap.add_argument("wavs", nargs=3)
     a = ap.parse_args()
     asyncio.run(main(a.base, a.wavs))

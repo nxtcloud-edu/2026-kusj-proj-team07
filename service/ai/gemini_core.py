@@ -53,6 +53,28 @@ class CallBudget:
 BUDGET = CallBudget()
 
 
+def model_payload(request: AIRequest) -> dict:
+    """서명된 원본은 보존하고, 사전 응답의 추측을 다음 턴에 사실처럼 재주입하지 않는다."""
+    payload = request.payload
+    if request.purpose not in ("prepare", "reading_love", "conversation"):
+        return payload
+    context = payload["context"] if request.purpose == "conversation" else payload
+    key = "history" if request.purpose == "prepare" else "pre_reading"
+    turns = context.get(key)
+    if not turns:
+        return payload
+    dialogue = []
+    for turn in turns:
+        assistant = turn["assistant"]
+        item = {"user": turn["user"]}
+        if assistant.get("clarification"):
+            item["reader_question"] = assistant["clarification"]
+        dialogue.append(item)
+    dialogue[-1]["reader_focus"] = turns[-1]["assistant"]["focus"]
+    filtered = {**context, key: dialogue}
+    return {**payload, "context": filtered} if request.purpose == "conversation" else filtered
+
+
 class GeminiClient:
     source = "gemini"
 
@@ -83,7 +105,7 @@ class GeminiClient:
         try:
             response = client.models.generate_content(
                 model=self.model,
-                contents=json.dumps(request.payload, ensure_ascii=False),
+                contents=json.dumps(model_payload(request), ensure_ascii=False),
                 config=types.GenerateContentConfig(
                     system_instruction=request.system_prompt,
                     temperature=0.7, max_output_tokens=4096,

@@ -89,23 +89,48 @@ def basic_reply(payload):
             return {"answer":"대화를 미루기로 했다면 앞선 제안을 지금 반복할 필요는 없어요. 다시 이야기할 시점에 서로 동의했는지와 아직 정하지 않은 일을 나눠 보세요.",
                     "question":"다음에 이야기하기로 한 시점까지 서로 합의했나요?"}
     guide = payload.get("guide")
+    if mode != "card" and context["reading_kind"] == "love":
+        from service.reading_guidance import contact_signal, contact_help
+        sit = context["situation"]
+        message = payload["message"]
+        compact = "".join(message.split())
+        facts = [sit.get("worry", ""), sit.get("question", "")]
+        facts.extend(turn["user"] for turn in payload.get("history", []))
+        facts.append(message)
+        signals = [contact_signal(t) for t in facts]
+        signal = "declined" if "declined" in signals else next(filter(None, reversed(signals)), None)
+        if guide:
+            active = context["cards"][guide["position"] - 1]
+            motifs = active.get("motifs") or []
+            named = next((m for m in motifs if m["name"].split()[-1] in message), None)
+            selected = next((m for m in motifs if m["symbol_id"] == guide.get("symbol_id")), None)
+            if named or any(word in compact for word in ("그림", "상징", "카드의미", "카드뜻")):
+                m = named or selected
+                if not m or m.get("modern_basis") in ("관찰", "후대"):
+                    return {"answer": "그림만으로는 지금 고민과의 연결을 확인하기 어려워요. 카드의 뜻을 상대의 의도로 해석할 근거도 없어요."}
+                link = m.get("role_in_card") or m.get("waite", "")
+                if signal == "initiative" and m["symbol_id"] == "jugs":
+                    link = "한쪽에 마음을 쏟으면서 나를 위해 남길 몫도 있는지 돌아보는 비유예요. 먼저 연락하는 데 드는 힘을 살펴볼 수 있지만 상대의 호감을 알려 주지는 않아요."
+                return {"answer": f"{m['observation']} {link}"[:600]}
+        if sit.get("help_goal") == "comfort" and not any(x in compact for x in ("문구", "보내면", "할까요")):
+            return {"answer": "지금은 답을 찾지 않아도 괜찮아요. 말하고 싶은 만큼만 들려주세요."}
+        if signal and (mode == "update" or any(x in compact for x in ("연락", "보내", "문구", "메시지", "약속", "만남"))):
+            summary, action, example = contact_help(signal, " ".join(facts))
+            if signal == "declined":
+                return {"answer": summary, "action": action}
+            if any(x in compact for x in ("무슨말", "보내면", "문구", "써줘", "작성")):
+                return {"answer": f"평소 대화가 편하고 연락을 원치 않는다는 요청이 없었다면 이렇게 말할 수 있어요. “{example}”"}
+            if signal == "initiative":
+                return {"answer": "오늘도 의무처럼 먼저 연락하지 않아도 돼요. 답장이 온다는 것만으로 다음 대화까지 내가 책임져야 하는 건 아니에요.",
+                        "action": "내가 정말 나누고 싶은 이야기가 있을 때만 먼저 말을 걸어도 괜찮아요. 기다리는 시간을 상대의 호감을 재는 시험으로 쓰지는 마세요."}
+            return {"answer": summary, "action": action}
     if guide:
-        active = context["cards"][guide["position"] - 1]
         mood = next((m for m in ("불안", "설렘", "걱정", "기대", "두려움", "슬픔") if m in payload["message"]), None)
-        detail = f"말씀하신 ‘{mood}’" if mood else "방금 나눠 주신 이야기"
         note = None
-        if guide["next_position"]:
-            upcoming = context["cards"][guide["next_position"] - 1]
-            note = f"{detail}에 비춰 ‘{upcoming['position_name']}’ 자리를 볼게요. ‘{upcoming['meaning']}’ 중 지금 내 상황에 와닿는 부분만 남겨도 좋아요."
-        motifs = active.get("motifs") or []
-        m = next((x for x in motifs if x.get("symbol_id") == guide.get("symbol_id")), None) or (motifs[0] if motifs else None)
-        why = ""
-        if m and m.get("modern_basis") not in ("관찰", "후대"):
-            # 기본 안내도 '왜 그런 뜻인지'는 검수된 카드 지식으로 답한다. 새로 적은 말의 의미는 해석하지 않는다.
-            why = " ".join(x for x in (f"{m['name']}에 대해 다시 설명하면, {m.get('observation', '')}", m.get("waite", ""), m.get("role_in_card", "")) if x)
-        return {"answer": (f"{active['name_ko']} 그림 앞에서 {detail}에 잠시 머물러 봐요. " + (why + " " if why else "")
-                           + "기본 안내에서는 새로 적어 주신 말의 맥락을 깊이 해석하기 어려워요."),
-                "question": "그 장면에서 직접 확인한 일은 무엇인가요?", "card_insight": note}
+        if mood and guide["next_position"]:
+            note = f"앞에서 이야기한 ‘{mood}’이 지금 바라는 것과 어떻게 연결되는지 살펴볼게요."
+        return {"answer": "기본 안내에서는 방금 알려 주신 상황까지 판단하기 어려워요. 앞선 조언이 실제 상황과 다르다면 따르지 않아도 돼요.",
+                "card_insight": note}
     return {
         "answer": ("앞서 이야기한 고민에 실제로 해 본 소식을 이어 주셨네요. " if mode == "update" else "앞서 뽑은 카드와 같은 고민을 이어가고 있어요. ")
                   + "지금은 기본 안내 모드라 새로 적은 내용의 의미를 구체적으로 해석하지 못해요. 이전 조언이 실제 상황에 맞지 않았다면 따르지 않아도 괜찮아요.",
@@ -120,12 +145,14 @@ def validate_guide(focus, state, mode):
     from service.cards import verified_symbols
     if not isinstance(focus, dict):
         raise ServiceError("INVALID_REQUEST", "해설 위치를 확인해 주세요.")
-    check_keys(focus, {"position", "symbol_id"}, "guide")
+    check_keys(focus, {"position", "symbol_id", "card_id"}, "guide")
     pos = focus.get("position")
     spread = state["context"]["cards"]
     if mode == "card" or type(pos) is not int or not 1 <= pos <= len(spread):
         raise ServiceError("INVALID_REQUEST", "해설 위치를 확인해 주세요.")
     active = spread[pos - 1]
+    if "card_id" in focus and focus["card_id"] != active["card_id"]:
+        raise ServiceError("INVALID_REQUEST", "선택한 자리와 카드가 일치하지 않아요.")
     symbol = focus.get("symbol_id")
     if symbol is not None and not any(symbol == s["symbol_id"] for s in verified_symbols(active["card_id"])):
         raise ServiceError("INVALID_REQUEST", "확인되지 않은 그림 단서예요.")
@@ -177,7 +204,8 @@ def handle(raw):
             boundary = "no_contact"
         previous_boundary = state.get("contact_boundary", current.get("contact_boundary", "unknown"))
         boundary = "no_contact" if "no_contact" in (previous_boundary, boundary) else boundary or previous_boundary
-        ai_payload = {**state, "message": message, "mode": mode, "additional_card": added, "contact_boundary": boundary}
+        ai_payload = {**state, "history": list(state["history"]), "additional_cards": list(state["additional_cards"]),
+                      "message": message, "mode": mode, "additional_card": added, "contact_boundary": boundary}
         if guide:
             ai_payload["guide"] = guide
         error = None

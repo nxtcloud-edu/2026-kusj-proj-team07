@@ -87,6 +87,7 @@ try {
   await click("전체 결과 보기");
   assert(!spoken && doc().querySelectorAll(".reading-card").length===3,"전체 전환");
   assert(text().includes("추가 대화 7회"),"토큰 유지");
+  assert(q(".initial-archive") && !q(".initial-archive").open && text().includes("마지막 대화에서"),"수정 전 조언 접기");
   local=false;
   await click("한 장씩 함께 읽기");
   await wait(()=>q(".pin"),"복원");

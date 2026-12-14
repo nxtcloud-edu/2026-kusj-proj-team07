@@ -337,7 +337,8 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
                   "user": user_payload(profile, character, kind) if profile else {},
                   "relationship_profile": relationship_profile.summary(profile.relationship_profile) if profile else {}, "situation": sit}
     if topic:
-        ai_payload["topic"] = topic
+        # 화면의 예시 질문·권장 행동은 사용자가 말한 사실이나 바람이 아니다.
+        ai_payload["topic"] = {k: topic[k] for k in ("id", "name_ko", "guide")}
     if preparation:
         ai_payload["pre_reading"] = preparation
     candidates = query = repo = names = None

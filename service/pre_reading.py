@@ -39,13 +39,13 @@ def transition(raw, sit):
 
 def preview(payload):
     more = not payload["history"]
-    return {"reply": ("카드를 고르기 전에 조금 더 들려주셔도 좋아요. 가장 마음에 남은 장면이 있나요?"
+    return {"reply": ("카드를 고르기 전에 조금 더 들려주셔도 좋아요."
                       if more else "이제 세 장을 골라 앞서 나눈 이야기를 돌아볼까요?"),
+            "clarification": "가장 마음에 남은 장면이 있나요?" if more else None,
             "focus": {"comfort": "지금 내 마음에 어떤 위로가 필요할까요?",
                       "message": "어떤 말로 마음을 전하고 싶나요?",
                       "decide": "선택할 때 내가 중요하게 여기는 건 무엇일까요?"
-                      }.get(payload["situation"].get("help_goal"), "이 관계에서 지금 내가 살펴볼 것은 무엇일까요?"),
-            "ready": not more}
+                      }.get(payload["situation"].get("help_goal"), "이 관계에서 지금 내가 살펴볼 것은 무엇일까요?")}
 
 
 def handle(raw):
@@ -86,6 +86,11 @@ def handle(raw):
                 source = module.source
             except AICallError:
                 answer, source = preview(payload), "fallback"
+            question = answer.pop("clarification")
+            answer["ready"] = not question or payload["last_turn"]
+            if not answer["ready"]:
+                answer["clarification"] = question
+                answer["reply"] = f"{answer['reply']} {question}"
         turn = {"user": message, "assistant": answer, "source": source}
         state["history"].append(turn)
         return 200, {"success": True, "turn": turn, "pre_token": conv._seal(state),

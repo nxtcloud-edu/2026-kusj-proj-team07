@@ -55,7 +55,7 @@ try {
       }
       const first=JSON.parse(v);
       if (first.type==="next") { nexts++; assert(first.guide.position===1 && !first.conversation_token,"다음 턴은 같은 세션"); this.onmessage({data:JSON.stringify({event:"ready"})}); return; }
-      assert(first.guide.symbol_id==="light" && first.conversation_token,"음성 대화 맥락");
+      assert(first.consent===true && first.guide.symbol_id==="light" && first.conversation_token,"음성 대화 맥락");
       this.onmessage({data:JSON.stringify({event:"ready"})});
     }
     close() {this.readyState=3;}
@@ -110,6 +110,7 @@ try {
   await click("말하기 완료");
   await wait(()=>text().includes("가상 응답"),"결과 자막");
   assert(played===1 && closed===1 && text().includes("추가 대화 7회"),"재생과 마이크 해제");
+  assert(q(".live-subtitle").textContent.includes("가상 응답") && q(".live-portrait img"),"현재 카드와 음성 자막");
   assert(pin()==="jugs","AI가 고른 상징 강조");
   await click("이어서 말하기");
   await wait(()=>sent>2048,"두 번째 녹음");
@@ -117,6 +118,8 @@ try {
   await click("말하기 완료");
   await wait(()=>turns===2,"두 번째 답");
   assert(played===2 && closed===2,"두 번째 재생");
+  await click("텍스트로 전환");
+  assert(q(".live-stage").hidden && doc().activeElement===q("#followup-message"),"텍스트로 돌아오기");
   await click("상담 종료");
   assert(closed===2 && sockets===1,"종료 시 정리");
 } catch (e) { failures.push(e.stack || String(e)); }

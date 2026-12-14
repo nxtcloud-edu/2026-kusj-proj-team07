@@ -150,10 +150,25 @@ function renderLoveIntake(v, profile, opts, status, topics) {
     h("div", { class: "story-reply" }, h("small", {}, status?.external_ai ? "AI 타로 리더" : "타로 리더 · 체험 모드"),
       h("p", {}, "안녕하세요. 오늘은 어떤 이야기를 나눠 볼까요? 마음에 걸리는 일이 있다면 편하게 들려주세요.")),
     transcript(turns));
+  const topicField = details.querySelector("#topic_id");
+  const chips = h("div", { class: "story-chips", role: "group", "aria-label": "상담 주제 선택" });
+  const syncChips = () => {
+    for (const b of chips.children) b.setAttribute("aria-pressed", String(b.dataset.topic === topicField.value));
+  };
+  for (const t of topics.filter(t => ["crush","couple","breakup","contact"].includes(t.id))) {
+    chips.append(h("button", { type: "button", "data-topic": t.id, onclick: () => {
+      topicField.value = topicField.value === t.id ? "" : t.id;
+      syncChips();
+      story.focus();
+    } }, t.name_ko));
+  }
+  topicField.addEventListener("change", syncChips);
+  syncChips();
   const form = h("form", { class: "story-form", novalidate: true, autocomplete: "off" },
-    log, progress,
-    last ? h("div", { class: "story-focus" }, h("small", {}, "세 장으로 함께 살펴볼 질문"),
-      h("p", {}, last.focus), draw) : null,
+    log, progress, last ? null : chips,
+    last ? h("div", { class: "story-focus" },
+      last.ready ? [h("small", {}, "세 장으로 함께 살펴볼 질문"), h("p", {}, last.focus)] : null,
+      draw) : null,
     finished ? h("p", { class: "muted" }, "다음 이야기는 카드를 펼친 뒤 이어가요.") : null,
     finished ? error : h("div", { class: "story-box" }, story,
       h("div", { class: "story-meta" }, error, count, send)),
@@ -195,6 +210,7 @@ function renderLoveIntake(v, profile, opts, status, topics) {
     const { situation, topic_id } = buildPayload(profile);
     const payload = { schema_version: "1", situation, topic_id, ...(profile ? { profile } : {}),
       ...(last ? { pre_token: v.pre_token, message } : {}) };
+    chips.inert = true;
     pending = send.disabled = draw.disabled = story.readOnly = details.inert = true;
     progress.textContent = "이야기를 읽고 있어요…";
     const bubble = h("p", { class: "story-mine" }, message);
@@ -204,6 +220,7 @@ function renderLoveIntake(v, profile, opts, status, topics) {
     try { response = await postJson("/api/reading/prepare", payload, AI_TIMEOUT_MS); }
     catch { response = null; }
     if (token !== epoch) return;
+    chips.inert = false;
     pending = send.disabled = draw.disabled = story.readOnly = details.inert = false;
     progress.textContent = "";
     const body = response?.body;
@@ -222,7 +239,9 @@ function renderLoveIntake(v, profile, opts, status, topics) {
   }
   render(h("section", { class: "page story-intake" },
     h("div", { class: "eyebrow" }, "✦  사랑과 관계 · " + (last?.ready || finished ? "카드 선택 준비" : "이야기 나누기")),
-    h("h1", {}, last ? "함께 살펴볼 이야기" : "지금, 어떤 마음인가요?"),
+    last ? null : h("div", { class: "reader-star", "aria-hidden": "true" }, "✦"),
+    h("h1", {}, last ? "함께 살펴볼 이야기" : "당신의 이야기를 들려주세요."),
+    last ? null : h("p", { class: "muted" }, "카드에 담긴 이야기와 함께 마음을 살펴보는 시간"),
     profile ? h("p", { class: "story-personal" }, "이번 상담에는 저장한 연애 성향을 참고해요.") : null,
     form));
   log.scrollTop = log.scrollHeight;
@@ -360,6 +379,14 @@ function editStoryButton() {
   } }, R.inputs.love.pre_token ? "대화로 돌아가기" : "고민 수정하기");
 }
 
+function deckDialogue() {
+  const v = R.inputs.love;
+  if (R.kind !== "love" || !v?.turns?.length) return null;
+  return h("div", { class: "deck-dialogue" },
+    v.turns.length > 1 ? h("details", {}, h("summary", {}, "이전 이야기"), transcript(v.turns.slice(0,-1))) : null,
+    transcript(v.turns.slice(-1)));
+}
+
 function spreadIntro() {
   const s = R.spread;
   const v = R.inputs[R.kind];
@@ -367,10 +394,12 @@ function spreadIntro() {
   render(h("section", { class: "page" },
     h("div", { class: "eyebrow" }, `배열법 · 카드 ${s.positions.length}장`),
     h("h1", {}, s.name_ko),
-    v.pre_token ? recap(v) : h("p", {}, s.intro),
+    deckDialogue(),
+    h("p", { class: "spread-focus" }, s.intro),
     h("div",{class:"reader-choice"},
       h("label",{class:"check"},mode,"한 장씩 함께 읽기"),
       h("p",{},v.pre_token ? "앞서 나눈 이야기를 떠올리며 카드를 골라 볼까요?" : "안녕하세요. "+(v.worry || v.question ? "적어 주신 이야기를 마음에 두고" : "지금 가장 궁금한 장면을 떠올리며")+" 그림을 하나씩 살펴볼까요?"),
+      v.pre_token ? h("p",{class:"hint"},"한 장씩 열거나, 세 장을 모두 펼치고 원하는 카드부터 이야기할 수 있어요.") :
       h("p",{class:"hint"},"선택하면 카드마다 내 생각을 나눌 수 있어요. AI 또는 체험용 해설이며 전문 상담을 대신하지 않아요. 선택하지 않으면 전체 결과를 바로 봐요.")),
     h("ol", { class: "positions" }, s.positions.map((p) => h("li", {}, h("div", {}, h("strong", {}, p.name_ko), h("div", { class: "muted" }, p.role))))),
     notice("info", "78장의 덱을 직접 섞고, 펼쳐진 카드에서 마음이 가는 카드를 골라요. 섞을 때마다 각 카드의 방향(정방향·역방향)도 절반의 확률로 새로 정해져요. 카드는 무작위이며, AI나 서버가 대신 고르지 않아요."),
@@ -530,6 +559,7 @@ function pickStage() {
   const move = dir => track.scrollBy({left:dir*track.clientWidth*.8,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
   render(h("section", { class: "page wide picking" },
     h("div", { class: "eyebrow" }, R.spread.name_ko),
+    deckDialogue(),
     h("h1", {}, `마음이 가는 카드 ${need}장을 골라 주세요`),
     h("p", { class: "muted" }, "옆으로 넘기거나 방향키와 Enter로 골라요. 공개 전에는 바꿀 수 있어요."),
     track,
@@ -571,6 +601,7 @@ async function revealStage(manual = false) {
   const below = h("div", {});
   render(h("section", { class: "page wide" },
     h("div", { class: "eyebrow" }, R.spread.name_ko),
+    deckDialogue(),
     h("h1", {}, "고른 카드를 공개해요"),
     h("div", { class: "spread-row", style: { "--n": String(items.length) } }, items.map((x) => x.el)),
     status, below));
@@ -700,23 +731,25 @@ function showResult(body) {
     parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
   } else {
     const boundary = body.kind === "love" && body.ai_source === "rules";
-    if (!boundary) parts.push(readingCards(body));
+    if (body.kind === "date") parts.push(readingCards(body));
+    if (body.kind === "love" && !boundary && !body.listening)
+      parts.push(section("종합 리딩", h("p",{},rd.synthesis)));
     if (body.kind === "comfort") {
       if (rd.message) parts.push(section("지금 나에게 필요한 메시지", h("p", { class: "quote" }, rd.message)));
-      if (rd.small_action) parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
+      if (!body.listening && rd.small_action) parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
     }
     if (body.kind === "date" && body.date) parts.push(...dateSections(body.date, rd.title));
-    if (body.kind !== "comfort") parts.push(section(body.kind === "date" ? "함께 해 보면 좋은 것" : "해 볼 수 있는 일", list(rd.actions)));
+    if (body.kind !== "comfort" && !body.listening && rd.actions.length) parts.push(section(body.kind === "date" ? "함께 해 보면 좋은 것" : "해 볼 수 있는 일", list(rd.actions)));
     if (rd.conversation_examples?.length) {
       const unsent = rd.conversation_examples.every(t => t.startsWith("보내지 않을 메모:") || t.startsWith("나에게 할 말"));
       parts.push(section(unsent ? "보내지 않고 내 마음 정리하기" : "이렇게 말을 꺼내 볼 수 있어요", h("div", { class: "stack" }, rd.conversation_examples.map((t) => h("p", { class: "example" }, t)))));
     }
-    if (boundary) parts.push(readingCards(body));
+    if (body.kind !== "date") parts.push(readingCards(body));
     if (body.kind === "date" && body.date?.conversation_topics?.length) parts.push(section("함께 나눌 이야기", list(body.date.conversation_topics)));
-    if (!(body.kind === "comfort" && ["listen", "empathy"].includes(R.inputs.comfort?.comfort_style))) parts.push(section("스스로에게 묻기", list(rd.reflection_questions)));
-    parts.push(section("종합 리딩", h("p", {}, rd.synthesis)));
-    parts.push(section("다른 시각으로 보기", h("p", {}, rd.perspective)));
-    if (rd.connection) parts.push(section("카드 사이의 흐름", h("p", {}, rd.connection)));
+    if (!body.listening && rd.reflection_questions?.length) parts.push(section("스스로에게 묻기", list(rd.reflection_questions)));
+    if (body.kind !== "love" || boundary) parts.push(section("종합 리딩", h("p", {}, rd.synthesis)));
+    if (!body.listening) parts.push(section("다른 시각으로 보기", h("p", {}, rd.perspective)));
+    if (!body.listening && rd.connection) parts.push(section("카드 사이의 흐름", h("p", {}, rd.connection)));
   }
   closeReader();
   if (body.conversation_token && body.ai_source !== "rules" && !body.daily) {
@@ -733,9 +766,9 @@ function showResult(body) {
     body.daily ? notice("info", R.dailyNotice) : null,
     body.kind === "date" && body.ai_source !== "gemini" ? null : h("p", { class: "lead" }, rd.summary),
     reader?.reopen,
-    h("article", { class: "sheet" }, reader?.updates, parts),
+    h("article", { class: "sheet" }, reader?.updates, h("div",{class:"initial-reading"},parts)),
     h("div",{class:"reader-chat"},chat),resultFooter(body));
-  if (reader) reader.mount(page,chat,R.guided, () => recap(storyContext));
+  if (reader) reader.mount(page,chat,R.guided, () => recap(storyContext), !!storyContext?.pre_token);
   else render(page);
 }
 

@@ -144,6 +144,14 @@ def card_interpretation(c: dict, payload: dict) -> str:
     no_contact = sit.get("contact_boundary") == "no_contact"
     head = f"{c['position_name']} 자리에 {c['name_ko']} 카드가 {c['orientation_ko']}으로 놓였어요."
     story, motif = _story(c, payload), focus_symbol(c, payload)
+    if payload.get("reading_kind") == "love" and (sit.get("worry") or sit.get("question")) and not no_contact:
+        if sit.get("help_goal") == "comfort":
+            return "이 그림에서 지금의 마음과 닮은 부분만 받아들여도 괜찮아요."
+        if story and motif:
+            meaning = story.get("misread") if c["card_id"] in FRIGHTENING else story.get("meaning_here")
+            return _pack([f"‘{motif['name']}’ · {motif['observation']}",
+                          _first_sentence(meaning or c["meaning"])], 400)
+        return f"이 자리에서는 ‘{c['meaning']}’이라는 관점이 있어요. 실제 상황과 다르게 느껴지면 이 해석을 내려놓아도 돼요."
     if not story or not motif:
         # 전문 지식이 아직 없는 카드: 요약 의미와 그림 요소 이름만 쓰고 상징 의미를 만들지 않는다.
         symbol = (c.get("symbols_ko") or [None])[0]
@@ -285,10 +293,25 @@ def card_conclusion(c: dict, payload: dict) -> str:
 
 
 def love_synthesis(cards: list[dict], payload: dict, topic: dict | None, sit: dict) -> str:
-    """카드별 결론을 모아 종합한다. 주제 템플릿 한 줄로 덮어쓰지 않는다."""
+    from service.reading_guidance import contact_signal
+    scene = " ".join(sit.get(k) or "" for k in ("worry", "question")).strip()
+    if sit.get("help_goal") == "comfort":
+        return "마음을 정리할 시간을 가져도 괜찮아요. 카드의 설명이 지금의 감정보다 앞설 필요는 없어요."
+    if sit.get("contact_boundary") == "no_contact":
+        return "지금 분명한 건 상대가 거리를 요청했다는 점이에요. 그 경계 안에서 내 마음도 돌볼 수 있어요."
+    signal = contact_signal(scene) if (topic or {}).get("id", "free") in ("crush", "contact", "free") else None
     parts = [card_conclusion(c, payload) for c in cards]
-    if sit.get("contact_boundary") != "no_contact" and (topic or {}).get("id") in ("crush", "contact"):
-        parts.append("연락을 먼저 했다는 사실과 앞으로도 나만 애써야 한다는 예상은 달라요. 상대도 다른 날을 제안하는지처럼 직접 확인할 수 있는 반응을 기준으로 삼아 보세요.")
+    if signal:
+        parts = [{"initiative": "먼저 연락하는 부담을 줄이는 것과 상대의 마음을 시험하는 일은 달라요.",
+                  "declined": "만남을 피한 이유를 알아내지 못해도 제안을 멈출 수 있어요.",
+                  "support": "응원하는 마음을 전하는 것과 그 답으로 호감을 확인하는 일은 구분할 수 있어요."}[signal]]
+        if signal == "initiative":
+            for c in cards[:2]:
+                motif = focus_symbol(c, payload) or {}
+                if "contact" in motif.get("applies_to", []) and motif.get("relationship"):
+                    parts.append(f"{c['name_ko']}의 ‘{motif['name']}’에서 이런 점을 볼 수 있어요. {motif['relationship']}")
+    elif scene:
+        parts = ["상대의 의도는 아직 확인되지 않았어요. 지금 원하는 것과 실제로 합의한 것을 따로 생각해 볼 수 있어요."]
     parts.append("세 카드는 지금을 돌아보는 관점이고, 상대의 마음이나 관계의 결과를 알려 주지는 않아요.")
     return _pack(parts, 560)
 
@@ -312,27 +335,34 @@ def compose_reading(kind: str, payload: dict, detail: str = "full") -> dict[str,
     }
     for c, item in zip(cards, out["cards"]):
         motif = focus_symbol(c, payload)
-        if motif:
+        if motif and sit.get("help_goal") != "comfort":
             item.update(symbol_id=motif["symbol_id"], symbol=motif["name"])
     topic = payload.get("topic")
     if topic:
         out["title"] = _clip(f"{topic['name_ko']} · 세 장의 카드로 본 지금", 60)
-        out["summary"] = _clip(topic["question"] + " " + topic["action"], 300)
-        out["actions"] = [topic["action"]] + out["actions"][:2]
-        out["reflection_questions"] = [p["role"] + " — 나에게는 어떤 의미일까요?" for p in topic["positions"]]
     if detail == "basic":
         out["actions"] = out["actions"][:1]
         out["reflection_questions"] = out["reflection_questions"][:1]
     if kind == "love":
-        from service.reading_guidance import love_guidance
+        from service.reading_guidance import love_guidance, contact_signal
         out.update(love_guidance(payload))
-        if sit.get("contact_boundary") != "no_contact" and (payload.get("topic") or {}).get("id") not in ("breakup", "new"):
+        scene = " ".join(sit.get(k) or "" for k in ("worry", "question"))
+        if sit.get("help_goal") != "comfort" and sit.get("contact_boundary") != "no_contact":
+            if contact_signal(scene) == "initiative" and (topic or {}).get("id") in ("contact","crush","free"):
+                motif = focus_symbol(cards[0], payload) or {}
+                if "contact" in motif.get("applies_to", []) and motif.get("relationship"):
+                    out["actions"].append(motif["relationship"])
+        if sit.get("help_goal") == "message" and sit.get("contact_boundary") != "no_contact":
+            draft = out["conversation_examples"][0]
+            if not draft.startswith(("보내지 않을", "나에게")) and "[" not in draft:
+                out["summary"] = f"“{draft}” " + out["summary"]
+        if sit.get("help_goal") != "comfort" and sit.get("contact_boundary") != "no_contact" and (payload.get("topic") or {}).get("id") not in ("breakup", "new"):
             conflict = _rp(payload, "d1")
-            if conflict in T.CONFLICT and not out["conversation_examples"][0].startswith("나에게"):
+            if conflict in T.CONFLICT and not contact_signal(scene) and not out["conversation_examples"][0].startswith("나에게"):
                 out["actions"].append(T.CONFLICT[conflict]["method"])
                 out["conversation_examples"].append(T.CONFLICT[conflict]["example"])
         out["synthesis"] = love_synthesis(cards, payload, topic, sit)
-        if axes(payload):
+        if axes(payload) and sit.get("help_goal") != "comfort" and sit.get("contact_boundary") != "no_contact":
             out["synthesis"] += f" 저장된 캐릭터는 {payload['user'].get('character_name', '')}이며, 질문지에서는 " + axis_line(axes(payload)[0]) + ". 현재 상황에서 원하는 방식이 다르면 그것을 우선해도 돼요."
         if sit.get("contact_boundary") == "no_contact":
             out["perspective"] = "그리운 마음은 표현할 수 있지만, 상대가 연락을 원치 않는다는 사실을 바꾸지는 않아요. 지금은 상대에게 설명하거나 설득하는 대화보다 내 마음을 돌보는 쪽에 집중해 보세요."

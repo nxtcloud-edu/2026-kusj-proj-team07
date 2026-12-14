@@ -79,7 +79,7 @@ class ReadingAIResult(BaseModel):
     synthesis: Para
     perspective: Line
     actions: list[Line] = Field(min_length=1, max_length=3)
-    reflection_questions: list[Line] = Field(min_length=1, max_length=3)
+    reflection_questions: list[Line] = Field(max_length=3)
     conversation_examples: list[Line] | None = Field(default=None, max_length=3)
     message: Message | None = None
     small_action: Line | None = None
@@ -95,7 +95,7 @@ class GeminiCardOut(BaseModel):
     card_id: str
     symbol_id: str | None = None
     symbol: str
-    interpretation: str
+    interpretation: str = Field(description="이 카드의 고유한 의미로 지금 살펴볼 선택 기준. 사용자에게 없던 과거 행동이나 감정을 부여하지 않는다.")
 
 
 class GeminiPick(BaseModel):
@@ -106,14 +106,14 @@ class GeminiPick(BaseModel):
 
 class GeminiReadingSchema(BaseModel):
     title: str
-    summary: str
+    summary: str = Field(description="고민 요약 대신 첫 문장에 직접 답한다. 연락이 허용된 문구 요청이면 따옴표 안에 실제 보낼 문장부터 쓴다.")
     cards: list[GeminiCardOut]
     connection: str | None = None
-    synthesis: str
+    synthesis: str = Field(description="사용자가 밝힌 행동과 아직 모르는 의도를 구분한다. 약속 회피만으로 거절 의도나 이유를 추정하지 않는다.")
     perspective: str
     actions: list[str]
     reflection_questions: list[str]
-    conversation_examples: list[str] | None = None
+    conversation_examples: list[str] | None = Field(default=None, description="확인된 상황만 사용한다. 상대의 사정, 바쁨, 감정을 상상하지 않는다. 반복 회피라면 내 선택을 적은 나만의 메모로 쓴다.")
     message: str | None = None
     small_action: str | None = None
     date_theme: str | None = None
@@ -151,7 +151,7 @@ class ConversationAIResult(BaseModel):
 
 
 class GeminiConversationSchema(BaseModel):
-    answer: str
+    answer: str = Field(description="질문에 대한 직접 답변. 문구 요청은 초안부터, 새 사실이 있으면 달라진 선택과 근거부터 쓴다.")
     action: str | None = None
     question: str | None = None
     card_insight: str | None = None
@@ -175,15 +175,18 @@ GEMINI_SCHEMAS["legacy_tarot"] = TarotResult
 
 
 class GeminiPreparation(BaseModel):
-    reply: str
-    focus: str
-    ready: bool
+    clarification: str | None = Field(description=(
+        "답에 따라 상담 방향이 달라질 때만 실제 행동에 대한 확인 질문 한 문장. "
+        "누가 먼저 연락하는지만 들었다면 상대가 대화에 참여하는 방식을 묻는다. "
+        "이미 답했거나 위로·문구·즉시 선택 요청 또는 마지막 턴이면 null."))
+    reply: str = Field(description="사용자가 말한 구체적 사실에 대한 짧은 반응. 질문이나 감정 추측 없이 쓴다.")
+    focus: str = Field(description="앞으로 카드로 살펴볼 관점. 호감이나 거절을 전제하지 않는다.")
 
 
 class PreparationResult(BaseModel):
+    clarification: Line | None
     reply: Line
     focus: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
-    ready: bool = Field(strict=True)
 
 
 RESULT_MODELS["prepare"] = PreparationResult
