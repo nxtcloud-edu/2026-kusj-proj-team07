@@ -2,6 +2,7 @@
 // 카드는 브라우저에서 무작위로 섞이고 사용자가 고른다. 서버와 AI는 카드를 고르지 않는다.
 // 고민과 결과는 이 페이지의 메모리에만 두고 저장하지 않는다.
 import { h, render, notice, postJson, loadingPanel, sourceBadge, cardImage, cardBack, sleep } from "/js/dom.js";
+import { sendDialogue } from "/js/dialogue.js";
 import { readerSession } from "/js/reader.js";
 import { inspect } from "/js/atlas.js";
 import { DailyStore, koreaDate } from "/js/daily_store.js";
@@ -217,7 +218,14 @@ function renderLoveIntake(v, profile, opts, status, topics) {
     log.append(bubble);
     log.scrollTop = log.scrollHeight;
     let response;
-    try { response = await postJson("/api/reading/prepare", payload, AI_TIMEOUT_MS); }
+    let streamed = "";
+    try {
+      response = await sendDialogue("/api/reading/prepare", payload, delta => {
+        if (token !== epoch) return;
+        streamed += delta;
+        progress.textContent = streamed;
+      });
+    }
     catch { response = null; }
     if (token !== epoch) return;
     chips.inert = false;
@@ -755,7 +763,7 @@ function showResult(body) {
     reader = readerSession(body, () => { cancelReading(); ctx.showHome(); }, result => { cancelReading(); showSafety(result); });
   }
   const storyContext = body.kind === "love" ? R.inputs.love : null;
-  const chat = conversationPanel(body, { isActive: () => epoch === resultEpoch, shuffle: shuffleInPlace, reader });
+  const chat = conversationPanel(body, { isActive: () => epoch === resultEpoch, shuffle: shuffleInPlace, reader, prior: storyContext?.turns });
   const page = h("section", { class: "page wide result", "data-kind": body.kind },
     h("div", { class: "eyebrow" }, eyebrowText(body.kind, body)),
     recap(storyContext),

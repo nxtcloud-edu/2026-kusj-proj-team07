@@ -14,10 +14,11 @@ export function symbolLine(s) {
 
 export function readerSession(body, exit, safety) {
   let showChat, previous, room=false, revealed=0;
+  let collapsed=false;
   const remembered = new Map();
   let index=0, symbol=null, busy=false, active=false, full, chat, view=null, controls=[];
   const bridges = new Map();
-  let latest;
+  let latest, revision=0;
   const updates = h("div",{class:"reader-updates"});
   const reopen = button("한 장씩 함께 읽기",()=>open(index));
   function stop() {
@@ -33,8 +34,9 @@ export function readerSession(body, exit, safety) {
     full.querySelector(".reader-chat").append(chat);
     render(full);
   }
-  function open(i) {
-    if (busy) return;
+  function open(i, automatic=false) {
+    if (busy && !room) return;
+    if (!automatic) revision++;
     active=true;
     index=i;
     revealed=Math.max(revealed,i+1);
@@ -77,19 +79,30 @@ export function readerSession(body, exit, safety) {
       tile.className="table-card";
       tile.setAttribute("aria-pressed",String(i===j));
       tile.disabled=j>revealed;
-      if (!tile.disabled) controls.push(tile);
       tile.append(shown ? cardImage(c.image_url,c.name_ko,c.orientation==="reversed","",false) : cardBack(),
         h("strong",{},shown ? c.name_ko : j===revealed ? "다음 카드 공개" : "공개 전"),
         h("small",{},c.position_name),
         shown ? h("small",{},(j===i?"✦ 설명 중 · ":"")+c.orientation_ko) : "");
       return tile;
     }) : [];
+    const table = room ? h("div",{class:"card-table",role:"group","aria-label":"이번 상담 카드"},cards) : null;
+    const toggle = button("",()=>{
+      collapsed=!collapsed;
+      syncCards();
+    });
+    function syncCards() {
+      toggle.textContent=collapsed?"뽑은 카드 펼치기":"뽑은 카드 접기";
+      toggle.setAttribute("aria-expanded",String(!collapsed));
+      table.classList.toggle("folded",collapsed);
+    }
+    toggle.classList.add("toggle-table");
+    if (room) syncCards();
     const scene=h("section",{class:"page wide guided"+(room?" reading-room":"")},
       h("div",{class:"row reader-top"},h("div",{class:"eyebrow"},"함께 읽기  ·  "+(i+1)+" / "+n),all,button("상담 종료",finish)),
       h("h1",{},card.position_name+" · "+card.name_ko+" "+card.orientation_ko),
-      previous?.(),
+      room ? null : previous?.(),
       sourceBadge(body),
-      room ? h("div",{class:"card-table",role:"group","aria-label":"이번 상담 카드"},cards) : null,
+      room ? toggle : null, table,
       h("div",{class:"atlas viewer reader-view"},content));
     seat.append(chat);
     if (room) {
@@ -98,16 +111,25 @@ export function readerSession(body, exit, safety) {
       chat.querySelector(".conversation-inside").hidden=false;
       caption.append(nav);
     }
+    if (busy) for (const el of controls) el.disabled=true;
+    // 그림 데이터가 도착하기 전에도 진행 중인 대화와 입력창을 유지한다.
+    if (room) content.append(h("div",{class:"room-copy loading-art"},caption));
     render(scene);
-    function onSymbol(s) {
+    function onSymbol(s, manual) {
       if (view?.content !== content) return;
-      if (busy) return;
+      if (manual) revision++;
       const earlier=current.closest(".earlier-line");
       if (earlier) earlier.open=true;
       symbol=s?.symbol_id;
       remembered.set(i,symbol);
+      if (room) {
+        current.hidden=!bridge && (i===0 || body.listening);
+        subtitle.textContent=bridge || original.interpretation;
+        if (bridge) subtitle.classList.add("bridge");
+        return;
+      }
       const primary=!s || symbol===original.symbol_id;
-      const lead=room ? (!latest && (i===0 || body.listening) ? body.reading.summary : "") : latest || (i===0 || body.listening ? body.reading.summary : "");
+      const lead=latest || (i===0 || body.listening ? body.reading.summary : "");
       const line=primary
         ? [bridge || lead, bridge || body.listening ? "" : original.interpretation].filter(Boolean).join(" ")
         : symbolLine(s);
@@ -118,14 +140,28 @@ export function readerSession(body, exit, safety) {
       if (bridge && primary) current.prepend(h("p",{class:"bridge"},"앞선 대화에서 · "+bridge));
     }
     view={content,caption,onSymbol,room};
-    inspect(card,original,selected,view);
+    inspect(card,original,selected,view).then(()=>{
+      if (view?.content!==content || !room) return;
+      const log=chat.querySelector('[aria-label="이어가는 대화"]');
+      log.scrollTop=log.scrollHeight;
+    });
   }
   return {
     reopen,updates,stop,
-    visit(position){if (position>=1 && position<=body.cards.length) open(position-1);},
+    revision:()=>revision,
+    visit(position,sid){
+      if (position<1 || position>body.cards.length) return;
+      if (sid) remembered.set(position-1,sid);
+      open(position-1);
+    },
     highlight(f) {
-      if (!active || !view?.select || !f || f.position!==index+1 || f.card_id!==body.cards[index]?.card_id) return false;
-      return view.select(f.symbol_id);
+      if (!active || !f || f.position>revealed || f.card_id!==body.cards[f.position-1]?.card_id) return false;
+      if (f.position!==index+1) {
+        remembered.set(f.position-1,f.symbol_id);
+        open(f.position-1,true);
+        return true;
+      }
+      return f.symbol_id ? view?.select?.(f.symbol_id) : true;
     },
     showChat:()=>showChat(),
     mount(page,panel,guided,recap,threaded) {
@@ -135,17 +171,17 @@ export function readerSession(body, exit, safety) {
       full=page; chat=panel;
       if (guided || room) open(0); else summary();
     },
-    focus:()=>active?{position:index+1,card_id:body.cards[index].card_id,...(symbol?{symbol_id:symbol}:{})}:null,
+    focus:()=>active?{position:index+1,revealed,card_id:body.cards[index].card_id,...(symbol?{symbol_id:symbol}:{})}:null,
     waiting(value) {
       busy=value;
-      if(active) document.querySelectorAll(".reader-view .atlas-tools,.reader-view .overlay,.reader-view .atlas-tabs").forEach(el=>{el.inert=value;});
+      if(active && !room) document.querySelectorAll(".reader-view .atlas-tools,.reader-view .overlay,.reader-view .atlas-tabs").forEach(el=>{el.inert=value;});
       for (const el of controls) el.disabled=value;
       reopen.disabled=value;
     },
     answer(result,focus) {
       const note=result.next_card_note;
       latest=result.reply.answer;
-      if (active && room && focus) {
+      if (active && room && focus && !view.caption.querySelector(".reader-current").hidden) {
         const line=view.caption.querySelector(".reader-current");
         if (line && !line.closest("details")) {
           const fold=h("details",{class:"earlier-line"},h("summary",{},"처음 카드 해설 보기"));

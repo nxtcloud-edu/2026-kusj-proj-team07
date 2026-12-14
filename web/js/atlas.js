@@ -88,7 +88,7 @@ export async function inspect(card, reading, selected, guide) {
   const prev=button(guide?"이전 상징":"이전",()=>step(-1),"atlas-tab");
   const next=button(guide?"다음 상징":"다음",()=>step(1),"atlas-tab");
   function step(n) { show(index<0?(n>0?0:symbols.length-1):(index+n+symbols.length)%symbols.length); }
-  function show(i, clean=false) {
+  function show(i, clean=false, manual=true) {
     index=i;
     overlay.hidden=clean;
     toggle.textContent=clean?"상징 켜기":"원본만 보기";
@@ -96,11 +96,17 @@ export async function inspect(card, reading, selected, guide) {
     [overlay,tabs].forEach(group=>[...group.children].forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j))));
     focus.replaceChildren();
     const s=symbols[i];
-    guide?.onSymbol(s);
+    guide?.onSymbol(s,manual);
     if (guide && s) {
       note.replaceChildren(h("div",{class:"note-head"},
         h("div",{},h("small",{},"그림 속 단서"),h("h3",{},s.name)),
         h("div",{class:"crops"},art.classList.contains("missing")?[]:s.bounds.map(b=>crop(card,item.size,b)))));
+    }
+    if (guide?.room && s) {
+      note.append(fold("상징 해설과 근거",section("그림 관찰",s.observation),
+        s.waite?section("원전과 도상",s.waite):null,
+        s.role_in_card?section("카드 속 역할",s.role_in_card):null,
+        s.modern?section("현대적 해석 · "+s.modern_basis,s.modern):null));
     }
     if (!s) {
       note.replaceChildren(h("h3",{},item.core||card.name_ko),
@@ -163,23 +169,25 @@ export async function inspect(card, reading, selected, guide) {
     guide?null:h("small",{},item.arcana ? item.arcana+"  /  "+String(item.number).padStart(2,"0")+"   ·   "+item.keywords.join("   "):"기본 해설"),
     guide?null:h("h2",{},card.name_ko," ",h("span",{},card.name_en)),
     reading?h("p",{class:"reading-tag"},card.position_name+" · 리딩은 "+card.orientation_ko+" / 그림은 정방향"):null,
-    guide && symbols.length?note:null,guide?.caption,guide?null:note,tabs,reading && !guide?section("이번 리딩",reading.interpretation):null,extra);
+    guide && symbols.length?note:null,guide?.room?null:guide?.caption,guide?null:note,tabs,reading && !guide?section("이번 리딩",reading.interpretation):null,extra);
   if (guide?.room) {
     const picture=h("details",{class:"room-art",open:matchMedia("(min-width: 850px)").matches},
-      h("summary",{},"그림 속 상징 탐색 · 정방향 원본"),
-      h("div",{class:"atlas-art"},art,nav),tabs,extra);
-    const panel=h("div",{class:"room-copy"},
-      h("small",{class:"room-byline"},reading.orientation_ko || card.position_name," · ",card.name_ko," 카드"),
-      symbols.length ? note : null,guide.caption);
-    content.replaceChildren(picture,panel);
+      h("summary",{},"현재 살펴보는 카드 · ",card.name_ko," ",card.orientation_ko),
+      h("div",{class:"atlas-art"},art,nav),
+      h("small",{},card.name_ko," · ",card.name_en,card.orientation==="reversed"?" · 그림은 정방향 원본":""),
+      note,tabs,extra);
+    if (guide.caption.parentElement?.classList.contains("room-copy")) {
+      guide.caption.parentElement.classList.remove("loading-art");
+      content.firstElementChild.replaceWith(picture);
+    } else content.replaceChildren(picture,h("div",{class:"room-copy"},guide.caption));
   } else content.replaceChildren(h("div",{class:"atlas-art"},art,nav),pane);
   if(!card.image_url || (img.complete && !img.naturalWidth)) fail();
-  show(symbols.findIndex(s=>s.symbol_id===selected));
+  show(symbols.findIndex(s=>s.symbol_id===selected),false,false);
   if (guide) {
     guide.select=sid=>{
       const at=symbols.findIndex(s=>s.symbol_id===sid);
       if (at<0) return false;
-      show(at);
+      show(at,false,false);
       return true;
     };
     return;

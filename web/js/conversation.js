@@ -1,12 +1,27 @@
 // 같은 화면에 있는 동안만 대화 유지. 토큰과 고민은 저장소·URL에 기록하지 않는다.
 import { h, notice, postJson, sourceBadge, cardBack, cardImage } from "/js/dom.js";
+import { sendDialogue } from "/js/dialogue.js";
 import { cardList } from "/js/data.js";
 
-export function conversationPanel(body, { isActive, shuffle, reader }) {
+export function conversationPanel(body, { isActive, shuffle, reader, prior }) {
   if (!body.conversation_token || body.daily) return null;
   let token = body.conversation_token, turns = 8, cardsLeft = 2, busy = false, selected = null, deck = null;
   const used = new Set(body.cards.map(c => c.card_id));
   const log = h("div", { class: "stack", "aria-live": "polite", "aria-label": "이어가는 대화" });
+  const room = !!prior?.length && !!reader && body.kind==="love";
+  const mine = message => h("section",{class:"course thread-mine"},h("p",{},message));
+  if (room) {
+    const intro = h("details",{class:"log-intro",open:true},h("summary",{},"카드 선택 전 이야기"));
+    for (const turn of prior) {
+      intro.append(mine(turn.user),h("p",{},turn.source==="gemini"?"":turn.source==="rules"?"경계 안내 · ":"기본 안내 · ",turn.assistant.reply));
+    }
+    const first=body.reading.cards[0];
+    log.append(intro,h("section",{class:"course initial-chat"},
+      h("h3",{},body.ai_source==="gemini"?"✦ AI 타로 리더":"✦ 기본 해설"),
+      h("p",{},body.reading.summary),
+      body.listening?null:h("p",{},first.interpretation)));
+  }
+  function latest() { log.scrollTop=log.scrollHeight; }
   const errors = h("div", {});
   const count = h("p", { class: "hint" }, "추가 대화 8회 · 추가 카드 최대 2장");
   const text = h("textarea", { id: "followup-message", rows: "3", maxlength: "500", placeholder: "앞선 답에서 더 궁금한 점이나 실제로 해 본 결과를 알려 주세요." });
@@ -36,6 +51,16 @@ export function conversationPanel(body, { isActive, shuffle, reader }) {
     text.rows=2;
     controls.className="thread-compose";
     label.classList.add("thread-message");
+  }
+  if (room) {
+    send.setAttribute("aria-label","이어서 이야기하기");
+    send.title="전송 · Enter (줄바꿈 Shift+Enter)";
+    text.addEventListener("keydown",e=>{
+      if(e.key==="Enter" && !e.shiftKey && !e.isComposing && e.keyCode!==229) {
+        e.preventDefault();
+        if(!busy) form.requestSubmit();
+      }
+    });
   }
   const form = h("form", { class: "form", novalidate: "novalidate" }, controls);
   const inside = h("div", { class: "stack conversation-inside", hidden: true },
@@ -109,23 +134,37 @@ export function conversationPanel(body, { isActive, shuffle, reader }) {
     if (chosenMode === "card") payload.card = { position: 1, card_id: selected.card_id, orientation: selected.orientation };
     const options=controls.querySelector(".conversation-options");
     if (options && chosenMode!=="card") options.open=false;
+    const visit = reader?.revision();
     reader?.waiting(true);
     busy = true; controls.disabled = true; send.textContent = "앞선 이야기를 함께 읽고 있어요…";
     errors.replaceChildren();
-    let response;
-    try { response = await postJson("/api/reading/continue", payload, 45000); }
+    const bubble=mine(message);
+    const line=h("p",{class:"typing"},"답변을 준비하고 있어요…");
+    const partial=h("section",{class:"course streaming"},line);
+    log.append(bubble,partial);
+    latest();
+    let response, generated="";
+    try {
+      response = threaded ? await sendDialogue("/api/reading/continue",payload,delta=>{
+        if (!isActive()) return;
+        generated+=delta;
+        line.textContent=generated;
+        latest();
+      }) : await postJson("/api/reading/continue", payload, 45000);
+    }
     catch { response = { ok: false }; }
     if (!isActive()) return;
+    partial.remove();
     reader?.waiting(false);
     busy = false; controls.disabled = false; send.textContent = "이어서 이야기하기";
     if (!response.ok || !response.body?.success) {
+      bubble.remove();
       errors.replaceChildren(notice("error", response.body?.error?.message || "응답을 받지 못했어요. 입력과 카드는 유지했어요. 다시 시도할 수 있어요."));
       return;
     }
-    record(response.body,guide,message,chosenMode);
+    record(response.body,guide,visit);
   });
-  function record(next,guide,message,chosenMode) {
-    log.append(h("section", { class: "course thread-mine" }, h("h3", {}, chosenMode === "update" ? "내가 해 본 결과" : "내 이야기"), h("p", {}, message)));
+  function record(next,guide,visit) {
     if (reader && (next.safety || next.ai_source === "rules")) {
       reader.interrupt(next);
       return;
@@ -135,15 +174,25 @@ export function conversationPanel(body, { isActive, shuffle, reader }) {
       token = null; controls.disabled = true; count.textContent = "타로 대화를 멈추고 안전한 도움을 먼저 확인해 주세요."; return;
     }
     const reply = next.reply;
-    log.append(h("section", { class: "course" }, h("h3", {}, "앞선 이야기에 이어서"),
-      guide ? h("small",{class:"thread-card"},body.cards[guide.position-1].name_ko," · ",body.cards[guide.position-1].position_name) : null,
-      sourceBadge(next),
+    const ref=next.focus || guide;
+    log.append(h("section", { class: "course" }, h("h3", {}, room ? (next.ai_source==="gemini"?"✦ AI 타로 리더":"✦ 기본 안내") : "앞선 이야기에 이어서"),
+      ref && body.cards[ref.position-1] ? h("button",{class:"thread-card",type:"button",
+        onclick:()=>reader.visit(ref.position,ref.symbol_id)},body.cards[ref.position-1].name_ko," · ",body.cards[ref.position-1].position_name) : null,
+      room && next.ai_source===body.ai_source ? null : sourceBadge(next),
       next.fallback_used ? notice("warn", next.error.message) : null,
       next.card ? h("p", {}, `추가 카드: ${next.card.name_ko} · ${next.card.orientation_ko}`) : null,
       h("p", {}, reply.answer), reply.card_insight ? h("p", {}, reply.card_insight) : null,
       reply.action ? h("p", {}, "선택할 수 있는 행동: ", reply.action) : null,
       reply.question ? h("p", {}, "더 살펴볼 점: ", reply.question) : null));
     reader?.answer(next,guide);
+    if (next.suggest_card && next.remaining_cards && token) {
+      log.lastElementChild.append(h("button",{class:"btn",type:"button",onclick:()=>{
+        if (busy || !token || !cardsLeft) return;
+        mode.value="card";
+        controls.querySelector("details").open=true;
+        chooseCard();
+      }},"추가 카드 직접 고르기"));
+    }
     const note=next.next_card_note;
     if (guide && note && note.position===guide.position+1 && body.cards[note.position-1]?.card_id===note.card_id) {
       log.lastElementChild.append(h("button",{class:"btn",type:"button",
@@ -154,7 +203,11 @@ export function conversationPanel(body, { isActive, shuffle, reader }) {
     text.value = ""; mode.value = "question"; cardSlot.replaceChildren();
     count.textContent = `추가 대화 ${turns}회 · 추가 카드 ${cardsLeft}장 남음`;
     if (!token) { controls.disabled = true; count.textContent += " · 현재 대화가 끝났어요. 아래에서 새 리딩을 시작할 수 있어요."; }
-    if (guide) log.lastElementChild.scrollIntoView({block:"center"});
+    if (room) {
+      if (next.focus && visit===reader.revision()) reader.highlight(next.focus);
+      latest();
+      if (token && visit===reader.revision()) text.focus({preventScroll:true});
+    } else if (guide) log.lastElementChild.scrollIntoView({block:"center"});
     else if (token) text.focus();
   }
   return h("section", { class: "sheet conversation"+(threaded?" thread":""), "aria-label": "연속 타로 대화" }, h("h2", {}, "한 번의 답으로 끝내지 않아도 괜찮아요"), opener, inside);

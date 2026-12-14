@@ -161,15 +161,15 @@ try {
   await click("바로 섞고 고르기");
   await click("빈자리 채우기");
   await click("카드 공개하기");
-  await wait(() => doc().querySelector(".reading-room .story-recap"), "리딩에서 대화 연결");
+  await wait(() => doc().querySelector(".reading-room .log-intro"), "리딩에서 대화 연결");
   assert(requests.at(-1).body.pre_token && requests.at(-1).body.situation.worry === openingStory, "서명된 사전 대화 전달");
   assert(![localStorage, sessionStorage].some(s => JSON.stringify(s).includes(update)), "사전 대화 미저장");
   const readingCount = requests.length;
-  await wait(() => doc().querySelector(".room-copy"), "상담 테이블");
+  await wait(() => doc().querySelector(".room-copy:not(.loading-art)"), "상담 테이블");
   const tiles=doc().querySelectorAll(".table-card");
   assert(tiles.length===3 && tiles[0].getAttribute("aria-pressed")==="true", "카드 세 장");
   tiles[1].click();
-  await wait(() => doc().querySelector(".room-copy"), "카드 재탐색");
+  await wait(() => doc().querySelector(".room-copy:not(.loading-art)"), "카드 재탐색");
   assert(requests.length===readingCount, "카드 이동 시 AI 호출 없음");
   noOverflow("상담 테이블");
   set("followup-message","이번에는 상대가 먼저 연락했어요.");
