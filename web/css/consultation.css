@@ -178,3 +178,35 @@
   .reading-room .room-art { max-height:50dvh; overflow-y:auto; }
   .reading-room .room-copy .conversation-inside > .stack { max-height:36dvh; }
 }
+
+.thread .picture-link {
+  display:flex; width:100%; gap:12px; align-items:center; text-align:left;
+  background:var(--c-accent-soft); border-radius:12px; padding:8px 12px; margin:8px 0;
+  color:var(--c-text); line-height:1.5; font-size:14px;
+}
+.picture-link strong,.picture-link small { display:block; color:var(--c-accent); }
+.picture-link small { margin-left:auto; white-space:nowrap; }
+.picture-link:focus-visible,.picture-link:hover { outline:1px solid var(--c-accent); }
+.picture-thumb { width:76px; height:52px; display:grid; place-items:center; flex-shrink:0; }
+.picture-thumb > img { height:52px; border-radius:4px; }
+.reading-room .picture-thumb .loupe { height:auto; align-self:center; }
+.room-copy .thread .course p { white-space:pre-line; }
+@media(max-width:849px) {
+  .reading-room .room-copy .conversation-inside > .stack { max-height:45dvh; }
+  .picture-thumb { width:56px; }
+  .thread .picture-link { gap:7px; font-size:13px; padding:6px; }
+}
+
+.picture-link .picture-source { display:block; color:var(--c-text-muted); font-size:13px; }
+.thread .picture-thumb { grid-template-columns:minmax(0,1fr); }
+@media(max-width:849px) {
+  .reading-room .reader-top .eyebrow,.reading-room .reader-step .btn:nth-child(2) { display:none; }
+  .reading-room .reader-top { margin-bottom:4px; }
+  .reading-room .reader-top .btn { min-height:36px; }
+  .reading-room .room-copy .conversation-inside > .stack { max-height:38dvh; }
+  .reading-room .room-copy .thread-compose { display:flex; flex-wrap:wrap; gap:6px; margin:0; }
+  .reading-room .thread-compose .conversation-options,.reading-room .thread-compose .extra-slot { width:100%; }
+  .reading-room .thread-compose .thread-message { min-width:0; flex:1; }
+  .reading-room .thread-compose .btn.primary { max-width:90px; padding:8px; }
+  .reading-room .thread-compose .thread-message textarea { height:72px; }
+}

@@ -1,5 +1,6 @@
 // 같은 화면에 있는 동안만 대화 유지. 토큰과 고민은 저장소·URL에 기록하지 않는다.
 import { h, notice, postJson, sourceBadge, cardBack, cardImage } from "/js/dom.js";
+import { pictureLink } from "/js/atlas.js";
 import { sendDialogue } from "/js/dialogue.js";
 import { cardList } from "/js/data.js";
 
@@ -19,6 +20,7 @@ export function conversationPanel(body, { isActive, shuffle, reader, prior }) {
     log.append(intro,h("section",{class:"course initial-chat"},
       h("h3",{},body.ai_source==="gemini"?"✦ AI 타로 리더":"✦ 기본 해설"),
       h("p",{},body.reading.summary),
+      body.listening?null:pictureLink(body.cards[0],first,reader),
       body.listening?null:h("p",{},first.interpretation)));
   }
   function latest() { log.scrollTop=log.scrollHeight; }
@@ -174,10 +176,9 @@ export function conversationPanel(body, { isActive, shuffle, reader, prior }) {
       token = null; controls.disabled = true; count.textContent = "타로 대화를 멈추고 안전한 도움을 먼저 확인해 주세요."; return;
     }
     const reply = next.reply;
-    const ref=next.focus || guide;
+    const ref=next.focus || (next.ai_source==="gemini"?null:guide);
     log.append(h("section", { class: "course" }, h("h3", {}, room ? (next.ai_source==="gemini"?"✦ AI 타로 리더":"✦ 기본 안내") : "앞선 이야기에 이어서"),
-      ref && body.cards[ref.position-1] ? h("button",{class:"thread-card",type:"button",
-        onclick:()=>reader.visit(ref.position,ref.symbol_id)},body.cards[ref.position-1].name_ko," · ",body.cards[ref.position-1].position_name) : null,
+      ref && body.cards[ref.position-1] ? pictureLink(body.cards[ref.position-1],ref,reader) : null,
       room && next.ai_source===body.ai_source ? null : sourceBadge(next),
       next.fallback_used ? notice("warn", next.error.message) : null,
       next.card ? h("p", {}, `추가 카드: ${next.card.name_ko} · ${next.card.orientation_ko}`) : null,

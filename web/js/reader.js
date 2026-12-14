@@ -14,8 +14,9 @@ export function symbolLine(s) {
 
 export function readerSession(body, exit, safety) {
   let showChat, previous, room=false, revealed=0;
-  let collapsed=false;
+  let collapsed=matchMedia("(max-width:849px)").matches;
   const remembered = new Map();
+  let showPicture=false;
   let index=0, symbol=null, busy=false, active=false, full, chat, view=null, controls=[];
   const bridges = new Map();
   let latest, revision=0;
@@ -119,11 +120,11 @@ export function readerSession(body, exit, safety) {
       if (view?.content !== content) return;
       if (manual) revision++;
       const earlier=current.closest(".earlier-line");
-      if (earlier) earlier.open=true;
+      if (earlier && manual) earlier.open=true;
       symbol=s?.symbol_id;
       remembered.set(i,symbol);
       if (room) {
-        current.hidden=!bridge && (i===0 || body.listening);
+        current.hidden=!bridge && (automatic || i===0 || body.listening);
         subtitle.textContent=bridge || original.interpretation;
         if (bridge) subtitle.classList.add("bridge");
         return;
@@ -143,7 +144,17 @@ export function readerSession(body, exit, safety) {
     inspect(card,original,selected,view).then(()=>{
       if (view?.content!==content || !room) return;
       const log=chat.querySelector('[aria-label="이어가는 대화"]');
-      log.scrollTop=log.scrollHeight;
+      if (showPicture) {
+        const art=content.querySelector(".room-art");
+        art.open=true;
+        art.scrollIntoView({block:"nearest"});
+        showPicture=false;
+      } else {
+        log.scrollTop=log.scrollHeight;
+        if (matchMedia("(max-width:849px)").matches && automatic) {
+          log.scrollIntoView({block:"center"});
+        }
+      }
     });
   }
   return {
@@ -151,6 +162,7 @@ export function readerSession(body, exit, safety) {
     revision:()=>revision,
     visit(position,sid){
       if (position<1 || position>body.cards.length) return;
+      showPicture=true;
       if (sid) remembered.set(position-1,sid);
       open(position-1);
     },

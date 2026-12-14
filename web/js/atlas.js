@@ -5,7 +5,7 @@ const button = (label, onclick, cls="btn") => h("button",{class:cls,type:"button
 const link = (href, label) => h("a",{href,target:"_blank",rel:"noopener noreferrer"},label);
 const pct = n => n*100+"%";
 // 해석의 근거 수준. 원전과 후대 해석, 서비스의 응용을 구분해 보여 준다.
-const BASIS_LABEL = {"원전":"원전 근거","전통":"전통 점술 목록","후대":"후대 해석(출처 확인 중)","응용":"LOVE ARCANA 응용","관찰":"정해진 뜻 없음"};
+const BASIS_LABEL = {"근거 미분류":"근거 미분류","원전":"원전 근거","전통":"전통 점술 목록","후대":"후대 해석(출처 확인 중)","응용":"LOVE ARCANA 응용","관찰":"정해진 뜻 없음"};
 
 function modal(title, cls) {
   const previous = document.activeElement;
@@ -59,14 +59,47 @@ function crop(card, size, [x,y,w,hgt]) {
   return box;
 }
 
+// 확대 영역과 설명은 서버 도감에서만 가져온다. AI 텍스트를 좌표로 해석하지 않는다.
+const references = new Map();
+function reference(card) {
+  const id=card.card_id;
+  if (!references.has(id)) {
+    references.set(id,api("/api/atlas/"+encodeURIComponent(id)).then(r=>{
+      if (!r.ok) throw Error();
+      return r.body;
+    }).catch(error=>{ references.delete(id); throw error; }));
+  }
+  return references.get(id);
+}
+
+export function pictureLink(card, ref, reader) {
+  const label=h("strong",{},card.name_ko," · ",card.orientation_ko);
+  const detail=h("span",{},card.position_name);
+  const thumb=h("span",{class:"picture-thumb"},card.image_url?
+    h("img",{src:card.image_url,alt:""}):null);
+  const link=button("",()=>reader.visit(ref.position,ref.symbol_id),"picture-link");
+  link.append(thumb,h("span",{},label,detail),h("small",{},"그림 보기"));
+  if (ref.symbol_id && card.image_url) reference(card).then(item=>{
+    const s=item.symbols.find(v=>v.verified && v.symbol_id===ref.symbol_id && v.bounds?.length);
+    if (!s || !item.size) return;
+    detail.textContent=s.name;
+    const closeup=crop(card,item.size,s.bounds[0]);
+    const [,,w,hgt]=s.bounds[0];
+    closeup.style.width="min(100%, "+(52*w*item.size[0]/(hgt*item.size[1]))+"px)";
+    const evidence=s.waite || item.waite;
+    if (evidence) detail.append(h("span",{class:"picture-source"},"도감 · ",evidence));
+    thumb.replaceChildren(closeup);
+    link.dataset.symbol=s.symbol_id;
+  }).catch(()=>{}); // 도감이 없어도 전체 카드로 돌아갈 수 있다.
+  return link;
+}
+
 export async function inspect(card, reading, selected, guide) {
   const {dialog,content} = guide || modal("ARCANA   /   "+card.name_ko+"   ·   원본 감상","viewer");
   if (!guide) content.append("그림을 준비하고 있어요.");
   let item;
   try {
-    const r=await api("/api/atlas/"+encodeURIComponent(card.card_id));
-    if (!r.ok) throw Error();
-    item=r.body;
+    item=await reference(card);
   } catch {
     item={symbols:[],upright:"해설을 불러오지 못했어요.",reversed:"다시 열어 주세요."};
   }
@@ -106,7 +139,7 @@ export async function inspect(card, reading, selected, guide) {
       note.append(fold("상징 해설과 근거",section("그림 관찰",s.observation),
         s.waite?section("원전과 도상",s.waite):null,
         s.role_in_card?section("카드 속 역할",s.role_in_card):null,
-        s.modern?section("현대적 해석 · "+s.modern_basis,s.modern):null));
+        s.modern?section("현대적 해석 · "+(BASIS_LABEL[s.modern_basis] || "근거 미분류"),s.modern):null));
     }
     if (!s) {
       note.replaceChildren(h("h3",{},item.core||card.name_ko),
