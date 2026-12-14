@@ -49,6 +49,10 @@ def fake_local(params, timeout):
 
 
 place_search._lookup = fake_local
+def offline_walk(points, timeout):
+    raise ValueError("offline")
+place_search._walk = offline_walk
+os.environ["KAKAO_JS_KEY"]=""
 os.environ["KAKAO_REST_API_KEY"]="browser-fake-only"
 import socket
 
@@ -140,6 +144,7 @@ def main() -> int:
         time.sleep(0.1)
     browser = find_browser()
     results = [
+        run_page(browser, "dateboard", "date_board.html"),
         run_page(browser, "reader", "reader.html", timeout=90),
         run_page(browser, "atlas", "atlas.html"),
         run_page(browser, "profile_store", "profile_store.test.html"),

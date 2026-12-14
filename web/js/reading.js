@@ -2,6 +2,7 @@
 // 카드는 브라우저에서 무작위로 섞이고 사용자가 고른다. 서버와 AI는 카드를 고르지 않는다.
 // 고민과 결과는 이 페이지의 메모리에만 두고 저장하지 않는다.
 import { h, render, notice, postJson, loadingPanel, sourceBadge, cardImage, cardBack, sleep } from "/js/dom.js";
+import { dateBoard, outingFields } from "/js/date-board.js";
 import { sendDialogue } from "/js/dialogue.js";
 import { readerSession } from "/js/reader.js";
 import { inspect } from "/js/atlas.js";
@@ -307,12 +308,12 @@ export async function openReading(kind, errorText) {
         : h("p", { class: "hint" }, "서울숲·세종호수공원은 산책 지점을 안내해요. 그 외 장소는 일정별 지도 검색을 지원해요."),
       selectField("stage", "관계 단계", ["첫 데이트", "썸", "연애 초기", "장기 연애", "기타"], v.stage, "선택하지 않음", false),
       selectField("goal", "오늘의 목적", ["서로 알아가기", "편안하게 쉬기", "새로운 추억 만들기", "기념일", "깊은 대화", "함께 즐기기"], v.goal, "정하지 않음", false),
-      selectField("food", "먹고 싶은 음식", ["한식", "양식", "일식", "중식"], v.food, "상관없음", false),
-      h("p", { class: "hint" }, "음식을 고르면 식사 활동을 우선 고려해요. 지도 링크에서 메뉴와 영업시간을 확인해 주세요."));
-    const budget = h("input", { id: "budget_krw", type: "number", min: "0", step: "1000", inputmode: "numeric", placeholder: "예: 30000" });
+      selectField("food", "먹고 싶은 음식", ["한식", "양식", "일식", "중식", "파스타"], v.food, "상관없음", false),
+    );
+    const budget = h("input", { id: "budget_krw", type: "number", min: "0", step: "1000", inputmode: "numeric", placeholder: "예: 100000" });
     budget.value = v.budget_krw ?? "";
-    fields.push(h("label", { class: "field", for: "budget_krw" }, h("span", { class: "field-label" }, "1인당 예산(원)", h("span", { class: "req" }, "필수")), budget),
-      selectField("time_min", "함께할 수 있는 시간", opts.time_options_min.map((m) => ({ id: m, name_ko: fmtMin(m) })), v.time_min, "선택해 주세요", true),
+    fields.push(h("label", { class: "field", for: "budget_krw" }, h("span", { class: "field-label" }, "두 사람 총예산(원)", h("span", { class: "req" }, "필수")), budget),
+      selectField("time_min", "함께할 수 있는 시간", [...new Set([...opts.time_options_min,300])].sort((a,b)=>a-b).map((m) => ({ id: m, name_ko: fmtMin(m) })), v.time_min, "선택해 주세요", true),
       selectField("companion", "누구와 함께하나요? (고르면 꼭 지켜요)", opts.companions, v.companion, "정하지 않음", false),
       selectField("preferred_activity", "오늘 하고 싶은 활동", acts.options, v.preferred_activity, "정하지 않음", false),
       h("label", { class: "check" }, h("input", { id: "must_activity", type: "checkbox", checked: v.must_activity }), "이 활동은 꼭 포함하기"),
@@ -321,10 +322,11 @@ export async function openReading(kind, errorText) {
   }
   const form = h("form", { class: "form", novalidate: "novalidate" }, fields,
     privacyNotice(status),
-    kind === "date" && notice("info", "비용은 1인당 추정치이고, 시간은 이동 시간을 포함한 추정치예요. 실제 상호나 가격을 보장하지 않아요."),
+    kind === "date" && notice("info", "두 사람의 총예산으로 계획해요. 방문 전 실제 메뉴와 요금, 운영 시간을 확인해 주세요."),
     errorText ? notice("error", errorText) : null,
     h("div", { class: "row" }, h("button", { class: "btn primary", type: "submit" }, "다음: 배열법 보기"),
       h("button", { class: "btn ghost", type: "button", onclick: () => ctx.showHome() }, "홈으로")));
+  if (kind==="date") outingFields(form,v,profile);
   form.addEventListener("submit", (ev) => { ev.preventDefault(); submitIntake(kind, form, opts); });
   render(h("section", { class: "page" }, h("div", { class: "eyebrow" }, "상담 주제"), h("h1", {}, INTRO[kind][0]), h("p", { class: "muted" }, INTRO[kind][1]), form));
 }
@@ -342,7 +344,19 @@ async function submitIntake(kind, form, opts) {
     v.use_map = !!form.querySelector("#use_map")?.checked;
     if (v.use_map && !v.region) problems.push("주변 검색 기준 장소");
     const b = Number(v.budget_krw);
-    if (v.budget_krw === "" || !Number.isInteger(b) || b < 0) problems.push("1인당 예산(0 이상의 숫자)");
+    const start=val("meet-start"),end=val("meet-end");
+    const minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+    if(end) {
+      if (!start || minute(end)<=minute(start)) problems.push("같은 날의 시작·종료 시각");
+      else v.time_min=String(minute(end)-minute(start));
+    }
+    if(start && minute(start)+Number(v.time_min)>1440) problems.push("자정 이전에 마치는 일정");
+    v.end=end;
+    v.outing={day:val("meet-day"),start,total_budget:b,mobility:val("mobility"),
+      note:val("date-note").trim(),order:form.stopOrder.slice()};
+    if (v.outing.note.length>300) problems.push("추가 요청 300자 이하");
+    if (v.food && v.outing.order.length && !v.outing.order.includes("식사")) problems.push("선택한 음식에 맞게 식사도 순서에 추가");
+    if (v.budget_krw === "" || !Number.isInteger(b) || b < 0) problems.push("두 사람 총예산(0 이상의 숫자)");
     if (!v.time_min) problems.push("함께할 수 있는 시간");
     if (v.must_activity && !v.preferred_activity) problems.push("꼭 포함할 활동");
     if (v.must_mood && !v.mood) problems.push("꼭 맞출 분위기");
@@ -669,7 +683,7 @@ function buildPayload(profile) {
     body.request = {
       plan_version: "2", stage: v.stage || null, goal: v.goal || null,
       ...(v.use_map ? { use_map: true } : {}), ...(v.region ? { region: v.region } : {}), ...(v.food ? { food: v.food } : {}),
-      budget_krw: Number(v.budget_krw), time_min: Number(v.time_min),
+      budget_krw: Math.floor(Number(v.budget_krw)/2), outing:v.outing, time_min: Number(v.time_min),
       companion: v.companion || null, preferred_activity: v.preferred_activity || null, mood: v.mood || null,
       mandatory_fields: [...(v.must_activity ? ["preferred_activity"] : []), ...(v.must_mood ? ["mood"] : [])],
     };
@@ -700,7 +714,7 @@ async function requestReading(slot) {
   target.replaceChildren(loadingPanel("카드와 지금의 이야기를 함께 읽고 있어요…"));
   let r;
   pending = true;
-  try { r = await postJson(`/api/reading/${profile ? "" : "guest/"}${R.daily ? "daily" : R.kind}`, body, AI_TIMEOUT_MS); }
+  try { r = await postJson(`/api/reading/${profile ? "" : "guest/"}${R.daily ? "daily" : R.kind}`, body, R.kind==="date" ? AI_TIMEOUT_MS+16000 : AI_TIMEOUT_MS); }
   catch (e) { r = { ok: false, status: 0, body: null }; }
   if (token !== epoch) return;
   pending = false;
@@ -738,14 +752,16 @@ function showResult(body) {
     parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
   } else {
     const boundary = body.kind === "love" && body.ai_source === "rules";
-    if (body.kind === "date") parts.push(readingCards(body));
+    if (body.kind === "date" && body.date?.map_status==="matched" && body.date.outing) {
+      parts.push(dateBoard(body.date,body.cards),h("details",{},h("summary",{},"오늘의 카드와 해석"),readingCards(body)));
+    } else if (body.kind === "date") parts.push(readingCards(body));
     if (body.kind === "love" && !boundary && !body.listening)
       parts.push(section("종합 리딩", h("p",{},rd.synthesis)));
     if (body.kind === "comfort") {
       if (rd.message) parts.push(section("지금 나에게 필요한 메시지", h("p", { class: "quote" }, rd.message)));
       if (!body.listening && rd.small_action) parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
     }
-    if (body.kind === "date" && body.date) parts.push(...dateSections(body.date, rd.title));
+    if (body.kind === "date" && body.date && !(body.date.outing && body.date.map_status==="matched")) parts.push(...dateSections(body.date, rd.title));
     if (body.kind !== "comfort" && !body.listening && rd.actions.length) parts.push(section(body.kind === "date" ? "함께 해 보면 좋은 것" : "해 볼 수 있는 일", list(rd.actions)));
     if (rd.conversation_examples?.length) {
       const unsent = rd.conversation_examples.every(t => t.startsWith("보내지 않을 메모:") || t.startsWith("나에게 할 말"));
@@ -891,7 +907,7 @@ function dateSections(d, title) {
   const out = [];
   out.push(section(d.theme && d.theme !== title ? d.theme : "추천 일정",
     d.stage || d.goal ? h("p", {}, [d.stage, d.goal].filter(Boolean).join(" · ")) : null,
-    h("p", { class: "muted" }, `조건: 1인당 ${won(d.budget_krw)} 이하 · ${fmtMin(d.time_min)} 이내(이동 포함)`),
+    h("p", { class: "muted" }, `조건: 두 사람 ${won(d.budget_krw*2)} (1인당 ${won(d.budget_krw)}) 이하 · ${fmtMin(d.time_min)} 이내(이동 포함)`),
     d.anchor ? h("p", {}, "검색 기준 · ", visitLink(d.anchor.url, d.anchor.name), " ", d.anchor.address, " · 최대 반경 1.1km 검색") : null,
     d.map_status === "unavailable" ? notice("warn", "지도 조회가 완료되지 않아 확인 가능한 정보와 검색 링크를 보여 드려요.") : null,
     d.map_status === "empty" ? notice("info", "주변 후보를 찾지 못했어요. 역 이름이나 구체적인 장소로 다시 검색해 보세요.") : null,

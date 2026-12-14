@@ -183,7 +183,7 @@
       await waitFor(() => doc().getElementById("budget_krw"), "데이트 입력 폼");
       setValue("region", "서울 성수동");
       setSelect("food", "한식");
-      setValue("budget_krw", String(budget));
+      setValue("budget_krw", String(budget*2));
       setSelect("time_min", String(time));
       for (const [k, v] of Object.entries(extra)) setSelect(k, v);
       await click("다음: 배열법 보기");
@@ -210,10 +210,10 @@
     if (!text().includes("1인당")) fail("1인당 기준 표시 없음");
     if (!text().includes("카드와 어울리는 활동")) fail("카드별 활동 연결 없음");
     const dr = lastRequest().body.request;
-    if (dr.budget_krw !== 30000 || dr.time_min !== 240 || dr.companion !== "lover") fail("데이트 조건이 요청과 다름: " + JSON.stringify(dr));
+    if (dr.outing.total_budget !== 60000 || dr.budget_krw !== 30000 || dr.time_min !== 240 || dr.companion !== "lover") fail("데이트 조건이 요청과 다름: " + JSON.stringify(dr));
     await click("새로운 리딩 시작하기");
     await waitFor(() => doc().getElementById("budget_krw"), "새 리딩 입력 폼");
-    if (doc().getElementById("budget_krw").value !== "30000") fail("새 리딩에서 조건 입력이 유지되지 않음");
+    if (doc().getElementById("budget_krw").value !== "60000") fail("새 리딩에서 조건 입력이 유지되지 않음");
     setValue("region", "세종호수공원");
     setSelect("food", "");
     setSelect("preferred_activity", "walk");
@@ -233,7 +233,7 @@
     await waitFor(() => text().includes("더 필요해요"), "빈 결과 사전 안내");
     if (requests.length !== before || doc().querySelector(".course")) fail("불가능한 조건에서 리딩 요청");
     setValue("region", "가상역");
-    setValue("budget_krw", "10000");
+    setValue("budget_krw", "20000");
     setSelect("preferred_activity", "cafe");
     setSelect("goal", "서로 알아가기");
     setSelect("stage", "첫 데이트");
@@ -241,9 +241,13 @@
     await click("다음: 배열법 보기");
     await drawAndReveal(3);
     await waitFor(() => text().includes("장소 출처"), "가상 지도 출처");
+    if (!text().includes("직선거리") || !doc().querySelector('a[href^="https://map.kakao.com/link/by/walk/"]')) fail("도보 추정 및 길찾기");
     if (!text().includes("서로 알아가기") || !text().includes("첫 데이트")) fail("목적 및 단계 누락");
     const calls = requests.length;
+    if(!text().includes("16,000원") || !text().includes("여유")) fail("두 사람 예산과 여유 시간");
+    const oldName=doc().querySelector(".trip-stop strong").textContent;
     await click("장소 교체");
+    if (doc().querySelector(".trip-stop strong").textContent===oldName) fail("교체 후 동일 장소");
     await waitFor(() => text().includes("기존 코스 복원"), "장소 교체");
     if (requests.length !== calls || courseTotals().some(t => t.min>60 || t.cost>10000)) fail("장소 교체 검증");
     if (JSON.stringify(localStorage).includes("가상커피") || JSON.stringify(sessionStorage).includes("가상커피")) fail("장소 저장");
