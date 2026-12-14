@@ -139,6 +139,33 @@ try {
   assert(!doc().querySelector(".conversation") && !text().includes("화면을 떠난 뒤"), "이탈 후 늦은 대화 무시");
   windowRef.fetch = fetchBeforeDelay;
 
+  await click("사랑과 관계");
+  await wait(() => doc().querySelector(".story-log"), "카드 전 인사");
+  const openingStory = "전화는 항상 제가 먼저 해요.";
+  const update = "전화하면 잘 받아 줘요.";
+  for (const [i, line] of [openingStory, update].entries()) {
+    set("worry", line);
+    const button = doc().querySelector(".story-box button");
+    const before = requests.length;
+    button.click(); button.click();
+    await wait(() => doc().querySelectorAll(".story-reply").length === i + 2, "사전 대화");
+    assert(requests.length === before + 1 && requests.at(-1).url === "/api/reading/prepare", "사전 중복 전송 방지");
+  }
+  assert(requests.at(-1).body.message === update, "추가 진술 전달");
+  await click("카드 고르러 가기");
+  await click("바로 섞고 고르기");
+  await click("대화로 돌아가기");
+  await wait(() => doc().querySelector(".story-focus"), "대화 복원");
+  assert(text().includes(openingStory) && text().includes(update), "대화 이력 유지");
+  await click("카드 고르러 가기");
+  await click("바로 섞고 고르기");
+  await click("빈자리 채우기");
+  await click("카드 공개하기");
+  await wait(() => doc().querySelector(".result .story-recap"), "리딩에서 대화 연결");
+  assert(requests.at(-1).body.pre_token && requests.at(-1).body.situation.worry === openingStory, "서명된 사전 대화 전달");
+  assert(![localStorage, sessionStorage].some(s => JSON.stringify(s).includes(update)), "사전 대화 미저장");
+  await click("다른 상담 고르기");
+
   // 공개 도중 화면 이동: 늦은 요청/결과가 현재 화면을 덮지 않는다.
   await loveForm("contact");
   const count = requests.length;

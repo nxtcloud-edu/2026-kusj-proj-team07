@@ -14,7 +14,7 @@ export function symbolLine(s) {
 }
 
 export function readerSession(body, exit, safety) {
-  let live, showChat;
+  let live, showChat, previous;
   let index=0, symbol=null, busy=false, active=false, full, chat, voice, view=null, controls=[];
   const bridges = new Map();
   const updates = h("div",{class:"reader-updates"});
@@ -73,6 +73,7 @@ export function readerSession(body, exit, safety) {
     const scene=h("section",{class:"page wide guided"},
       h("div",{class:"row reader-top"},h("div",{class:"eyebrow"},"함께 읽기  ·  "+(i+1)+" / "+n),all,button("상담 종료",finish)),
       h("h1",{},card.position_name+" · "+card.name_ko+" "+card.orientation_ko),
+      previous?.(),
       sourceBadge(body),
       h("div",{class:"atlas viewer reader-view"},content));
     render(scene);
@@ -106,7 +107,8 @@ export function readerSession(body, exit, safety) {
       return true;
     },
     showChat:()=>showChat(),
-    mount(page,panel,guided) {
+    mount(page,panel,guided,recap) {
+      previous=recap;
       full=page; chat=panel;
       if (guided) open(0); else summary();
     },
