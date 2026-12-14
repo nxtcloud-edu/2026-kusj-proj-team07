@@ -143,14 +143,15 @@ def validate_ai(kind: str, result: ReadingAIResult, cards: list[dict], candidate
     if [(c.position, c.card_id) for c in result.cards] != [(c["position"], c["card_id"]) for c in cards]:
         raise AICallError("INVALID_RESPONSE", reason="CARD_MISMATCH")
     data = result.model_dump()
-    for item in data["cards"]:
-        valid = {s["symbol_id"] for s in card_data.verified_symbols(item["card_id"])}
-        if item.get("symbol_id") not in valid:
+    for item, card in zip(data["cards"], cards):
+        valid = {s["symbol_id"]: s["name"] for s in card_data.verified_symbols(item["card_id"])}
+        if item.get("symbol_id") in valid:
+            item["symbol"] = valid[item["symbol_id"]]
+        else:
             item.pop("symbol_id", None)
+            item["symbol"] = (card.get("symbols_ko") or [card["name_ko"]])[0]
     if len(cards) == 1:
         data["connection"] = None
-    if kind == "love" and not data.get("conversation_examples"):
-        raise AICallError("INVALID_RESPONSE", reason="MISSING_FIELD")
     if kind == "comfort" and not (data.get("message") and data.get("small_action")):
         raise AICallError("INVALID_RESPONSE", reason="MISSING_FIELD")
     if kind == "date":
@@ -194,7 +195,18 @@ def run_ai(kind: str, payload: dict, cards: list[dict], candidates: dict | None)
     module = ai_flow.ai_module_factory()
     try:
         result = module.call(AIRequest(purpose=purpose, system_prompt=PROMPTS[purpose], payload=payload))
-        return validate_ai(kind, result, cards, candidates), module.source, None
+        validated = validate_ai(kind, result, cards, candidates)
+        if kind == "love" and module.source == "gemini":
+            if validated.get("focus_position") not in {card["position"] for card in cards}:
+                validated["focus_position"] = None
+            from service.consultation_quality import requests_draft, validate_turn
+
+            sit = payload["situation"]
+            prior = payload.get("pre_reading")
+            latest = prior[-1]["user"] if prior else (sit.get("question") or sit.get("worry", ""))
+            wants_draft = sit.get("help_goal") == "message" or requests_draft(latest)
+            validate_turn(validated, latest, draft_required=wants_draft)
+        return validated, module.source, None
     except AICallError as e:
         basic = validate_ai(kind, ReadingAIResult.model_validate(compose_reading(kind, payload, "basic")), cards, candidates)
         return basic, "fallback", error_payload("AI_CALL_ERROR", ai_flow.FALLBACK_MESSAGE, e.details())
@@ -294,7 +306,7 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
         return 404, body
     try:
         payload = require_object(raw)
-        check_keys(payload, {"schema_version", "spread_id", "situation", "cards", "topic_id"} | ({"pre_token"} if kind == "love" else set()) | (set() if guest else {"profile"}) | ({"request"} if kind == "date" else set()), "request")
+        check_keys(payload, {"schema_version", "spread_id", "situation", "cards", "topic_id"} | ({"pre_token", "return_note"} if kind == "love" else set()) | (set() if guest else {"profile"}) | ({"request"} if kind == "date" else set()), "request")
         if daily:
             check_keys(payload, {"schema_version", "spread_id", "cards"}, "request")
         spread = spread_for(kind)
@@ -309,7 +321,20 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
             raise ServiceError("INVALID_REQUEST", "배열법이 올바르지 않아요.", {"fields": ["spread_id"]})
         profile, character = (None, None) if guest else load_profile(payload)
         sit = {} if daily else parse_situation(kind, payload.get("situation"))
-        if kind=="love" and any(explicit_stop(sit.get(k,"")) for k in ("worry","question")):
+        return_note = None
+        if "return_note" in payload:
+            raw_note = payload["return_note"]
+            if "pre_token" in payload or not isinstance(raw_note, dict) or not sit.get("worry"):
+                raise ServiceError("INVALID_REQUEST", "지난 메모와 이번 이야기를 확인해 주세요.")
+            check_keys(raw_note, {"summary", "question"}, "return_note")
+            summary = _text(raw_note, "summary", 240)
+            question = _text(raw_note, "question", 200)
+            if not summary or not question:
+                raise ServiceError("INVALID_REQUEST", "지난 메모의 요약과 질문을 확인해 주세요.")
+            return_note = {"summary": summary, "question": question}
+        if kind == "love" and any(explicit_stop(text) for text in (
+            sit.get("worry", ""), sit.get("question", ""), (return_note or {}).get("summary", "")
+        )):
             sit["contact_boundary"]="no_contact"
         cards = parse_cards(payload.get("cards"), spread)
         preparation = None
@@ -341,6 +366,8 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
         ai_payload["topic"] = {k: topic[k] for k in ("id", "name_ko", "guide")}
     if preparation:
         ai_payload["pre_reading"] = preparation
+    if return_note:
+        ai_payload["return_note"] = return_note
     candidates = query = repo = names = None
     if kind == "date":
         try:
@@ -391,17 +418,22 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
 
     if daily:
         from service.reading_content import compose_reading
+        from service.reading_texts import TOPIC
         data = compose_reading("comfort", ai_payload, "basic")
         card = cards[0]
         data.update(title=f"오늘의 연애 타로 · {card['name_ko']}",
                     summary=f"오늘은 '{card['meaning']}'의 관점으로 관계를 돌아보세요.",
                     message=f"{card['name_ko']}의 상징({', '.join(card['symbols_ko'][:2])})을 보며, 오늘 내가 관계에서 소중히 여기고 싶은 것을 떠올려 보세요.",
                     small_action="오늘 고마웠던 일 하나를 떠올리고, 전하고 싶다면 짧은 감사의 말을 건네 보세요.")
+        topic = TOPIC.get(card["theme"], "오늘 관계에서 가장 마음에 남은 순간은 무엇인지")
+        question = f"요즘의 관계를 떠올리며 {topic} 생각해 보세요."
         entry = card_data.knowledge().get(card["card_id"])
         if entry:
             data.update(summary=entry[card["orientation"]],
                         message=entry["topics"]["위로"],
                         small_action="잠시 멈춰 이 질문에 한 문장으로 답해 보세요. " + entry["topics"]["돌아보기"])
+            question = entry["topics"]["돌아보기"]
+        data["reflection_questions"] = [question]
         data.update(synthesis="오늘의 카드 상징을 내 일상에 비추어 보고, 와닿는 부분만 가볍게 가져가세요.",
                     perspective="카드는 하루를 결정하지 않아요. 오늘의 선택은 나에게 있어요.",
                     actions=[data["small_action"]])
@@ -436,7 +468,7 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
             body["listening"] = True
             data.update(reflection_questions=[], conversation_examples=[])
             if kind == "love":
-                data["actions"] = []
+                data.update(actions=[], draft=None)
     reading = {k: v for k, v in data.items() if k not in ("plan", "course_id", "activity_picks", "date_theme", "conversation_topics")}
     body.update(ai_source=source, source_label=SOURCE_LABELS[source], fallback_used=source == "fallback", reading=reading, error=error)
     if daily:
@@ -444,6 +476,7 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
     elif kind == "love" and sit.get("contact_boundary") == "no_contact":
         body["source_label"] = "연락 자제 요청을 존중하는 기본 안내예요. AI를 호출하지 않아요."
     if not daily:
-        from service.conversation import start
+        from service.conversation import card_limit, start
         body["conversation_token"] = start(ai_payload, data, source)
+        body["conversation_card_limit"] = card_limit(kind)
     return 200, body

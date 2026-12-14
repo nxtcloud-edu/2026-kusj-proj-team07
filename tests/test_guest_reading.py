@@ -105,6 +105,7 @@ def test_daily_uses_one_card_engine_without_ai_for_all_78_cards(monkeypatch):
             assert b["daily"] and b["ai_source"] == "rules" and b["base_character"] is None
             assert b["cards"][0]["card_id"] == cid and b["cards"][0]["orientation"] == orientation
             assert b["reading"]["small_action"] and b["reading"]["connection"] is None
+            assert len(b["reading"]["reflection_questions"]) == 1
             if entry := cards.knowledge().get(cid):
                 assert b["reading"]["summary"] == entry[orientation]
                 assert entry["topics"]["돌아보기"] in b["reading"]["small_action"]
@@ -148,3 +149,29 @@ def test_real_sdk_shapes_with_fake_transport_only(monkeypatch, kind):
     assert result.cards[0].card_id == STAR["card_id"]
     assert observed["options"].retry_options.attempts == 1 and observed["options"].timeout == 12000
     assert observed["closed"] and observed["model"]
+
+
+def test_resume_reading_passes_old_note_and_new_fact_separately(monkeypatch):
+    from service.conversation import _open
+
+    stub = use_stub(monkeypatch)
+    note = {"summary": "항상 제가 먼저 연락했어요.", "question": "함께 약속을 정할 수 있을까요?"}
+    update = "이번에는 상대가 먼저 만나자고 했어요."
+    request = guest(situation={"worry": update}, return_note=note)
+    response = client.post("/api/reading/guest/love", json=request)
+    assert response.status_code == 200
+    payload = stub.calls[0].payload
+    assert payload["return_note"] == note
+    assert payload["situation"]["worry"] == update
+    state = _open(response.json()["conversation_token"])
+    assert state["context"]["return_note"] == note
+    assert [c["card_id"] for c in response.json()["cards"]] == [c["card_id"] for c in THREE]
+
+    response = client.post("/api/reading/guest/love", json={**request, "return_note": {**note, "summary": "x" * 241}})
+    assert response.status_code == 422
+
+    request["situation"]["contact_boundary"] = "no_contact"
+    response = client.post("/api/reading/guest/love", json=request)
+    assert response.status_code == 200
+    assert response.json()["ai_source"] == "rules"
+    assert len(stub.calls) == 1

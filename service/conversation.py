@@ -36,6 +36,11 @@ from service.services.common import ServiceError, check_keys, error_payload, req
 _KEY = secrets.token_bytes(32)
 MAX_TURNS = 8
 MAX_CARDS = 2
+LOVE_MAX_CARDS = 4
+
+
+def card_limit(kind):
+    return LOVE_MAX_CARDS if kind == "love" else MAX_CARDS
 TTL_SECONDS = 7200
 MAX_TOKEN = 160000
 
@@ -88,6 +93,10 @@ def basic_reply(payload):
         if any(x in msg for x in ("다음주","나중에","시간을달")):
             return {"answer":"대화를 미루기로 했다면 앞선 제안을 지금 반복할 필요는 없어요. 다시 이야기할 시점에 서로 동의했는지와 아직 정하지 않은 일을 나눠 보세요.",
                     "question":"다음에 이야기하기로 한 시점까지 서로 합의했나요?"}
+    reference = payload.get("reference_card")
+    if reference:
+        return {"answer": f"{reference['name_ko']}의 {reference['orientation_ko']} 의미는 ‘{reference['meaning']}’이에요.",
+                "question": "이 관점이 지금 상황에서 무엇을 살펴보는 데 도움이 되나요?"}
     guide = payload.get("guide")
     if mode != "card" and context["reading_kind"] == "love":
         from service.reading_guidance import contact_signal, contact_help
@@ -200,8 +209,9 @@ def handle(raw):
     result = {"success": False, "error": None}
     try:
         raw = require_object(raw)
-        check_keys(raw, {"schema_version", "conversation_token", "message", "mode", "card", "contact_boundary", "guide"}, "request")
+        check_keys(raw, {"schema_version", "conversation_token", "message", "mode", "card", "contact_boundary", "guide", "reference_card_id"}, "request")
         state = _open(raw.get("conversation_token"))
+        limit = card_limit(state["context"]["reading_kind"])
         message = reading._text(raw, "message", 500)
         if not message:
             raise ServiceError("INVALID_REQUEST", "이어갈 질문이나 소식을 1~500자로 적어 주세요.")
@@ -215,12 +225,17 @@ def handle(raw):
             raise ServiceError("INVALID_REQUEST", "추가 카드 방식에서만 카드를 보낼 수 있어요.")
         added = None
         if mode == "card":
-            if len(state["additional_cards"]) >= MAX_CARDS:
-                raise ServiceError("INVALID_REQUEST", "추가 카드는 한 대화에서 두 장까지 볼 수 있어요.")
+            if len(state["additional_cards"]) >= limit:
+                raise ServiceError("INVALID_REQUEST", f"추가 카드는 한 대화에서 {limit}장까지 볼 수 있어요.")
             added = reading.parse_cards([raw.get("card")], {"positions": [{"position": 1, "key": "message", "name_ko": "추가 관점", "role": "현재 후속 질문을 살펴볼 관점"}]})[0]
             used = state["context"]["cards"] + state["additional_cards"]
             if added["card_id"] in {c["card_id"] for c in used}:
                 raise ServiceError("INVALID_REQUEST", "이미 뽑은 카드예요. 다른 카드를 골라 주세요.")
+        reference = None
+        if "reference_card_id" in raw:
+            reference = next((c for c in state["additional_cards"] if c["card_id"] == raw["reference_card_id"]), None)
+            if not reference or mode == "card" or "guide" in raw:
+                raise ServiceError("INVALID_REQUEST", "이 상담에서 이미 뽑은 추가 카드만 다시 살펴볼 수 있어요.")
         guide = validate_guide(raw["guide"], state, mode) if "guide" in raw else None
         _consume(raw["conversation_token"],state["created"])
         if reading.is_crisis({"worry": message}):
@@ -235,13 +250,21 @@ def handle(raw):
                       "message": message, "mode": mode, "additional_card": added, "contact_boundary": boundary}
         if guide:
             ai_payload["guide"] = guide
+        if reference:
+            ai_payload["reference_card"] = reference
         error = None
         if boundary == "no_contact":
             reply, source = basic_reply(ai_payload), "rules"
         else:
             module = ai_flow.ai_module_factory()
             try:
-                reply = module.call(AIRequest("conversation", PROMPTS["conversation"], ai_payload)).model_dump()
+                is_love = state["context"]["reading_kind"] == "love"
+                prompt = PROMPTS["love_followup" if is_love else "conversation"]
+                reply = module.call(AIRequest("conversation", prompt, ai_payload)).model_dump()
+                if is_love and module.source == "gemini":
+                    from service.consultation_quality import requests_draft, validate_turn
+
+                    validate_turn(reply, message, draft_required=requests_draft(message))
                 if added and not reply.get("card_insight"):
                     raise AICallError("INVALID_RESPONSE", reason="MISSING_CARD_INSIGHT")
                 source = module.source
@@ -253,10 +276,11 @@ def handle(raw):
         reply = ConversationAIResult.model_validate(reply).model_dump()
         target = checked_focus(reply.pop("focus", None), state, guide, reply["answer"]) if source == "gemini" else None
         suggest = reply.pop("suggest_card", False) and source == "gemini" and not added and (
-            state["context"]["reading_kind"] == "love" and len(state["additional_cards"]) < MAX_CARDS
+            state["context"]["reading_kind"] == "love" and len(state["additional_cards"]) < limit
             and len(state["history"]) + 1 < MAX_TURNS)
         state["history"].append({**({"focus": target} if target else {}), **({"guide": guide} if guide else {}), "mode": mode, "user": message, "assistant": reply, "source": source,
-                                 "card_id": added["card_id"] if added else None})
+                                 "card_id": added["card_id"] if added else None,
+                                 **({"reference_card_id": reference["card_id"]} if reference else {})})
         state["contact_boundary"] = boundary
         if added:
             state["additional_cards"].append(added)
@@ -271,7 +295,7 @@ def handle(raw):
         return 200, {"success": True, "reply": reply, "ai_source": source, "source_label": SOURCE_LABELS[source],
                      "fallback_used": source == "fallback", "error": error, "card": added,
                      "conversation_token": _seal(state) if left else None, "remaining_turns": left,
-                     "remaining_cards": MAX_CARDS - len(state["additional_cards"]),
+                     "remaining_cards": limit - len(state["additional_cards"]),
                      **({"focus": target} if target else {}), **({"suggest_card": True} if suggest else {}),
                      **({"next_card_note": bridge} if bridge else {})}
     except ServiceError as exc:

@@ -145,6 +145,7 @@ def main() -> int:
     browser = find_browser()
     results = [
         run_page(browser, "dateboard", "date_board.html"),
+        run_page(browser, "return_note", "return_note.html"),
         run_page(browser, "reader", "reader.html", timeout=90),
         run_page(browser, "atlas", "atlas.html"),
         run_page(browser, "profile_store", "profile_store.test.html"),

@@ -3,7 +3,7 @@
 <main id="app"></main><button id="opener">시작</button>
 <script type="module">
 import {cutDeck,shuffleInPlace} from "/js/reading.js";
-import {inspect} from "/js/atlas.js";
+import {inspect,library} from "/js/atlas.js";
 import {cardList} from "/js/data.js";
 const failures=[];
 const check=(v,label)=>{if(!v) failures.push(label)};
@@ -36,6 +36,18 @@ try {
   await inspect({...star,image_url:"/img/missing-atlas-test.jpg"});
   await new Promise(r=>setTimeout(r,350));
   check(!$(".pin") && $(".img-missing") && $(".symbol-note"),"missing");
+  $(".viewer").close();
+  await library();
+  check(document.querySelectorAll(".plate").length===78,"all 78 cards");
+  const search = $("#atlas-search");
+  for (const term of ["the star", "별"]) {
+    search.value = term;
+    search.dispatchEvent(new Event("input"));
+    check($(".plate")?.dataset.cardId===star.card_id && document.querySelectorAll(".plate").length===1,"search "+term);
+  }
+  search.value = "없는 카드";
+  search.dispatchEvent(new Event("input"));
+  check(!$(".plate") && $(".library [role=status]").textContent.includes("없어요"),"empty search");
   check(posts===0,"no calls");
 } catch(e) {failures.push(String(e))}
 await fetch("/__report__/atlas",{method:"POST",body:JSON.stringify({ok:!failures.length,failures})});

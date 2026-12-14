@@ -22,6 +22,7 @@
   const setValue = (id, value) => { const el = doc().getElementById(id); el.value = value; el.dispatchEvent(new Event("input", { bubbles: true })); };
   let requests = [];
   async function load() {
+    doc()?.querySelector('[data-nav="home"]')?.click();
     await new Promise((r) => { frame.onload = r; frame.src = "/?t=" + Date.now(); });
     const w = frame.contentWindow;
     w.confirm = () => true;
@@ -129,6 +130,7 @@
     const loveShown = [...doc().querySelectorAll(".flip-card")].map((e) => e.dataset.cardId + ":" + e.dataset.orientation);
     if (new Set(loveShown.map((s) => s.slice(0, s.lastIndexOf(":")))).size !== 3) fail("같은 카드가 두 번 나옴");
     await waitFor(() => doc().querySelector(".result[data-kind=love]"), "사랑 리딩 결과", 20000);
+    doc().querySelector(".session-reading").open = true;
     checkSameCards(loveShown, "사랑");    const lr = lastRequest();
     if (lr.url !== "/api/reading/love" || lr.body.spread_id !== "love_three") fail("사랑 요청 경로·배열이 다름: " + lr.url);
     if (lr.body.situation.worry !== "요즘 연락이 줄어서 서운해요. 서운한 마음을 어떻게 꺼내면 좋을까?") fail("질문이 요청에 없음");
@@ -289,6 +291,7 @@
     await click("카드 고르러 가기");
     await drawAndReveal(3);
     await waitFor(() => doc().querySelector(".result[data-kind=love]"), "심화 프로필 반영 사랑 결과", 20000);
+    doc().querySelector(".session-reading").open = true;
     if (!text().includes("이렇게 말을 꺼내 볼 수 있어요")) fail("갈등 대응 답이 대화 예시에 반영되지 않음");
 
     // 프로필이 손상되면 프로필 오류로 안내(대체 응답 아님)

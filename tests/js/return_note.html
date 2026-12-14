@@ -1,0 +1,107 @@
+<!doctype html><meta charset="utf-8"><title>지난 상담 이어보기 검사</title>
+<iframe id="f" src="about:blank" style="width:1280px;height:900px"></iframe>
+<pre id="result">running</pre>
+<script type="module">
+const failures = [];
+const assert = (ok, label) => { if (!ok) throw new Error(label); };
+const frame = document.getElementById("f");
+const doc = () => frame.contentDocument;
+const text = () => doc().body.innerText;
+const pause = ms => new Promise(r => setTimeout(r, ms));
+async function wait(fn, label, ms = 15000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if (fn()) return; await pause(40); }
+  throw new Error(label + " | " + text().slice(0, 300));
+}
+async function click(label) {
+  let b;
+  await wait(() => { b = [...doc().querySelectorAll("button,a")].find(x => (x.textContent.includes(label) || x.getAttribute("aria-label")?.includes(label)) && !x.disabled); return b; }, label);
+  b.click();
+}
+let requests = [];
+async function load() {
+  await new Promise(r => { frame.onload = r; frame.src = "/?guest-check=" + Date.now(); });
+  const w = frame.contentWindow;
+  w.confirm = () => true; // 저장 후 상담 화면을 떠나는 선택을 재현한다.
+  const real = w.fetch.bind(w);
+  w.fetch = async (url, options) => {
+    const body = options?.method === "POST" ? JSON.parse(options.body) : null;
+    if (body) requests.push({ url, body });
+    const response = await real(url, options);
+    if (url !== "/api/reading/continue" || !body?.reference_card_id || !response.ok) return response;
+    // 브라우저 표현만 검증하기 위한 구조화 응답. 서버의 테스트 토큰은 그대로 유지한다.
+    const result = await response.json();
+    result.reply.draft = { audience: "recipient", text: "내일 발표 잘하고 와. 응원할게!" };
+    result.reply.change = { quote: "상대가 먼저 만나자고 했어요.", effect: "상대도 만남을 먼저 제안한 사례가 생겼어요." };
+    return new Response(JSON.stringify(result), { headers: { "Content-Type": "application/json" } });
+  };
+  w.addEventListener("error", e => failures.push("브라우저 오류: " + e.message));
+  w.addEventListener("unhandledrejection", e => failures.push("비동기 오류: " + String(e.reason)));
+}
+function set(id, value) { const e = doc().getElementById(id); e.value = value; e.dispatchEvent(new Event("change", { bubbles: true })); }
+try {
+  localStorage.removeItem("tarot.return-note.v1");
+  // 지난 상담 한 건 저장 → 새로고침 → 같은 카드에 새 이야기 → 삭제.
+  await load();
+  await click("사랑과 관계");
+  await wait(() => doc().getElementById("worry"), "상담 입력");
+  set("worry", "항상 제가 먼저 전화해요. 실제 개인정보 없는 테스트 고민");
+  await click("카드 고르러 가기");
+  await click("바로 섞고 고르기");
+  await wait(() => doc().querySelectorAll(".pick").length === 78, "카드 덱");
+  const choices = doc().querySelectorAll(".pick");
+  [0, 1, 2].forEach(i => choices[i].click());
+  await click("카드 공개하기");
+  await wait(() => doc().querySelector(".result .return-note summary"), "저장 열기");
+  const originalCards = requests.at(-1).body.cards;
+  const returnKey = "tarot.return-note.v1";
+  assert(!localStorage.getItem(returnKey), "저장 동의 전에는 메모 없음");
+  const save = doc().querySelector(".result details.return-note");
+  save.open = true;
+  save.querySelector("textarea").value = "제가 먼저 연락했어요.";
+  save.querySelector("input").value = "함께 약속을 정할까요?";
+  await click("이 브라우저에 저장");
+  assert(!localStorage.getItem(returnKey).includes("테스트 고민"), "기존 고민 원문 미저장");
+  doc().querySelector('[data-nav="home"]').click();
+  await wait(() => doc().querySelector(".home .return-note"), "홈에 저장한 메모");
+  await load(); await click("달라진 이야기 들려주기");
+  await wait(() => doc().querySelector(".return-intake textarea"), "이어쓰기 입력");
+  doc().querySelector(".return-intake textarea").value = "이번에는 상대가 먼저 만나자고 했어요.";
+  await click("지난 카드로 이어보기");
+  await wait(() => doc().querySelector(".result [aria-label='이어보는 이야기']"), "재개 결과");
+  const resumed = requests.at(-1).body;
+  assert(JSON.stringify(resumed.cards) === JSON.stringify(originalCards), "카드와 방향 유지");
+  assert(resumed.return_note.summary === "제가 먼저 연락했어요." && resumed.situation.worry.includes("상대가 먼저"), "구분된 신규 발화");
+  assert(!localStorage.getItem(returnKey).includes("상대가 먼저"), "새 발화 자동 저장 안 함");
+  assert(doc().querySelectorAll(".session-cards .table-card").length === 3, "카드와 대화 한 화면");
+  const tableBox = doc().querySelector(".session-table").getBoundingClientRect();
+  const chatBox = doc().querySelector(".session-main").getBoundingClientRect();
+  assert(tableBox.right < chatBox.left && tableBox.top === chatBox.top, "PC에서 카드와 대화 나란히 표시");
+  await click("카드 한 장 더 뽑기");
+  await wait(() => doc().querySelectorAll(".extra-slot .pick").length === 7, "대화 안의 카드 선택");
+  doc().querySelector(".extra-slot .pick").click();
+  await click("이어서 이야기하기");
+  await wait(() => doc().querySelector(".chat-drawn-card"), "뽑은 카드와 해석이 대화에 표시");
+  const added = requests.at(-1).body.card.card_id;
+  assert(!resumed.cards.some(c => c.card_id === added), "같은 카드 중복 방지");
+  doc().querySelector(".extra-shelf button").click();
+  doc().querySelector("#followup-message").value = "이 카드가 지금 관계에서 무슨 뜻인가요?";
+  await click("이어서 이야기하기");
+  await wait(() => text().includes("추가 대화 6회"), "추가 카드의 후속 대화");
+  assert(requests.at(-1).body.reference_card_id === added, "그 카드의 맥락을 전달");
+  assert(doc().querySelector(".turn-draft")?.textContent.includes("내일 발표 잘하고 와"), "문구를 별도 표시");
+  assert(doc().querySelector(".turn-change q")?.textContent === "상대가 먼저 만나자고 했어요.", "변화의 근거 표시");
+  doc().querySelector(".session-card > .btn").click();
+  doc().querySelector("#followup-message").value = "첫 카드의 의미도 더 알고 싶어요.";
+  await click("이어서 이야기하기");
+  await wait(() => text().includes("추가 대화 5회"), "첫 카드 후속 대화");
+  assert(requests.at(-1).body.guide.card_id === resumed.cards[0].card_id, "처음 뽑은 카드의 맥락을 전달");
+  doc().querySelector('[data-nav="home"]').click();
+  await click("저장한 메모 지우기");
+  assert(!localStorage.getItem(returnKey), "삭제");
+
+} catch(e) { failures.push(e.stack || String(e)); }
+const report = JSON.stringify({ok:!failures.length,failures});
+document.querySelector("#result").textContent = report;
+await fetch("/__report__/return_note", {method:"POST", body:report});
+</script>

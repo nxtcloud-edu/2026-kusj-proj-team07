@@ -1,11 +1,12 @@
 // 타로 리딩 흐름: 상담 입력 → 배열법 안내 → 셔플(선택: 덱 나누기) → 78장에서 직접 선택 → 공개 → 리딩.
 // 카드는 브라우저에서 무작위로 섞이고 사용자가 고른다. 서버와 AI는 카드를 고르지 않는다.
-// 고민과 결과는 이 페이지의 메모리에만 두고 저장하지 않는다.
+// 전체 대화는 메모리에만 둔다. 사용자가 저장한 메모는 별도 모듈에서 관리한다.
 import { h, render, notice, postJson, loadingPanel, sourceBadge, cardImage, cardBack, sleep } from "/js/dom.js";
 import { dateBoard, outingFields } from "/js/date-board.js";
 import { sendDialogue } from "/js/dialogue.js";
 import { readerSession } from "/js/reader.js";
 import { inspect } from "/js/atlas.js";
+import { returnNoteForm, returnCardNames } from "/js/return-note.js";
 import { DailyStore, koreaDate } from "/js/daily_store.js";
 import * as data from "/js/data.js";
 import { conversationPanel } from "/js/conversation.js";
@@ -70,7 +71,7 @@ function privacyNotice(status) {
   return notice("info", (status?.external_ai
     ? "적어 주신 상황과 고민은 리딩을 만들기 위해 외부 AI(Gemini)로 전송돼요. "
     : "지금은 외부 AI로 보내지 않는 모드예요. AI 모드에서는 입력이 외부 AI로 전송될 수 있어요. ") +
-    "이름, 연락처, 학교처럼 누군지 알 수 있는 정보는 적지 말아 주세요. 고민과 결과는 저장하지 않아요.");
+    "이름, 연락처, 학교처럼 누군지 알 수 있는 정보는 적지 말아 주세요. 전체 대화는 저장하지 않아요. 결과에서 원할 때 메모 한 건만 이 브라우저에 남길 수 있어요.");
 }
 
 const fmtMin = (m) => { const hh = Math.floor(m / 60), mm = m % 60; return hh ? `${hh}시간${mm ? ` ${mm}분` : ""}` : `${mm}분`; };
@@ -661,6 +662,59 @@ async function revealStage(manual = false) {
   } else turn(true);
 }
 
+export async function resumeReading(note) {
+  cancelReading();
+  R.daily = false;
+  R.guided = false;
+  R.kind = "love";
+  const token = epoch;
+  render(loadingPanel("지난 상담의 카드를 준비하고 있어요…"));
+  try {
+    const [spreadData, opts, catalog] = await Promise.all([data.spreads(), data.serviceOptions(), data.cardList()]);
+    if (token !== epoch) return;
+    R.spread = spreadData.spreads.love;
+    R.cards = note.cards.map(({ position, card_id, orientation }) => ({ position, card_id, orientation }));
+    const images = h("div", { class: "return-cards" }, note.cards.map(saved => {
+      const card = catalog.cards.find(c => c.card_id === saved.card_id);
+      if (!card) return null;
+      return h("button", {
+        class: "return-card", type: "button", onclick: () => inspect(card)
+      }, cardImage(card.image_url, "", saved.orientation === "reversed"), card.name_ko);
+    }));
+    const update = h("textarea", { required: true, maxlength: opts.worry_max_length, rows: 5,
+      placeholder: "예: 이번에는 상대가 먼저 만나자고 했는데 날짜는 아직 정하지 않았어요." });
+    const error = h("p", { role: "alert" });
+    const resultSlot = h("div", {});
+    render(h("section", { class: "page return-intake" },
+      h("h1", {}, "그 후 어떤 일이 있었나요?"),
+      images,
+      h("p", { class: "muted" }, returnCardNames(note)),
+      h("div", { class: "return-note" }, h("p", {}, note.summary), h("strong", {}, note.question)),
+      h("form", { class: "stack", onsubmit: e => {
+        e.preventDefault();
+        if (!update.value.trim()) {
+          error.textContent = "달라진 상황이나 지금 궁금한 점을 한 줄 적어 주세요.";
+          return;
+        }
+        error.textContent = "";
+        R.inputs.love = { topic_id: note.topic, worry: update.value.trim(), returnNote: note,
+          contact_boundary: note.noContact ? "no_contact" : undefined };
+        requestReading(resultSlot);
+      } },
+        h("label", {}, "지난 상담 이후 달라진 점이나 새 질문", update),
+        h("p", { class: "muted" }, "같은 카드로 다시 살펴봐요. 실제 AI 모드에서는 저장한 메모와 이번 이야기가 Gemini에 함께 전송돼요."),
+        error, h("div", { class: "row" },
+          h("button", { class: "btn primary", type: "submit" }, "지난 카드로 이어보기"),
+          h("button", { class: "btn", type: "button", onclick: () => ctx.showHome() }, "홈으로"))),
+      resultSlot));
+  } catch {
+    if (token !== epoch) return;
+    render(h("section", { class: "page" }, h("h1", {}, "지난 카드를 불러오지 못했어요"),
+      h("button", { class: "btn", onclick: () => resumeReading(note) }, "다시 시도"),
+      h("button", { class: "btn", onclick: () => ctx.showHome() }, "홈으로")));
+  }
+}
+
 function buildPayload(profile) {
   const v = R.inputs[R.kind];
   const situation = {};
@@ -678,6 +732,7 @@ function buildPayload(profile) {
   if (R.kind === "love") {
     body.topic_id = v.topic_id || "free";
     if (v.pre_token) body.pre_token = v.pre_token;
+    if (v.returnNote) body.return_note = { summary: v.returnNote.summary, question: v.returnNote.question };
   }
   if (R.kind === "date") {
     body.request = {
@@ -733,7 +788,7 @@ async function requestReading(slot) {
     h("p", { class: "muted" }, canRetry ? "고른 카드는 그대로 두고 해석만 다시 요청할 수 있어요." : "입력을 고친 뒤 새로운 리딩으로 다시 시작해 주세요."),
     h("div", { class: "row" },
       canRetry ? h("button", { class: "btn primary", onclick: () => requestReading(target) }, "다시 요청하기") : null,
-      h("button", { class: "btn", onclick: () => openReading(R.kind) }, "입력 고치기"),
+      !R.daily ? h("button", { class: "btn", onclick: () => openReading(R.kind) }, "입력 고치기") : null,
       h("button", { class: "btn ghost", onclick: () => ctx.showHome() }, "홈으로")));
 }
 // ---------- 결과 ----------
@@ -746,53 +801,114 @@ function showResult(body) {
   if (body.error?.code === "NO_MATCH") return showNoMatch(body);
   const rd = body.reading;
   const parts = [];
-  if (body.daily) {
-    parts.push(readingCards(body));
-    parts.push(section("오늘 생각해 볼 관계 메시지", h("p", {}, rd.message)));
-    parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
-  } else {
-    const boundary = body.kind === "love" && body.ai_source === "rules";
-    if (body.kind === "date" && body.date?.map_status==="matched" && body.date.outing) {
-      parts.push(dateBoard(body.date,body.cards,rd,inspect));
-    } else if (body.kind === "date") parts.push(readingCards(body));
-    if (body.kind === "love" && !boundary && !body.listening)
-      parts.push(section("종합 리딩", h("p",{},rd.synthesis)));
-    if (body.kind === "comfort") {
-      if (rd.message) parts.push(section("지금 나에게 필요한 메시지", h("p", { class: "quote" }, rd.message)));
-      if (!body.listening && rd.small_action) parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
-    }
-    if (body.kind === "date" && body.date && !(body.date.outing && body.date.map_status==="matched")) parts.push(...dateSections(body.date, rd.title));
-    if (body.kind !== "comfort" && !body.listening && rd.actions.length) parts.push(section(body.kind === "date" ? "함께 해 보면 좋은 것" : "해 볼 수 있는 일", list(rd.actions)));
-    if (rd.conversation_examples?.length) {
-      const unsent = rd.conversation_examples.every(t => t.startsWith("보내지 않을 메모:") || t.startsWith("나에게 할 말"));
-      parts.push(section(unsent ? "보내지 않고 내 마음 정리하기" : "이렇게 말을 꺼내 볼 수 있어요", h("div", { class: "stack" }, rd.conversation_examples.map((t) => h("p", { class: "example" }, t)))));
-    }
-    if (body.kind !== "date") parts.push(readingCards(body));
-    if (body.kind === "date" && body.date?.conversation_topics?.length) parts.push(section("함께 나눌 이야기", list(body.date.conversation_topics)));
-    if (!body.listening && rd.reflection_questions?.length) parts.push(section("스스로에게 묻기", list(rd.reflection_questions)));
-    if (body.kind !== "love" || boundary) parts.push(section("종합 리딩", h("p", {}, rd.synthesis)));
-    if (!body.listening) parts.push(section("다른 시각으로 보기", h("p", {}, rd.perspective)));
-    if (!body.listening && rd.connection && !(body.date?.outing && body.date.map_status==="matched")) parts.push(section("카드 사이의 흐름", h("p", {}, rd.connection)));
+  if (body.daily) return showDailyResult(body);
+  const boundary = body.kind === "love" && body.ai_source === "rules";
+  if (body.kind === "date" && body.date?.map_status==="matched" && body.date.outing) {
+    parts.push(dateBoard(body.date,body.cards,rd,inspect));
+  } else if (body.kind === "date") parts.push(readingCards(body));
+  if (body.kind === "love" && !boundary && !body.listening && rd.synthesis)
+    parts.push(section("종합 리딩", h("p",{},rd.synthesis)));
+  if (body.kind === "comfort") {
+    if (rd.message) parts.push(section("지금 나에게 필요한 메시지", h("p", { class: "quote" }, rd.message)));
+    if (!body.listening && rd.small_action) parts.push(section("오늘의 작은 실천", h("p", {}, rd.small_action)));
   }
+  if (body.kind === "date" && body.date && !(body.date.outing && body.date.map_status==="matched")) parts.push(...dateSections(body.date, rd.title));
+  if (body.kind !== "comfort" && !body.listening && rd.actions.length) parts.push(section(body.kind === "date" ? "함께 해 보면 좋은 것" : "해 볼 수 있는 일", list(rd.actions)));
+  if (rd.conversation_examples?.length) {
+    const unsent = rd.conversation_examples.every(t => t.startsWith("보내지 않을 메모:") || t.startsWith("나에게 할 말"));
+    parts.push(section(unsent ? "보내지 않고 내 마음 정리하기" : "이렇게 말을 꺼내 볼 수 있어요", h("div", { class: "stack" }, rd.conversation_examples.map((t) => h("p", { class: "example" }, t)))));
+  }
+  if (body.kind !== "date") parts.push(readingCards(body));
+  if (body.kind === "date" && body.date?.conversation_topics?.length) parts.push(section("함께 나눌 이야기", list(body.date.conversation_topics)));
+  if (!body.listening && rd.reflection_questions?.length) parts.push(section("스스로에게 묻기", list(rd.reflection_questions)));
+  if (body.kind !== "love" || boundary) parts.push(section("종합 리딩", h("p", {}, rd.synthesis)));
+  if (!body.listening && rd.perspective) parts.push(section("다른 시각으로 보기", h("p", {}, rd.perspective)));
+  if (!body.listening && rd.connection && !(body.date?.outing && body.date.map_status==="matched")) parts.push(section("카드 사이의 흐름", h("p", {}, rd.connection)));
   closeReader();
   if (body.conversation_token && body.ai_source !== "rules" && !body.daily) {
     reader = readerSession(body, () => { cancelReading(); ctx.showHome(); }, result => { cancelReading(); showSafety(result); });
   }
   const storyContext = body.kind === "love" ? R.inputs.love : null;
-  const chat = conversationPanel(body, { isActive: () => epoch === resultEpoch, shuffle: shuffleInPlace, reader, prior: storyContext?.turns });
-  const page = h("section", { class: "page wide result", "data-kind": body.kind },
+  let noContact = boundary;
+  const savedNoteForm = body.kind === "love" && !body.listening
+    ? returnNoteForm(body, storyContext?.topic_id || "free", storyContext?.returnNote, () => noContact)
+    : null;
+  const conversation = conversationPanel(body, {
+    isActive: () => epoch === resultEpoch, shuffle: shuffleInPlace, reader, prior: storyContext?.turns,
+    opening: storyContext?.worry, guided: R.guided,
+    onSafetyUpdate: next => {
+      if (next.safety) savedNoteForm?.remove();
+      else noContact = true;
+    }
+  });
+  const chat = conversation?.element;
+  const workspace = body.kind === "love" && !!chat && !!reader;
+  const readingSheet = h("article", { class: "sheet" }, reader?.updates, h("div", { class: "initial-reading" }, parts));
+  const chatSeat = h("div", { class: "reader-chat" }, chat);
+  const cardTable = workspace ? h("aside", { class: "session-table", "aria-label": "이번 상담 카드" },
+    h("h2", {}, "함께 볼 카드"),
+    h("div", { class: "session-cards" }, body.cards.map(card => {
+      const detail = rd.cards.find(r => r.position === card.position);
+      const image = h("button", {
+        class: "table-card", type: "button", "aria-label": card.name_ko + " 그림 살펴보기",
+        onclick: () => inspect(card, detail, detail?.symbol_id)
+      }, cardImage(card.image_url, "", card.orientation === "reversed"),
+        h("strong", {}, card.name_ko), h("small", {}, card.position_name), h("small", {}, card.orientation_ko));
+      return h("div", { class: "session-card" }, image,
+        h("button", { class: "btn", type: "button", "aria-label": card.name_ko + " 카드에 대해 묻기",
+          onclick: () => conversation.askAboutOriginal(card) }, "질문하기"));
+    })),
+    reader?.reopen) : null;
+  const session = workspace ? h("div", { class: "love-workspace" }, cardTable,
+    h("div", { class: "session-main" }, chatSeat, savedNoteForm,
+      h("details", { class: "session-reading" }, h("summary", {}, "세 장의 전체 해석"), readingSheet)))
+    : [reader?.reopen, readingSheet, chatSeat, savedNoteForm];
+  const page = h("section", { class: "page wide result" + (workspace ? " session-result" : ""), "data-kind": body.kind },
     h("div", { class: "eyebrow" }, eyebrowText(body.kind, body)),
     recap(storyContext),
+    storyContext?.returnNote ? h("section", { class: "return-note", "aria-label": "이어보는 이야기" },
+      h("strong", {}, "지난 카드로 돌아보기"), h("p", {}, storyContext.returnNote.question),
+      h("strong", {}, "이번 이야기"), h("p", {}, storyContext.worry)) : null,
     h("h1", {}, rd.title),
     sourceBadge(body),
     body.fallback_used ? notice("warn", body.error?.message || "AI 해석을 받지 못해 기본 리딩을 보여 드려요.") : null,
-    body.daily ? notice("info", R.dailyNotice) : null,
-    body.kind === "date" && body.ai_source !== "gemini" ? null : h("p", { class: "lead" }, rd.summary),
-    reader?.reopen,
-    h("article", { class: "sheet" }, reader?.updates, h("div",{class:"initial-reading"},parts)),
-    h("div",{class:"reader-chat"},chat),resultFooter(body));
+    storyContext?.returnNote && body.ai_source !== "gemini" && !boundary
+      ? notice("info", "기본 해설이에요. 이번 이야기와 지난 메모를 함께 읽으며 달라진 점을 돌아볼 수 있어요.")
+      : null,
+    workspace || (body.kind === "date" && body.ai_source !== "gemini") ? null : h("p", { class: "lead" }, rd.summary),
+    session,
+    resultFooter(body));
   if (reader) reader.mount(page,chat,R.guided, () => recap(storyContext), !!storyContext?.pre_token);
   else render(page);
+}
+
+function showDailyResult(body) {
+  const [card] = body.cards;
+  const reading = body.reading;
+  const detail = reading.cards[0];
+  const viewArt = () => inspect(card, undefined, detail?.symbol_id);
+  const figure = h("button", {
+    class: "daily-art", type: "button", "aria-label": card.name_ko + " 그림 자세히 보기", onclick: viewArt
+  }, cardImage(card.image_url, "", card.orientation === "reversed", "", false));
+  render(h("section", { class: "page wide result daily-result", "data-kind": "comfort" },
+    h("div", { class: "eyebrow" }, "오늘의 연애 타로"),
+    h("h1", {}, card.name_ko),
+    h("p", { class: "muted" }, card.orientation_ko, " · ", dailyStore.memory?.date),
+    h("div", { class: "daily-reading" }, figure,
+      h("div", { class: "daily-copy" },
+        h("h2", {}, "오늘 이 카드가 건네는 관점"),
+        h("p", {}, reading.summary),
+        reading.message ? h("p", {}, reading.message) : null,
+        h("button", { class: "btn", onclick: viewArt },
+          detail?.symbol_id ? "그림에서 보기 · " + detail.symbol : "카드 그림 자세히 보기"),
+        h("div", { class: "daily-reflection" },
+          h("h2", {}, "내 상황에 비춰 보기"),
+          h("p", {}, reading.reflection_questions?.[0] || reading.small_action)))),
+    sourceBadge(body),
+    h("p", { class: "muted" }, body.disclaimer),
+    h("div", { class: "row" },
+      h("button", { class: "btn primary", onclick: () => openReading("love") }, "내 고민으로 세 장 뽑기"),
+      h("button", { class: "btn", onclick: () => ctx.showHome() }, "홈으로"))));
 }
 
 function section(title, ...content) {
@@ -962,7 +1078,7 @@ function showSafety(body) {
     h("div", { class: "row" }, h("button", { class: "btn", onclick: () => ctx.showHome() }, "홈으로"))));
 }
 
-export async function openDaily() {
+export async function openDaily(reveal = false) {
   closeReader(); R.guided=false;
   cancelReading();
   const token = epoch;
@@ -974,6 +1090,7 @@ export async function openDaily() {
     const daily = dailyStore.get(cards.cards, list => ({ ...list[randInt(list.length)], orientation: randInt(2) ? "upright" : "reversed" }));
     R.cards = [{ position: 1, card_id: daily.card.card_id, orientation: daily.card.orientation }];
     R.dailyNotice = `${daily.card.date} · 한국 시간 자정 기준. ` + (daily.persistent ? "같은 브라우저에서는 오늘의 카드가 유지돼요." : "저장소를 사용할 수 없어 이 화면을 닫기 전까지만 카드가 유지돼요.");
+    if (reveal === true) return requestReading();
     render(h("section", { class: "page daily-intro" },
       h("div", { class: "eyebrow" }, "하루, 하나의 관점"), h("h1", {}, "오늘의 연애 타로"),
       h("p", { class: "lead" }, "고민을 적지 않아도 괜찮아요. 카드 한 장과 함께 오늘의 관계를 돌아봐요."),

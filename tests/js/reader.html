@@ -45,7 +45,7 @@ try {
     }
     return real(url,opts);
   };
-  await click("바로 타로 보기");
+  await click("상담 메뉴 보기");
   await click("사랑과 관계");
   await wait(()=>q("#topic_id"),"입력");
   set("worry","답장은 오는데 매번 저만 먼저 연락해요.");
@@ -63,7 +63,7 @@ try {
   assert(requests[0].body.situation.help_goal==="understand","도움 선택 전달");
   noOverflow("첫 화면");
   await click("다음 상징");
-  assert(pin()==="jugs" && doc().querySelectorAll(".loupe img").length===2,"상징 전환");
+  await wait(() => pin() === "jugs" && q(".reader-view .symbol-note").querySelectorAll(".loupe img").length === 2, "상징 전환");
   assert(requests.length===1,"탐색으로 생성 요청 증가");
   await click("내 생각 나누기");set("followup-message","기다리기 불안해요.");
   await click("이어서 이야기하기");
@@ -74,7 +74,7 @@ try {
   await click("전체 결과 보기");
   assert(doc().querySelectorAll(".reading-card").length===3,"전체 전환");
   assert(text().includes("추가 대화 7회"),"토큰 유지");
-  assert(q(".initial-archive") && !q(".initial-archive").open && text().includes("마지막 대화에서"),"수정 전 조언 접기");
+  assert(q(".initial-archive") && !q(".initial-archive").open && q(".reader-updates").textContent.includes("마지막 대화에서"),"수정 전 조언 접기");
   await click("한 장씩 함께 읽기");
   await wait(()=>q(".pin"),"복원");
   await click("이전 카드");

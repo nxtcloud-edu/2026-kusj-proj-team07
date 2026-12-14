@@ -210,3 +210,52 @@
   .reading-room .thread-compose .btn.primary { max-width:90px; padding:8px; }
   .reading-room .thread-compose .thread-message textarea { height:72px; }
 }
+
+/* 일반 리딩과 이어보기도 한 자리에서 카드와 대화를 같이 본다. */
+.result.session-result { max-width:1160px; }
+.love-workspace { display:grid; grid-template-columns:minmax(230px, .9fr) minmax(0, 2fr); gap:24px; align-items:start; }
+.session-table,.session-main { min-width:0; }
+.session-table { position:sticky; top:78px; padding:14px; background:var(--c-surface); border:1px solid var(--c-line); border-radius:16px; }
+.session-table h2,.session-main .thread h2 { margin:0 0 10px; font-size:18px; }
+.session-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:0 0 12px; }
+.session-cards .card-img { width:100%; height:auto; }
+.session-cards .table-card { font-size:13px; overflow-wrap:anywhere; }
+.session-main .thread { margin:0; padding:16px; background:var(--c-surface); color:var(--c-text); border:1px solid var(--c-line); }
+.session-main .thread h2 { color:var(--c-text); }
+.session-main .thread .conversation-inside > .stack { max-height:52dvh; overflow:auto; scrollbar-width:thin; padding-right:6px; }
+.session-main .thread .course { background:var(--c-surface-2); color:var(--c-text); border:0; padding:12px; }
+.session-main .thread .thread-mine { background:#433c51; max-width:88%; }
+.session-main .thread :is(.hint,summary) { color:var(--c-text-muted); }
+.session-main .thread .btn:not(.primary),.reading-room .thread .btn:not(.primary) { color:var(--c-text); border-color:var(--c-line-strong); }
+.session-reading > summary { cursor:pointer; color:var(--c-accent); padding:10px 0; }
+.thread-toolbar,.extra-shelf,.reference-chip { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.thread-toolbar { justify-content:space-between; }
+.thread-toolbar details { flex:1; min-width:0; text-align:right; }
+.thread-toolbar details .field { text-align:left; }
+.thread-toolbar .btn,.extra-shelf .btn,.reference-chip .btn { min-height:32px; padding:4px 10px; font-size:13px; }
+.thread .extra-slot:not(:empty) { grid-row:auto; margin:0; padding:10px; border:1px solid var(--c-line-strong); border-radius:12px; }
+.thread .extra-slot .track { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; overflow:visible; padding:4px; }
+.thread .extra-slot .pick { min-width:0; height:auto; width:100%; padding:0; }
+.thread .extra-slot .card-back-face { width:100%; height:auto; aspect-ratio:var(--card-ratio); }
+.thread .extra-slot .reading-card { display:flex; padding:0; align-items:center; gap:12px; }
+.thread .extra-slot .reading-card .card-img,.chat-drawn-card .card-img { width:56px; height:auto; }
+.chat-drawn-card { display:flex; align-items:center; gap:12px; color:var(--c-text); background:var(--c-accent-soft); border:1px solid var(--c-line); border-radius:10px; padding:7px; font:inherit; cursor:pointer; text-align:left; }
+.chat-drawn-card small { display:block; color:var(--c-text-muted); }
+.thread .chat-question { color:var(--c-accent); }
+.thread [hidden] { display:none; }
+@media (max-width:760px) {
+  .love-workspace { grid-template-columns:1fr; }
+  .session-table { position:static; }
+  .session-cards .card-img { width:auto; height:88px; }
+}
+
+.session-card { display:grid; gap:5px; min-width:0; }
+.session-card > .btn { min-height:28px; padding:3px; font-size:12px; }
+
+.turn-draft,.turn-change {
+  margin:8px 0;padding:10px 14px;border-left:2px solid var(--c-accent);
+  border-radius:0 8px 8px 0;background:var(--c-accent-soft);
+}
+.turn-draft strong,.turn-change strong {display:block;font-size:14px;color:var(--c-accent)}
+.turn-change q {display:block;margin-top:4px;color:var(--c-text-muted);font-size:14px;white-space:pre-wrap}
+.turn-card-explanation {margin-top:8px}

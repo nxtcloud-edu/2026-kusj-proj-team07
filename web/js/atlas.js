@@ -31,12 +31,21 @@ export async function library() {
     const indexed = new Set(illustrated);
     const grid = h("div",{class:"plate-grid"});
     const filters = h("div",{class:"atlas-tabs"});
-    const groups = [["그림 탐색",c=>indexed.has(c.card_id)],["전체 78장",()=>true],
+    const search = h("input", { type: "search", id: "atlas-search", placeholder: "예: 별, The Star", autocomplete: "off" });
+    const count = h("p", { class: "muted", role: "status" });
+    const groups = [["전체 78장",()=>true],["상징 위치 검토 완료",c=>indexed.has(c.card_id)],
       ...["major","cups","pentacles","swords","wands"].map((s,i)=>[
         ["메이저","컵","펜타클","소드","완드"][i], c=>c.card_id.startsWith("card:"+s+"_")])];
+    let selected = 0;
+    const normalize = text => text.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, "");
     function select(i) {
+      selected = i;
+      const query = normalize(search.value);
+      const matches = cards.filter(groups[i][1]).filter(card =>
+        [card.name_ko, card.name_en].some(name => name && normalize(name).includes(query)));
       [...filters.children].forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));
-      grid.replaceChildren(...cards.filter(groups[i][1]).map(c=>{
+      count.textContent = matches.length ? matches.length + "장" : "이 조건으로 찾은 카드가 없어요.";
+      grid.replaceChildren(...matches.map(c=>{
         const tile=button(c.name_ko,()=>inspect(c),"plate");
         tile.dataset.cardId=c.card_id;
         tile.prepend(cardImage(c.image_url,""));
@@ -45,8 +54,10 @@ export async function library() {
       }));
     }
     groups.forEach(([name],i)=>filters.append(button(name,()=>select(i),"atlas-tab")));
+    search.addEventListener("input", () => select(selected));
     content.replaceChildren(h("h2",{},"그림으로 읽는 타로"),
-      h("p",{class:"muted"},"그림을 골라 상징을 살펴보세요. 모든 카드는 정방향 원본으로 보여 드려요."),filters,grid);
+      h("label", { for: "atlas-search", class: "atlas-search" }, "카드 이름 검색", search),
+      filters,count,grid);
     select(0);
   } catch { content.replaceChildren("도감을 불러오지 못했어요. 잠시 후 다시 열어 주세요."); }
 }

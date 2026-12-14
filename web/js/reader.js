@@ -53,7 +53,7 @@ export function readerSession(body, exit, safety) {
     const all=button("전체 결과 보기",summary);
     showChat=()=>{
       seat.hidden=false;
-      const opener=chat.querySelector("button");
+      const opener=chat.querySelector(".conversation-open");
       if(!opener.hidden) opener.click();
     };
     const ask=button("내 생각 나누기",()=>{

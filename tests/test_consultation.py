@@ -1,7 +1,7 @@
 import pytest
 
 from service import reading, conversation
-from service.ai.prompts import CONSULTATION, PROMPTS
+from service.ai.prompts import LOVE_DIALOGUE, PROMPTS
 from scripts.consultation_cases import A, B1, B2, C, D, CHANGE, request
 from tests.service_helpers import use_stub
 
@@ -58,8 +58,9 @@ def test_goal_and_common_prompt(offline):
     assert reading.handle("love", request(A, help_goal="bogus"), guest=True)[0] == 422
     assert "발표" in start(B1, help_goal="message")["reading"]["summary"]
     assert offline.calls[-1].payload["situation"]["help_goal"] == "message"
-    for prompt in [PROMPTS["reading_love"], PROMPTS["conversation"]]:
-        assert CONSULTATION in prompt
+    for prompt in [PROMPTS["reading_love"], PROMPTS["love_followup"]]:
+        assert LOVE_DIALOGUE in prompt
+        assert "첫 문장" in prompt and "최신 발화" in prompt
 
 
 def test_topic_suggestions_are_not_user_facts(offline):

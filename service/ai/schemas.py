@@ -3,7 +3,7 @@
 검증용 모델(제약 포함)과 Gemini response_schema용 단순 모델을 나눈다.
 SDK가 길이 제약을 스키마로 변환하지 못하는 경우를 피하기 위해서다.
 """
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -70,6 +70,26 @@ class PlanStep(BaseModel):
     mission: Line
 
 
+class MessageDraft(BaseModel):
+    audience: Literal["recipient", "self"]
+    text: Line
+
+
+class SituationChange(BaseModel):
+    quote: Line
+    effect: Line
+
+
+class GeminiMessageDraft(BaseModel):
+    audience: Literal["recipient", "self"]
+    text: str
+
+
+class GeminiSituationChange(BaseModel):
+    quote: str
+    effect: str
+
+
 class ReadingAIResult(BaseModel):
     model_config = ConfigDict(extra="ignore")
     title: Title
@@ -122,9 +142,27 @@ class GeminiReadingSchema(BaseModel):
     conversation_topics: list[str] | None = None
 
 
-class GeminiLoveSchema(GeminiReadingSchema):
-    conversation_examples: list[str] = Field(min_length=1, max_length=3,
-        description="반드시 한 문장 이상. 연락할 상황이 아니면 '나에게 할 말:'로 시작하는 자기 성찰 문장을 쓴다.")
+class LoveReadingAIResult(ReadingAIResult):
+    # 기존 리딩 필드는 읽되 짧은 상담에서 비어 있어도 된다.
+    synthesis: Para | None = None
+    perspective: Line | None = None
+    actions: list[Line] = Field(default_factory=list, max_length=3)
+    reflection_questions: list[Line] = Field(default_factory=list, max_length=3)
+    draft: MessageDraft | None = None
+    change: SituationChange | None = None
+    focus_position: int | None = Field(default=None, strict=True)
+
+
+class GeminiLoveSchema(BaseModel):
+    title: str
+    summary: str
+    cards: list[GeminiCardOut]
+    connection: str | None = None
+    actions: list[str] = Field(default_factory=list)
+    reflection_questions: list[str] = Field(default_factory=list)
+    draft: GeminiMessageDraft | None = None
+    change: GeminiSituationChange | None = None
+    focus_position: int | None = None
 
 
 class GeminiPlanStep(BaseModel):
@@ -145,6 +183,7 @@ for _k in ("reading_love", "reading_comfort", "reading_date"):
 
 
 GEMINI_SCHEMAS["reading_love"] = GeminiLoveSchema
+RESULT_MODELS["reading_love"] = LoveReadingAIResult
 GEMINI_SCHEMAS["reading_date"] = GeminiDateSchema
 
 
@@ -157,6 +196,8 @@ class CardFocus(BaseModel):
 class ConversationAIResult(BaseModel):
     model_config = ConfigDict(extra="ignore")
     answer: Para
+    draft: MessageDraft | None = None
+    change: SituationChange | None = None
     focus: dict | None = None
     suggest_card: bool = False
     action: Line | None = None
@@ -166,6 +207,8 @@ class ConversationAIResult(BaseModel):
 
 class GeminiConversationSchema(BaseModel):
     answer: str = Field(description="질문에 대한 직접 답변. 문구는 초안부터, 변화는 달라진 판단과 근거부터. 현재 사용자 진술로 확인할 수 없는 감정을 이전 리딩에서 가져오지 않는다. 그림 질문은 현재 카드에서 보이는 장면을 구체적으로 설명한다.")
+    draft: GeminiMessageDraft | None = None
+    change: GeminiSituationChange | None = None
     focus: CardFocus | None = Field(default=None, description="특정 그림을 설명하면 해당 공개 카드의 position, card_id와 설명한 motifs.symbol_id를 지정한다. 그림 설명이 없으면 null")
     suggest_card: bool = Field(default=False, description="새로운 관점이 필요하고 사용자가 원할 때만 추가 뽑기를 제안")
     action: str | None = None

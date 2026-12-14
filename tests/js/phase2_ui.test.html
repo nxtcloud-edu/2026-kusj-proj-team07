@@ -60,7 +60,7 @@
     await waitFor(() => button("테스트 시작하기"), "소개가 있는 홈");
     for (const s of ["21개 질문", "약 3~4분", "검증된 심리 진단이 아니라"]) if (!text().includes(s)) fail("홈 소개 문구 없음: " + s);
     if (!text().includes("검사를 하지 않아도")) fail("홈 소개에 선택 사항 안내 없음");
-    if (!text().includes("바로 타로 보기")) fail("프로필 없이 둘러보기 동작 없음");
+    if (!text().includes("상담 메뉴 보기")) fail("프로필 없이 둘러보기 동작 없음");
 
     // ---- 질문 화면 ----
     button("테스트 시작하기").click();

@@ -125,8 +125,8 @@ def test_only_first_interactive_reading_uses_local_images():
     assert isinstance(model_contents(AIRequest("reading_love", "", dict(context,pre_reading=[]))), str)
 
 
-def test_love_provider_requires_examples_like_reading_validator():
+def test_love_provider_does_not_require_an_example_for_every_reading():
     from service.ai.schemas import GEMINI_SCHEMAS
     schema = GEMINI_SCHEMAS["reading_love"].model_json_schema()
-    assert "conversation_examples" in schema["required"]
-    assert schema["properties"]["conversation_examples"]["minItems"] == 1
+    assert set(schema["required"]) == {"title", "summary", "cards"}
+    assert {"draft", "change", "focus_position"} <= schema["properties"].keys()

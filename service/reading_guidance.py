@@ -6,6 +6,8 @@
 
 import re
 
+from service.consultation_quality import requests_draft
+
 
 def contact_signal(text):
     """체험 모드 한정. 명시된 행동만 구분하고 모호하면 일반 안내를 쓴다."""
@@ -14,7 +16,7 @@ def contact_signal(text):
         return "declined"
     if re.search(r"(저|제|내|나)(만|가)(항상|매번|늘|먼저|계속).{0,6}(연락|대화|시작)", compact):
         return "initiative"
-    if "응원" in compact and "보내" in compact:
+    if "응원" in compact and ("보내" in compact or requests_draft(text)):
         return "support"
     return None
 

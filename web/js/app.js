@@ -3,7 +3,8 @@ import { ProfileStore, ProfileStoreError, MAX_SAVE_RETRIES, CURRENT_TEST_VERSION
 import { marginNote } from "/js/axis_note.js";
 import { h, render, notice, api, characterCard, characterHero, axisBars, cardImage } from "/js/dom.js";
 import * as data from "/js/data.js";
-import { setupReading, openReading, cancelReading, openDaily } from "/js/reading.js";
+import { returnNoteHome } from "/js/return-note.js";
+import { setupReading, openReading, cancelReading, openDaily, resumeReading } from "/js/reading.js";
 import { setupProfile, showProfile, openDeepProfile } from "/js/profile_page.js";
 
 const store = new ProfileStore(() => window.localStorage);
@@ -340,17 +341,19 @@ async function showHome(message) {
     h("div", { class: "home-hero" },
       h("div", { class: "home-hero-copy" },
         h("div", { class: "eyebrow" }, personal ? "나의 연애 타로 홈" : "LOVE ARCANA · AI 타로 상담"),
-        h("h1", {}, personal ? "오늘은 어떤 이야기를 꺼내 볼까요?" : h("span", {}, "카드를 펼치면,", h("br"), "마음이 보여요")),
-        h("p", { class: "lead" }, "고민을 편하게 이야기하고, 직접 고른 카드의 그림을 AI 타로 리더와 함께 보며 지금의 관계를 새롭게 바라봐요."),
+        h("h1", {}, personal ? "오늘은 어떤 이야기를 꺼내 볼까요?" : "오늘은 어떤 카드가 나올까요?"),
+        h("p", { class: "lead" }, "오늘의 카드 한 장에서 그림과 의미를 살펴보세요. 연애나 관계 고민이 있다면 세 장을 직접 뽑아 AI 리더와 이야기할 수 있어요."),
         h("div", { class: "row" },
-          h("button", { class: "btn primary", onclick: () => {
+          h("button", { class: "btn primary", onclick: () => { setCurrent("daily"); openDaily(true); } }, "오늘의 카드 펼치기"),
+          h("button", { class: "btn", onclick: () => {
             if (st !== "ok") guest = true;
             const target = document.getElementById("services");
             target?.scrollIntoView({ behavior: "smooth", block: "start" });
             target?.focus({ preventScroll: true });
-          } }, "바로 타로 보기"),
+          } }, "상담 메뉴 보기"),
           personal ? null : h("span", { class: "muted" }, "성향 검사 없이 바로 시작할 수 있어요"))),
       fan),
+    returnNoteHome(resumeReading, showHome),
     services,
     h("section", { class: "explore", "aria-label": "더 둘러보기" },
       h("button", { class: "tile", type: "button", onclick: () => { setCurrent("daily"); openDaily(); } },
@@ -359,7 +362,7 @@ async function showHome(message) {
         h("span", { class: "tile-go" }, "오늘의 카드 보기 →")),
       h("button", { class: "tile", type: "button", onclick: library },
         h("span", { class: "tile-title" }, "타로 도감"),
-        h("span", { class: "tile-desc" }, "78장의 그림과 상징을 원전 해설과 함께 살펴봐요"),
+        h("span", { class: "tile-desc" }, "78장을 이름으로 찾아보고, 검토된 카드의 그림 속 상징을 살펴봐요"),
         h("span", { class: "tile-go" }, "도감 열기 →"))),
     profilePanel(st, character, profile)));
   modeReady.then((s) => {

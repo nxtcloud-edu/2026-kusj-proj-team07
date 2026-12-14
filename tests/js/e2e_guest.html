@@ -86,7 +86,7 @@ try {
 
   // 모바일 게스트 사랑: 실제 API 요청과 결과, 주제, 개인정보 미저장.
   localStorage.removeItem("tarot.profile.v1"); localStorage.removeItem(DAILY_KEY);
-  await load(); await click("바로 타로 보기"); await loveForm("breakup", "no_contact");
+  await load(); await click("상담 메뉴 보기"); await loveForm("breakup", "no_contact");
   await wait(() => doc().querySelector(".result[data-kind='love']"), "게스트 결과");
   const req = requests.at(-1);
   assert(req.url === "/api/reading/guest/love" && !("profile" in req.body), "게스트 API와 프로필 없음");
@@ -120,7 +120,7 @@ try {
   await click("이어서 이야기하기");
   await wait(() => text().includes("추가 대화 6회"), "추가 카드 답변");
   assert(!req.body.cards.some(c => c.card_id === requests.at(-1).body.card.card_id), "추가 카드 중복 없음");
-  assert(text().includes("추가 카드:"), "후속 카드 결과 표시");
+  assert(text().includes("추가 카드"), "후속 카드 결과 표시");
   assert(!JSON.stringify(localStorage).includes("메모를 썼어요") && !JSON.stringify(sessionStorage).includes("conversation_token"), "대화 미저장");
   noOverflow("모바일 연속 대화");
 
@@ -188,8 +188,9 @@ try {
   assert(!doc().querySelector(".result") && requests.length === count, "이탈한 리딩 요청 취소");
 
   // 오늘의 카드 반복·새로고침. 입력/프로필을 보내지 않고 같은 카드 유지.
-  await click("오늘의 카드 보기"); await click("오늘의 카드 펼치기");
-  await wait(() => doc().querySelector(".result[data-kind='comfort']"), "오늘 결과");
+  await click("오늘의 카드 펼치기");
+  await wait(() => doc().querySelector(".daily-result[data-kind='comfort']"), "홈에서 오늘 결과로 직접 이동");
+  assert(text().includes("내 상황에 비춰 보기"), "카드별 돌아보기 질문");
   const dailyCard = requests.at(-1).body.cards[0];
   assert(requests.at(-1).url === "/api/reading/guest/daily", "오늘 전용 경로");
   assert(!("situation" in requests.at(-1).body) && !("profile" in requests.at(-1).body), "오늘 최소 입력");
@@ -203,7 +204,7 @@ try {
   // 손상된 프로필은 안내하고 명시적으로 게스트를 선택한다. 원본은 보존한다.
   localStorage.setItem("tarot.profile.v1", "{broken"); await load();
   await wait(() => text().includes("프로필 저장 문제"), "손상 프로필 안내");
-  await click("바로 타로 보기"); await click("마음의 위로");
+  await click("상담 메뉴 보기"); await click("마음의 위로");
   await wait(() => doc().getElementById("emotion"), "손상 프로필 이후 게스트 폼");
   assert(localStorage.getItem("tarot.profile.v1") === "{broken", "손상 프로필 보존");
 

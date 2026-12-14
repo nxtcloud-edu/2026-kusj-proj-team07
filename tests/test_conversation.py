@@ -63,18 +63,25 @@ def test_extra_cards_unique_limited_and_server_meanings(monkeypatch):
     token = first["conversation_token"]
     taken = {c["card_id"] for c in first["cards"]}
     available = [c for c in cards.card_list() if c["card_id"] not in taken]
-    for i in range(2):
+    limit = first["conversation_card_limit"]
+    assert limit == 4
+    for i in range(limit):
         card = {"position": 1, "card_id": available[i]["card_id"], "orientation": "reversed"}
         response = follow(token, mode="card", card=card)
         assert response.status_code == 200
         body = response.json()
         token = body["conversation_token"]
-        assert body["remaining_cards"] == 1 - i
+        assert body["remaining_cards"] == limit - i - 1
         assert body["card"]["meaning"] == cards.card_info(card["card_id"], "reversed")["meaning"]
         assert body["reply"]["card_insight"]
         assert follow(token, mode="card", card=card).status_code == 422
-    assert len(stub.calls) == 3
-    assert follow(token).status_code == 200  # 카드 한도 이후 대화는 계속 가능
+    assert len(stub.calls) == 1 + limit
+    extra = {"position": 1, "card_id": available[limit]["card_id"], "orientation": "upright"}
+    assert follow(token, mode="card", card=extra).status_code == 422
+    assert follow(token, reference_card_id=available[limit]["card_id"]).status_code == 422
+    response = follow(token, reference_card_id=available[0]["card_id"])
+    assert response.status_code == 200
+    assert stub.calls[-1].payload["reference_card"]["card_id"] == available[0]["card_id"]
 
 
 def test_no_contact_persists_and_crisis_stops_without_ai(monkeypatch):
