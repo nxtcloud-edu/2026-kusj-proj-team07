@@ -122,6 +122,11 @@ class GeminiReadingSchema(BaseModel):
     conversation_topics: list[str] | None = None
 
 
+class GeminiLoveSchema(GeminiReadingSchema):
+    conversation_examples: list[str] = Field(min_length=1, max_length=3,
+        description="반드시 한 문장 이상. 연락할 상황이 아니면 '나에게 할 말:'로 시작하는 자기 성찰 문장을 쓴다.")
+
+
 class GeminiPlanStep(BaseModel):
     activity_id: str
     keyword: str
@@ -139,6 +144,7 @@ for _k in ("reading_love", "reading_comfort", "reading_date"):
     GEMINI_SCHEMAS[_k] = GeminiReadingSchema
 
 
+GEMINI_SCHEMAS["reading_love"] = GeminiLoveSchema
 GEMINI_SCHEMAS["reading_date"] = GeminiDateSchema
 
 
@@ -160,7 +166,7 @@ class ConversationAIResult(BaseModel):
 
 class GeminiConversationSchema(BaseModel):
     answer: str = Field(description="질문에 대한 직접 답변. 문구는 초안부터, 변화는 달라진 판단과 근거부터. 현재 사용자 진술로 확인할 수 없는 감정을 이전 리딩에서 가져오지 않는다. 그림 질문은 현재 카드에서 보이는 장면을 구체적으로 설명한다.")
-    focus: CardFocus | None = Field(default=None, description="설명하는 공개 카드의 실제 position, card_id와 해당 motifs의 symbol_id. 관련 없으면 null")
+    focus: CardFocus | None = Field(default=None, description="특정 그림을 설명하면 해당 공개 카드의 position, card_id와 설명한 motifs.symbol_id를 지정한다. 그림 설명이 없으면 null")
     suggest_card: bool = Field(default=False, description="새로운 관점이 필요하고 사용자가 원할 때만 추가 뽑기를 제안")
     action: str | None = None
     question: str | None = None

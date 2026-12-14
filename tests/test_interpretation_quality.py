@@ -94,3 +94,39 @@ def test_no_quote_particle_errors_in_stub_text(monkeypatch, kind):
     for m in re.finditer(r"([가-힣])['’](이에요|예요|을|를|은|는|이네요|네요)", text):
         final = (ord(m.group(1)) - 0xAC00) % 28 != 0
         assert m.group(2) in (("이에요", "을", "은", "이네요") if final else ("예요", "를", "는", "네요")), m.group(0)
+
+def test_legacy_basis_and_relationships_are_available_to_both_views():
+    for cid in cards.knowledge():
+        for s in cards.verified_symbols(cid):
+            if s.get("modern"):
+                assert s["modern_basis"] in (*cards.BASIS, "근거 미분류")
+    for cid in ("card:major_10_wheel_of_fortune", "card:major_03_the_empress", SEVEN[1]):
+        lens = cards.reading_lens(cid, "reversed", "love")
+        assert lens["knowledge"]["story"] and lens["knowledge"]["misread"]
+        assert lens["knowledge"]["source"] and lens["knowledge"]["waite_part"]
+        assert all(s["role_in_card"] and s["verified"] for s in lens["motifs"])
+
+
+def test_only_first_interactive_reading_uses_local_images():
+    from service.ai.gemini_core import model_contents
+    from service.ai.module import AIRequest
+    import json
+    context = dict(reading_kind="love", cards=[
+        {"card_id": cid, "position": i} for i,cid in enumerate(
+            ("card:major_10_wheel_of_fortune", "card:major_03_the_empress", SEVEN[1]), 1)],
+        pre_reading=[{"user":"고민", "assistant":{"focus":"함께 볼까요?"}}])
+    parts = model_contents(AIRequest("reading_love", "", context))
+    assert len(parts)==7 and json.loads(parts[0])["cards"] == context["cards"]
+    for i,card in enumerate(context["cards"]):
+        assert card["card_id"] in parts[2*i+1]
+        assert parts[2*i+2].inline_data.mime_type == "image/jpeg"
+    follow = dict(context=context, history=[], message="더 설명해 주세요.")
+    assert isinstance(model_contents(AIRequest("conversation", "", follow)), str)
+    assert isinstance(model_contents(AIRequest("reading_love", "", dict(context,pre_reading=[]))), str)
+
+
+def test_love_provider_requires_examples_like_reading_validator():
+    from service.ai.schemas import GEMINI_SCHEMAS
+    schema = GEMINI_SCHEMAS["reading_love"].model_json_schema()
+    assert "conversation_examples" in schema["required"]
+    assert schema["properties"]["conversation_examples"]["minItems"] == 1

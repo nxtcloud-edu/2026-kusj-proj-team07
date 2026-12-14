@@ -84,6 +84,34 @@ def model_payload(request: AIRequest) -> dict:
     return {**payload, "context": filtered} if request.purpose == "conversation" else filtered
 
 
+def model_contents(request):
+    """첫 대화형 연애 리딩에만 로컬 원본을 첨부한다. 외부 URL이나 사용자 파일은 읽지 않는다."""
+    from service.card_images import manifest, DATA_DIR
+    from google.genai import types
+
+    payload = model_payload(request)
+    text = json.dumps(payload, ensure_ascii=False)
+    if request.purpose != "reading_love" or not payload.get("pre_reading"):
+        return text
+    root = (DATA_DIR.parent / "web/img/cards").resolve()
+    parts = [text]
+    for card in payload["cards"][:3]:
+        entry = manifest()["cards"].get(card["card_id"])
+        if not entry:
+            continue
+        try:
+            path = (root / entry["file"]).resolve()
+            if path.parent != root or path.suffix.lower() != ".jpg" or path.stat().st_size > 2000000:
+                continue
+            raw = path.read_bytes()
+        except OSError:
+            continue
+        if raw.startswith(b"\xff\xd8"):
+            parts.extend([f"정방향 원본 {card['position']} · {card['card_id']}",
+                          types.Part.from_bytes(data=raw, mime_type="image/jpeg")])
+    return parts if len(parts) > 1 else text
+
+
 class GeminiClient:
     source = "gemini"
 
@@ -114,7 +142,7 @@ class GeminiClient:
         try:
             params = dict(
                 model=self.model,
-                contents=json.dumps(model_payload(request), ensure_ascii=False),
+                contents=model_contents(request),
                 config=types.GenerateContentConfig(
                     system_instruction=request.system_prompt,
                     temperature=0.7, max_output_tokens=4096,

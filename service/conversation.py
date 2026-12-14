@@ -179,8 +179,8 @@ def checked_focus(raw, state, guide, answer):
     if target["symbol_id"]:
         from service.cards import verified_symbols
         symbol = next(s for s in verified_symbols(target["card_id"]) if s["symbol_id"] == target["symbol_id"])
-        label = "".join(symbol["name"].split())
-        if not label or label not in text:
+        labels = ["".join(s.split()) for s in (symbol["name"], *symbol.get("aliases", []))]
+        if not any(label and label in text for label in labels):
             return None
     if target["position"] != guide.get("position") and (not name or name not in text):
         return None

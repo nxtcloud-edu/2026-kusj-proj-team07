@@ -73,7 +73,12 @@ assert len(TAROT_CARDS) == 78 and len(SUITS) == 4
 
 @lru_cache(maxsize=1)
 def knowledge():
-    return json.loads((DATA_DIR / "card_knowledge.json").read_text(encoding="utf-8"))
+    entries = json.loads((DATA_DIR / "card_knowledge.json").read_text(encoding="utf-8"))
+    for entry in entries.values():
+        for symbol in entry["symbols"]:
+            if symbol.get("modern") and not symbol.get("modern_basis"):
+                symbol["modern_basis"] = "근거 미분류"
+    return entries
 
 
 def verified_symbols(card_id):
@@ -85,7 +90,7 @@ def verified_symbols(card_id):
 BASIS = ("관찰", "원전", "전통", "후대", "응용")
 TOPIC_KEYS = {"crush": "썸", "contact": "썸", "new": "돌아보기", "breakup": "이별·회복", "couple": "연애",
               "free": "돌아보기", "comfort": "위로", "date": "데이트"}
-MOTIF_KEYS = ("symbol_id", "name", "observation", "waite", "role_in_card", "modern", "modern_basis",
+MOTIF_KEYS = ("symbol_id", "name", "aliases", "observation", "waite", "role_in_card", "modern", "modern_basis",
               "relationship", "applies_to", "avoid_when")
 
 
@@ -104,7 +109,7 @@ def card_story(card_id, orientation="upright", kind=None, topic_id=None):
     if not entry:
         return None
     key = topic_key(kind, topic_id)
-    view = {"core": entry.get("core"), "story": entry.get("story") or entry.get("scene"), "scene": entry.get("scene"),
+    view = {"source": entry.get("source"), "waite_part": entry.get("part"), "core": entry.get("core"), "story": entry.get("story") or entry.get("scene"), "scene": entry.get("scene"),
             "misread": entry.get("misread"), "waite": entry.get("waite"), "traditional": entry.get("traditional"),
             "traditional_reversed": entry.get("traditional_reversed"), "meaning_here": entry.get(orientation),
             "warning": entry.get("warning"), "topic_hint": (entry.get("topics") or {}).get(key) if key else None}
@@ -122,4 +127,4 @@ def reading_lens(card_id, orientation="upright", kind=None, topic_id=None):
     story = card_story(card_id, orientation, kind, topic_id)
     if not symbols or not story:
         return {}
-    return {"traditional": story.get("traditional", ""), "knowledge": story, "motifs": [motif(s) for s in symbols]}
+    return {"traditional": story.get("traditional", ""), "knowledge": story, "motifs": [dict(motif(s), verified=True) for s in symbols]}

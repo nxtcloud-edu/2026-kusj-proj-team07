@@ -88,3 +88,12 @@ def test_focus_needs_matching_text_even_when_ids_are_valid():
     assert conversation.checked_focus(focus, state, guide, "세 번 만남이 성사되지 않았군요.") is None
     assert conversation.checked_focus(focus, state, guide, "달 카드의 가재를 볼까요?") is None
     assert conversation.checked_focus(focus, state, guide, "달 카드의 달의 얼굴을 볼까요?") == focus
+
+
+def test_checked_alias_is_scoped_to_one_symbol():
+    card = {"card_id": "card:major_03_the_empress", "name_ko": "여황제"}
+    state = {"context": {"cards": [card]}}
+    guide = {"position": 1, "revealed": 1}
+    ref = dict(position=1, card_id=card["card_id"], symbol_id="grain")
+    assert conversation.checked_focus(ref, state, guide, "여황제 앞의 밀밭") == ref
+    assert not conversation.checked_focus(dict(ref, symbol_id="shield"), state, guide, "여황제 앞의 밀밭")

@@ -258,6 +258,9 @@
           "comfort",
           "free",
           "breakup"
+        ],
+        "aliases": [
+          "가재"
         ]
       },
       {
@@ -312,6 +315,10 @@
           "new",
           "free",
           "date"
+        ],
+        "aliases": [
+          "굽이진 길",
+          "구불구불한 길"
         ]
       }
     ],
@@ -1227,7 +1234,14 @@
             0.1308
           ]
         ],
-        "verified": true
+        "verified": true,
+        "role_in_card": "인물 앞에서 익어 가는 이삭과 뒤편의 물길을 함께 보면 자라는 것과 성장을 받쳐 주는 환경이 한 장면에 놓여요.",
+        "modern_basis": "응용",
+        "aliases": [
+          "밀밭",
+          "밀 이삭",
+          "밀이 자라는 들판"
+        ]
       },
       {
         "symbol_id": "shield",
@@ -1244,7 +1258,9 @@
             0.17532
           ]
         ],
-        "verified": true
+        "verified": true,
+        "role_in_card": "인물 곁의 하트 모양 방패에는 금성의 기호가 있어요. 들판의 풍요와 나란히 놓이는 애정의 표지예요. 경계라는 독법은 방패 모양에서 이끌어 낸 현대적 비유예요.",
+        "modern_basis": "응용"
       },
       {
         "symbol_id": "stars",
@@ -1261,11 +1277,15 @@
             0.13358
           ]
         ],
-        "verified": true
+        "verified": true,
+        "role_in_card": "머리 위의 열두 별과 발아래 곡식이 인물을 사이에 두고 하늘과 땅을 이어 줘요.",
+        "modern_basis": "응용"
       }
     ],
     "source": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_03_Empress.jpg",
-    "part": "2"
+    "part": "2",
+    "story": "앞쪽의 익어 가는 곡식 너머로 여황제가 앉아 있고 뒤쪽 나무 사이로 물이 흘러요. 웨이트가 묘사한 곡식과 물길을 함께 보면 풍요는 손에 쥔 한 가지 물건보다 인물 주위에 펼쳐진 환경에 가까워요. 관계에 비유할 때는 누가 얼마나 애썼는지와 그 정성이 자랄 조건이 있었는지를 나누어 볼 수 있어요.",
+    "misread": "풍요를 임신이나 연애 성사의 증거로 보지 않아요. 돌보는 역할도 특정 성별에만 속하지 않아요."
   },
   "card:major_04_the_emperor": {
     "name_ko": "황제",
@@ -1767,7 +1787,9 @@
             0.35874
           ]
         ],
-        "verified": true
+        "verified": true,
+        "role_in_card": "바퀴 양옆 형상의 서로 다른 움직임이 위에 앉은 스핑크스의 고요한 자세와 대비돼요.",
+        "modern_basis": "응용"
       },
       {
         "symbol_id": "sphinx",
@@ -1784,7 +1806,12 @@
             0.23277
           ]
         ],
-        "verified": true
+        "verified": true,
+        "role_in_card": "움직이는 바퀴에서 떨어진 자리가 아니라 그 바로 위에 앉아 있어요. 변화 한가운데에서 균형을 이룬다는 대비가 드러나요.",
+        "modern_basis": "응용",
+        "aliases": [
+          "스핑크스"
+        ]
       },
       {
         "symbol_id": "book",
@@ -1801,11 +1828,15 @@
             0.16157
           ]
         ],
-        "verified": true
+        "verified": true,
+        "role_in_card": "바퀴가 중심을 차지하는 동안 네 모서리에서는 형상들이 책을 펼치고 있어요. 중심과 가장자리의 시선을 비교할 수 있어요.",
+        "modern_basis": "응용"
       }
     ],
     "source": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_10_Wheel_of_Fortune.jpg",
-    "part": "2"
+    "part": "2",
+    "story": "가운데 바퀴의 양옆으로 형상들이 위아래로 움직이는 듯한데, 꼭대기의 스핑크스는 검을 들고 자리를 지켜요. 웨이트는 끊임없는 움직임과 균형을 한 그림 안에 두었어요. 바퀴를 멈춰야만 균형이 생기는 걸까요? 변하는 여건과 그 안에서 지키고 싶은 기준을 구별해 볼 수 있어요.",
+    "misread": "상대의 태도가 곧 바뀐다거나 같은 사건이 반복된다는 예고가 아니에요."
   },
   "card:major_11_justice": {
     "name_ko": "정의",
