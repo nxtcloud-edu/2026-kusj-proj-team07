@@ -1,7 +1,7 @@
 # 2026-kusj-proj-team07
 LOVE ARCANA: 대학생 대상 개인화 타로 연애 상담 서비스의 개발 저장소입니다.
 
-통합 실행 진입점은 `service.main:app`입니다. [팀 통합 계약과 검증 방법](docs/TEAM_INTEGRATION.md)을 참고하세요.
+통합 실행 진입점은 `service.main:app`입니다. [팀 통합 계약과 검증 방법](docs/TEAM_INTEGRATION.md)과 [AWS 연동 인계](docs/AWS_HANDOFF.md)를 참고하세요.
 
 통합 브랜치에서 다음 흐름이 로컬(Stub 모드)로 동작합니다.
 
