@@ -17,6 +17,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from service.ai.errors import AICallError
+from service.ai.stream import collect, publish
 from service.ai.module import AIRequest
 from service.ai.schemas import GEMINI_SCHEMAS
 
@@ -103,7 +104,7 @@ class GeminiClient:
             ),
         )
         try:
-            response = client.models.generate_content(
+            params = dict(
                 model=self.model,
                 contents=json.dumps(model_payload(request), ensure_ascii=False),
                 config=types.GenerateContentConfig(
@@ -113,6 +114,12 @@ class GeminiClient:
                     response_schema=GEMINI_SCHEMAS[request.purpose],
                 ),
             )
+            if publish.get() and request.purpose in ("prepare", "conversation"):
+                text = collect(client.models.generate_content_stream(**params), request.purpose, timeout_s)
+            else:
+                text = client.models.generate_content(**params).text
+        except AICallError:
+            raise
         except errors.APIError as e:
             code = getattr(e, "code", None)
             if code == 429:
@@ -124,7 +131,6 @@ class GeminiClient:
             raise AICallError("UPSTREAM", reason="NETWORK") from None
         finally:
             client.close()
-        text = getattr(response, "text", None)
         if not text:
             raise AICallError("EMPTY")
         try:

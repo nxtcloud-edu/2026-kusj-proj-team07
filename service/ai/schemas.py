@@ -142,9 +142,17 @@ for _k in ("reading_love", "reading_comfort", "reading_date"):
 GEMINI_SCHEMAS["reading_date"] = GeminiDateSchema
 
 
+class CardFocus(BaseModel):
+    position: int
+    card_id: str
+    symbol_id: str | None = None
+
+
 class ConversationAIResult(BaseModel):
     model_config = ConfigDict(extra="ignore")
     answer: Para
+    focus: dict | None = None
+    suggest_card: bool = False
     action: Line | None = None
     question: Line | None = None
     card_insight: Interp | None = None
@@ -152,6 +160,8 @@ class ConversationAIResult(BaseModel):
 
 class GeminiConversationSchema(BaseModel):
     answer: str = Field(description="질문에 대한 직접 답변. 문구 요청은 초안부터, 새 사실이 있으면 달라진 선택과 근거부터 쓴다.")
+    focus: CardFocus | None = Field(default=None, description="설명하는 공개 카드의 실제 position, card_id와 해당 motifs의 symbol_id. 관련 없으면 null")
+    suggest_card: bool = Field(default=False, description="새로운 관점이 필요하고 사용자가 원할 때만 추가 뽑기를 제안")
     action: str | None = None
     question: str | None = None
     card_insight: str | None = None

@@ -145,19 +145,34 @@ def validate_guide(focus, state, mode):
     from service.cards import verified_symbols
     if not isinstance(focus, dict):
         raise ServiceError("INVALID_REQUEST", "해설 위치를 확인해 주세요.")
-    check_keys(focus, {"position", "symbol_id", "card_id"}, "guide")
+    check_keys(focus, {"position", "symbol_id", "card_id", "revealed"}, "guide")
     pos = focus.get("position")
     spread = state["context"]["cards"]
     if mode == "card" or type(pos) is not int or not 1 <= pos <= len(spread):
         raise ServiceError("INVALID_REQUEST", "해설 위치를 확인해 주세요.")
+    revealed = focus.get("revealed", pos)
+    if type(revealed) is not int or not pos <= revealed <= len(spread):
+        raise ServiceError("INVALID_REQUEST", "공개된 카드 수를 확인해 주세요.")
     active = spread[pos - 1]
     if "card_id" in focus and focus["card_id"] != active["card_id"]:
         raise ServiceError("INVALID_REQUEST", "선택한 자리와 카드가 일치하지 않아요.")
     symbol = focus.get("symbol_id")
     if symbol is not None and not any(symbol == s["symbol_id"] for s in verified_symbols(active["card_id"])):
         raise ServiceError("INVALID_REQUEST", "확인되지 않은 그림 단서예요.")
-    return {"position": pos, "card_id": active["card_id"], "symbol_id": symbol,
+    return {"position": pos, "revealed": revealed, "card_id": active["card_id"], "symbol_id": symbol,
              "next_position": pos + 1 if pos < len(spread) else None}
+
+
+def checked_focus(raw, state, guide):
+    if not guide or not isinstance(raw, dict) or not raw.get("card_id") or "revealed" in raw:
+        return None
+    try:
+        target = validate_guide(raw, state, "question")
+    except ServiceError:
+        return None
+    if target["position"] > guide["revealed"]:
+        return None
+    return {k: target[k] for k in ("position", "card_id", "symbol_id")}
 
 
 def safety_response():
@@ -224,7 +239,11 @@ def handle(raw):
         if not added and not (guide and guide["next_position"] and boundary != "no_contact"):
             reply["card_insight"] = None
         reply = ConversationAIResult.model_validate(reply).model_dump()
-        state["history"].append({**({"guide": guide} if guide else {}), "mode": mode, "user": message, "assistant": reply, "source": source,
+        target = checked_focus(reply.pop("focus", None), state, guide) if source == "gemini" else None
+        suggest = reply.pop("suggest_card", False) and source == "gemini" and not added and (
+            state["context"]["reading_kind"] == "love" and len(state["additional_cards"]) < MAX_CARDS
+            and len(state["history"]) + 1 < MAX_TURNS)
+        state["history"].append({**({"focus": target} if target else {}), **({"guide": guide} if guide else {}), "mode": mode, "user": message, "assistant": reply, "source": source,
                                  "card_id": added["card_id"] if added else None})
         state["contact_boundary"] = boundary
         if added:
@@ -241,6 +260,7 @@ def handle(raw):
                      "fallback_used": source == "fallback", "error": error, "card": added,
                      "conversation_token": _seal(state) if left else None, "remaining_turns": left,
                      "remaining_cards": MAX_CARDS - len(state["additional_cards"]),
+                     **({"focus": target} if target else {}), **({"suggest_card": True} if suggest else {}),
                      **({"next_card_note": bridge} if bridge else {})}
     except ServiceError as exc:
         result["error"] = error_payload(exc.code, exc.message, exc.details)

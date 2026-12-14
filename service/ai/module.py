@@ -14,6 +14,7 @@ from pydantic import BaseModel, ValidationError
 
 from service.ai.errors import AICallError
 from service.ai.schemas import RESULT_MODELS
+from service.ai.stream import publish
 from service.config import Settings
 
 
@@ -85,7 +86,7 @@ class AIModule:
                 return result
             except AICallError as e:
                 error = e
-            if request.purpose=="reading_date" or record.attempts >= cfg.max_attempts or not error.retryable:
+            if publish.get() or request.purpose=="reading_date" or record.attempts >= cfg.max_attempts or not error.retryable:
                 raise error
             backoff = cfg.backoff_s
             if deadline - self.clock() < backoff + cfg.min_attempt_s:

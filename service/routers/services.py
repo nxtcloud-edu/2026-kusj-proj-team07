@@ -1,8 +1,11 @@
 """개인화 서비스 엔드포인트. 요청은 프로필 스냅샷을 포함하며 서버는 아무것도 저장하지 않는다."""
+import asyncio
+import json
 from typing import Any
 
-from fastapi import APIRouter, Body
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Body, Header
+from fastapi.responses import JSONResponse, StreamingResponse
+from service.ai.stream import publish
 
 from service import cards
 from service.ai import factory
@@ -79,16 +82,51 @@ def get_spreads():
     return reading.spreads()
 
 
+def _dialogue(handler, payload, accept):
+    if "application/x-ndjson" not in accept or factory.resolve_mode()[0] != "gemini":
+        return _respond(handler(payload))
+
+    async def events():
+        queue = asyncio.Queue()
+        loop = asyncio.get_running_loop()
+
+        def send(event):
+            loop.call_soon_threadsafe(queue.put_nowait, event)
+
+        def run():
+            scope = publish.set(lambda delta: send({"event": "text", "delta": delta}))
+            try:
+                status, body = handler(payload)
+                send({"event": "final", "status": status, "body": body})
+            except Exception:
+                send({"event": "error"})
+            finally:
+                publish.reset(scope)
+
+        task = asyncio.create_task(asyncio.to_thread(run))
+        try:
+            while True:
+                event = await queue.get()
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+                if event["event"] != "text":
+                    break
+        finally:
+            task.cancel()
+
+    return StreamingResponse(events(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
 @router.post("/api/reading/prepare")
-def prepare_reading(payload: Any = Body(...)):
+def prepare_reading(payload: Any = Body(...), accept: str = Header("")):
     from service import pre_reading
-    return _respond(pre_reading.handle(payload))
+    return _dialogue(pre_reading.handle, payload, accept)
 
 
 @router.post("/api/reading/continue")
-def continue_reading(payload: Any = Body(...)):
+def continue_reading(payload: Any = Body(...), accept: str = Header("")):
     from service import conversation
-    return _respond(conversation.handle(payload))
+    return _dialogue(conversation.handle, payload, accept)
 
 
 @router.post("/api/reading/{kind}")
