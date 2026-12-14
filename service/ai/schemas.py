@@ -80,6 +80,18 @@ class SituationChange(BaseModel):
     effect: Line
 
 
+class ConsultationDecision(BaseModel):
+    option: Line
+    evidence: Line
+    condition: Line | None = None
+
+
+class GeminiConsultationDecision(BaseModel):
+    option: str
+    evidence: str
+    condition: str | None = None
+
+
 class GeminiMessageDraft(BaseModel):
     audience: Literal["recipient", "self"]
     text: str
@@ -151,6 +163,7 @@ class LoveReadingAIResult(ReadingAIResult):
     draft: MessageDraft | None = None
     change: SituationChange | None = None
     focus_position: int | None = Field(default=None, strict=True)
+    decision: ConsultationDecision | None = None
 
 
 class GeminiLoveSchema(BaseModel):
@@ -163,6 +176,11 @@ class GeminiLoveSchema(BaseModel):
     draft: GeminiMessageDraft | None = None
     change: GeminiSituationChange | None = None
     focus_position: int | None = None
+    decision: GeminiConsultationDecision | None = None
+
+
+class GeminiLoveDraftSchema(GeminiLoveSchema):
+    draft: GeminiMessageDraft
 
 
 class GeminiPlanStep(BaseModel):
@@ -198,6 +216,7 @@ class ConversationAIResult(BaseModel):
     answer: Para
     draft: MessageDraft | None = None
     change: SituationChange | None = None
+    decision: ConsultationDecision | None = None
     focus: dict | None = None
     suggest_card: bool = False
     action: Line | None = None
@@ -209,11 +228,16 @@ class GeminiConversationSchema(BaseModel):
     answer: str = Field(description="질문에 대한 직접 답변. 문구는 초안부터, 변화는 달라진 판단과 근거부터. 현재 사용자 진술로 확인할 수 없는 감정을 이전 리딩에서 가져오지 않는다. 그림 질문은 현재 카드에서 보이는 장면을 구체적으로 설명한다.")
     draft: GeminiMessageDraft | None = None
     change: GeminiSituationChange | None = None
+    decision: GeminiConsultationDecision | None = None
     focus: CardFocus | None = Field(default=None, description="특정 그림을 설명하면 해당 공개 카드의 position, card_id와 설명한 motifs.symbol_id를 지정한다. 그림 설명이 없으면 null")
     suggest_card: bool = Field(default=False, description="새로운 관점이 필요하고 사용자가 원할 때만 추가 뽑기를 제안")
     action: str | None = None
     question: str | None = None
     card_insight: str | None = None
+
+
+class GeminiConversationDraftSchema(GeminiConversationSchema):
+    draft: GeminiMessageDraft
 
 
 RESULT_MODELS["conversation"] = ConversationAIResult

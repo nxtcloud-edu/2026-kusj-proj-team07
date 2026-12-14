@@ -29,6 +29,14 @@ Rider–Waite–Smith 타로(1909, 그림 Pamela Colman Smith) 78장 스캔을 W
 - `gemini`는 `DISABLE_EXTERNAL_AI=1`이거나 `GEMINI_API_KEY`가 없으면 자동으로 `blocked`가 됩니다.
 - 리딩 한 번에 공통 AI 모듈을 한 번 실행하며(실패 시 아래 정책으로 재시도), 응답은 구조화 스키마로 받고 서버가 카드 ID·위치·데이트 후보를 검증합니다. 검증에 실패하면 기본 리딩으로 대신합니다.
 - 재시도는 공통 AI 모듈 한 곳에서만 합니다(최대 2회 시도, 백오프 포함 총 30초, 429는 재시도 안 함). 설치된 google-genai 3.8.0은 `HttpOptions.timeout`이 밀리초 단위이고, 코어는 `HttpRetryOptions(attempts=1)`로 SDK 재시도를 끕니다.
+## 팀원 실제 Gemini 시연
+
+GitHub의 `integration/love-arcana` 브랜치를 받은 뒤 아래 설치 명령으로 의존성을 설치한다. 프로젝트 폴더에서 `.env.example`을 `.env`로 복사하고 본인 프로젝트 키를 `GEMINI_API_KEY`에 설정한다. 실제 모드는 `AI_MODE=gemini`, `DISABLE_EXTERNAL_AI=0`이다. 같은 터미널에서 아래 체험 모드를 설정한 적이 있으면 `AI_MODE`와 `DISABLE_EXTERNAL_AI` 환경변수를 지우거나 새 터미널로 실행한다. 키가 들어 있는 `.env`는 커밋하지 않는다.
+
+`python -m uvicorn service.main:app --host 127.0.0.1 --port 8000` 실행 후 [사랑과 관계](http://127.0.0.1:8000/?reading=love)로 진입한다. 헤더의 AI 표시는 실행 설정이다. **개별 결과 출처가 Gemini일 때만** 해당 답변을 실제 AI 품질 평가에 넣는다. 날짜·장소 지도 연동에만 별도 카카오 설정이 필요하다.
+
+팀원끼리 [실제 상담 평가 사례와 결과](docs/CONSULTATION_COMPARISON.md)를 사용한다. 같은 카드와 입력을 고정해 첫 답변, 후속 정정, 실제로 쓸 문구를 비교한다. [1,200건 회귀 검사](docs/RELATIONSHIP_QA.md)는 무호출 동작 검증으로 함께 참고할 수 있다.
+
 ## 실행 (Windows PowerShell)
 
 ```powershell

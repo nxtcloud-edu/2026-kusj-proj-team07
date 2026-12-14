@@ -7,10 +7,15 @@ import { cardList } from "/js/data.js";
 export function turnDetails(turn, answer) {
   const draft = turn.draft;
   const change = turn.change;
+  const decision = turn.decision;
   return [
     draft ? h("div", { class: "turn-draft" },
       h("strong", {}, draft.audience === "self" ? "나에게 남길 말" : "바로 쓸 수 있는 문구"),
       h("p", {}, draft.text)) : null,
+    decision ? h("div", { class: "turn-draft turn-decision" },
+      h("strong", {}, "지금 선택할 수 있는 일"),
+      h("p", {}, decision.option),
+      decision.condition ? h("p", { class: "hint" }, decision.condition) : null) : null,
     h("p", {}, answer),
     change ? h("div", { class: "turn-change" },
       h("strong", {}, "새 이야기를 반영하면"),
@@ -24,7 +29,7 @@ export function conversationPanel(body, { isActive, shuffle, reader, prior, open
   const cardLimit = body.conversation_card_limit ?? 2;
   const love = body.kind === "love";
   let token = body.conversation_token, turns = 8, cardsLeft = cardLimit;
-  let busy = false, selected = null, deck = null, referenceCard = null;
+  let busy = false, selected = null, deck = null, referenceCard = null, pendingRequest = null;
   const used = new Set(body.cards.map(c => c.card_id));
   const log = h("div", { class: "stack", "aria-live": "polite", "aria-label": "이어가는 대화" });
   const room = !!reader && love;
@@ -119,7 +124,7 @@ export function conversationPanel(body, { isActive, shuffle, reader, prior, open
   }
   const form = h("form", { class: "form", novalidate: "novalidate" }, controls);
   const inside = h("div", { class: "stack conversation-inside", hidden: !threaded },
-    notice("info", "처음 고민과 카드, 이전 답변을 함께 참고해요. AI 모드에서는 이 대화도 Gemini로 전송돼요. 대화는 저장하지 않으며 새로고침·화면 이동 시 사라져요. 2시간 또는 추가 대화 8회까지 이어갈 수 있어요."),
+    notice("info", "처음 고민과 카드, 이전 답변을 함께 참고해요. AI 모드에서는 이 대화도 Gemini로 전송돼요. 대화 기록을 영구 저장하지 않아요. 전송이 끊기면 같은 답을 복구할 수 있도록 같은 요청으로 최대 2분 동안 답변을 다시 받을 수 있어요. 화면을 떠나면 진행 중인 대화가 사라지며, 2시간 또는 추가 대화 8회까지 이어갈 수 있어요."),
     h("p", { class: "hint" }, "추가 카드는 다른 질문을 살펴볼 때만 선택하세요. 같은 질문에 원하는 답이 나올 때까지 뽑을 필요는 없어요."),
     log, cardShelf, count, errors, form);
   const opener = h("button", { class: "btn primary conversation-open", hidden: threaded, type: "button", onclick: () => {
@@ -218,6 +223,13 @@ export function conversationPanel(body, { isActive, shuffle, reader, prior, open
     if (guide && chosenMode !== "card") payload.guide = guide;
     if (boundary.value) payload.contact_boundary = boundary.value;
     if (chosenMode === "card") payload.card = { position: 1, card_id: selected.card_id, orientation: selected.orientation };
+    const signature = JSON.stringify(payload);
+    if (pendingRequest?.signature !== signature) {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      const id = Array.from(bytes, n => n.toString(16).padStart(2, "0")).join("");
+      pendingRequest = { signature, id };
+    }
+    payload.request_id = pendingRequest.id;
     const options=controls.querySelector(".conversation-options");
     if (options && chosenMode!=="card") options.open=false;
     const visit = reader?.revision();
@@ -249,6 +261,7 @@ export function conversationPanel(body, { isActive, shuffle, reader, prior, open
       errors.replaceChildren(notice("error", response.body?.error?.message || "응답을 받지 못했어요. 입력과 카드는 유지했어요. 다시 시도할 수 있어요."));
       return;
     }
+    pendingRequest = null;
     record(response.body,guide,visit);
   });
   function record(next,guide,visit) {

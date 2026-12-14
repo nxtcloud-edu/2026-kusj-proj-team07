@@ -1,4 +1,6 @@
-"""서명한 맥락을 브라우저 메모리로 왕복한다. DB·파일·서버 대화 저장 없음.
+"""서명한 맥락을 브라우저 메모리로 왕복한다. DB나 파일에 대화를 저장하지 않는다.
+
+연결 오류가 나면 완료된 답변을 서버 메모리에서 최대 2분 동안 다시 받을 수 있다.
 
 토큰은 암호화가 아닌 변조 검증용이다. URL/로그/영구 저장에 넣지 않는다.
 프로세스 재시작 시 만료된다(로컬 단일 worker MVP).
@@ -9,10 +11,18 @@ import hmac
 import json
 import secrets
 import time
+import re
 from threading import Lock
 
 _used = {}
 _lock = Lock()
+
+# A short-lived receipt lets a reconnect recover a completed turn. It is
+# scoped to the exact signed token and request contents, never written to disk.
+_receipts = {}
+_receipt_lock = Lock()
+_RECEIPT_TTL = 120
+_MAX_RECEIPTS = 128
 
 
 def _consume(token, created):
@@ -204,7 +214,7 @@ def safety_response():
                  "conversation_token": None, "remaining_turns": 0}
 
 
-def handle(raw):
+def _handle(raw):
     from service import reading
     result = {"success": False, "error": None}
     try:
@@ -301,3 +311,47 @@ def handle(raw):
     except ServiceError as exc:
         result["error"] = error_payload(exc.code, exc.message, exc.details)
         return exc.status, result
+
+
+def handle(raw):
+    if not isinstance(raw, dict) or "request_id" not in raw:
+        return _handle(raw)
+
+    def invalid(message, status=422):
+        return status, {"success": False, "error": error_payload("INVALID_REQUEST", message)}
+
+    request_id = raw["request_id"]
+    token = raw.get("conversation_token")
+    if (not isinstance(request_id, str) or not re.fullmatch(r"[0-9a-f]{32}", request_id)
+            or not isinstance(token, str) or len(token) > MAX_TOKEN):
+        return invalid("다시 요청할 대화 정보가 올바르지 않아요.")
+    payload = {k: v for k, v in raw.items() if k != "request_id"}
+    fingerprint = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    ).digest()
+    key = (hashlib.sha256(token.encode("utf-8")).digest(), request_id)
+    with _receipt_lock:
+        now = time.monotonic()
+        for expired in [k for k, (_, expiry, _) in _receipts.items() if expiry is not None and expiry <= now]:
+            del _receipts[expired]
+        cached = _receipts.get(key)
+        if cached:
+            prior_fingerprint, _, response = cached
+            if prior_fingerprint != fingerprint:
+                return invalid("다시 받으려면 처음 보낸 질문과 카드가 같아야 해요.")
+            if response is None:
+                return invalid("답변을 아직 준비하고 있어요. 잠시 후 같은 질문으로 다시 시도해 주세요.", 409)
+            return response
+        if len(_receipts) >= _MAX_RECEIPTS:
+            return invalid("이어보기를 처리할 수 있는 요청이 많아요. 잠시 뒤 다시 시도해 주세요.", 503)
+        _receipts[key] = (fingerprint, None, None)
+    response = None
+    try:
+        response = _handle(payload)
+        return response
+    finally:
+        with _receipt_lock:
+            if response and response[0] == 200:
+                _receipts[key] = (fingerprint, time.monotonic() + _RECEIPT_TTL, response)
+            else:
+                _receipts.pop(key, None)

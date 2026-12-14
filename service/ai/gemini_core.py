@@ -112,6 +112,19 @@ def model_contents(request):
     return parts if len(parts) > 1 else text
 
 
+def provider_response_schema(request):
+    from service.ai.schemas import GeminiConversationDraftSchema, GeminiLoveDraftSchema
+    from service.consultation_quality import reading_requests_draft, requests_draft
+
+    if request.purpose == "reading_love" and reading_requests_draft(request.payload):
+        return GeminiLoveDraftSchema
+    if (request.purpose == "conversation"
+            and request.payload.get("context", {}).get("reading_kind") == "love"
+            and requests_draft(request.payload.get("message", ""))):
+        return GeminiConversationDraftSchema
+    return GEMINI_SCHEMAS[request.purpose]
+
+
 class GeminiClient:
     source = "gemini"
 
@@ -147,7 +160,7 @@ class GeminiClient:
                     system_instruction=request.system_prompt,
                     temperature=0.7, max_output_tokens=4096,
                     response_mime_type="application/json",
-                    response_schema=GEMINI_SCHEMAS[request.purpose],
+                    response_schema=provider_response_schema(request),
                 ),
             )
             if publish.get() and request.purpose in ("prepare", "conversation"):

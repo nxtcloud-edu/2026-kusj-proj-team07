@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import re
 from functools import lru_cache
 from typing import Any
 
@@ -106,9 +107,28 @@ def parse_cards(raw: Any, spread: dict) -> list[dict[str, Any]]:
                     "position_name": p["name_ko"], "position_role": p["role"]})
     return sorted(out, key=lambda c: c["position"])
 
+_STOP_REQUEST = re.compile(
+    r"(?:연락(?:을|은)?(?:하지말(?:아달라(?:고)?|라고|래|아달래|라는)|그만하라고|받지않겠다고)"
+    r"|메시지(?:를|는)?보내지말(?:라고|아달라고|라는))"
+)
+_STOP_NEGATION = re.compile(
+    r"^(?:는)?(?:(?:한|말한|부탁받은)적(?:이|은|도)?없|말한건아니|뜻(?:은|이)?아니|요청(?:은|이)?없)"
+)
+_THIRD_PARTY_REPORT = re.compile(r"^친구(?:의)?(?:얘기|이야기|사례)(?:에서는|로는|에선)")
+
+
 def explicit_stop(text: str) -> bool:
-    compact = "".join(text.split())
-    return any(w in compact for w in ("연락하지말아달라", "연락하지말라고했", "연락하지말래", "연락그만하라고", "연락하지말아달래"))
+    # Match what was asked in each clause. A denied or third-party stop request
+    # is not evidence that the user's partner set that boundary.
+    for sentence in re.split(r"[.!?。！？\n]+", text or ""):
+        compact = "".join(sentence.split())
+        if _THIRD_PARTY_REPORT.search(compact) and "제상대" not in compact:
+            continue
+        for match in _STOP_REQUEST.finditer(compact):
+            tail = compact[match.end():match.end() + 22]
+            if not _STOP_NEGATION.search(tail):
+                return True
+    return False
 
 
 def is_crisis(sit: dict) -> bool:
@@ -199,13 +219,13 @@ def run_ai(kind: str, payload: dict, cards: list[dict], candidates: dict | None)
         if kind == "love" and module.source == "gemini":
             if validated.get("focus_position") not in {card["position"] for card in cards}:
                 validated["focus_position"] = None
-            from service.consultation_quality import requests_draft, validate_turn
+            from service.consultation_quality import reading_requests_draft, reading_user_turn, validate_turn
 
-            sit = payload["situation"]
-            prior = payload.get("pre_reading")
-            latest = prior[-1]["user"] if prior else (sit.get("question") or sit.get("worry", ""))
-            wants_draft = sit.get("help_goal") == "message" or requests_draft(latest)
+            latest = reading_user_turn(payload)
+            wants_draft = reading_requests_draft(payload)
             validate_turn(validated, latest, draft_required=wants_draft)
+            if wants_draft:
+                validated["focus_position"] = None
         return validated, module.source, None
     except AICallError as e:
         basic = validate_ai(kind, ReadingAIResult.model_validate(compose_reading(kind, payload, "basic")), cards, candidates)

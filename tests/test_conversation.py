@@ -143,3 +143,29 @@ def test_guided_boundary_overrides_card(monkeypatch):
     reply = follow(first["conversation_token"], guide={"position": 1}, contact_boundary="no_contact").json()
     assert reply["ai_source"] == "rules" and "next_card_note" not in reply
     assert len(stub.calls) == 1
+
+
+def test_retry_after_network_loss_replays_same_reply_without_second_ai_call(monkeypatch):
+    stub, first = initial(monkeypatch)
+    token = first["conversation_token"]
+    request_id = "abcd" * 8
+    first_reply = follow(token, request_id=request_id)
+    retry = follow(token, request_id=request_id)
+    assert first_reply.status_code == retry.status_code == 200
+    assert first_reply.json() == retry.json()
+    assert len(stub.calls) == 2
+    assert follow(token, request_id=request_id, message="다른 질문입니다.").status_code == 422
+    assert len(stub.calls) == 2
+
+
+def test_expired_retry_receipt_does_not_repeat_ai_call(monkeypatch):
+    stub, first = initial(monkeypatch)
+    token = first["conversation_token"]
+    request_id = "ef01" * 8
+    clock = [42.0]
+    monkeypatch.setattr(conversation, "_receipts", {})
+    monkeypatch.setattr(conversation.time, "monotonic", lambda: clock[0])
+    assert follow(token, request_id=request_id).status_code == 200
+    clock[0] += conversation._RECEIPT_TTL + 1
+    assert follow(token, request_id=request_id).status_code == 422
+    assert len(stub.calls) == 2
