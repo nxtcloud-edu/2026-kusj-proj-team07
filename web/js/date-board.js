@@ -107,18 +107,48 @@ async function drawMap(host,places,paths,select) {
   }
 }
 
-export function dateBoard(d,cards) {
+export function dateBoard(d,cards,reading={},inspect) {
   const wrap=h("section",{class:"trip-board"});
   const routes=[d.course,...d.replacements];
-  function show(route) {
+  const links=cards.flatMap(card=>{
+    const pick=d.picks?.find(p=>p.position===card.position);
+    const detail=reading.cards?.find(r=>r.position===card.position && r.card_id===card.card_id);
+    return pick?[{card,pick,detail}]:[];
+  });
+  function show(route,initial=1,position=null) {
     const o=d.outing, paths=route.walking_paths;
     const places=[d.anchor,...route.steps.map(s=>s.place)];
     const host=h("div",{class:"trip-map"},"지도를 준비하고 있어요…");
     const info=h("div",{class:"trip-focus","aria-live":"polite"});
     const list=h("div",{class:"trip-list"});
-    let mark,current=1;
-    function select(i,scroll=false) {
+    const rail=h("div",{class:"trip-arc","aria-label":"카드별 일정 살펴보기"});
+    const insight=h("div",{class:"trip-insight","aria-live":"polite"});
+    let mark,current=initial,active=position;
+    for(const {card,pick} of links) {
+      const index=route.steps.findIndex(s=>s.id===pick.activity.id);
+      if(index<0) continue;
+      const tile=btn("",()=>select(index+1,false,card.position),"trip-tile");
+      tile.dataset.position=card.position;
+      tile.append(h("img",{src:card.image_url,alt:"",class:card.orientation==="reversed"?"trip-reversed":""}),
+        h("span",{},h("small",{},card.position_name," · ",card.orientation_ko),
+          h("strong",{},card.name_ko),h("span",{},card.theme_label),
+          h("b",{},"→ ",index+1,". ",route.steps[index].place.name)));
+      rail.append(tile);
+    }
+    function select(i,scroll=false,requested=null) {
       current=i;
+      const linked=links.filter(l=>i && l.pick.activity.id===route.steps[i-1].id);
+      const chosen=linked.find(l=>l.card.position===requested) || linked[0];
+      if(chosen) {
+        const {card,pick,detail}=chosen;
+        active=card.position;
+        for(const tile of rail.children) tile.setAttribute("aria-pressed",String(+tile.dataset.position===active));
+        insight.replaceChildren(h("strong",{},card.position_name," · ",card.name_ko," ",card.orientation_ko),
+          h("p",{},detail?.interpretation || card.meaning),
+          h("p",{class:"trip-reason"},"이 활동을 제안한 이유 · ",pick.reason));
+        if(inspect) insight.append(btn(detail?.symbol_id?"그림에서 보기 · "+detail.symbol:"카드 그림과 의미 보기",
+          ()=>inspect(card,detail||{},detail?.symbol_id),"trip-art"));
+      }
       const p=places[i];
       info.replaceChildren(h("strong",{},i?i+" · "+p.name:"출발 · "+p.name),h("p",{},p.address," ",p.phone),external("장소 상세",p.url));
       [...list.children].forEach((row,n)=>row.classList.toggle("active",n+1===i));
@@ -133,7 +163,7 @@ export function dateBoard(d,cards) {
       clock+=move;
       const arrival=clock;
       clock+=s.duration_min;
-      const pick=d.picks?.find(x=>x.activity.id===s.id);
+      const related=links.filter(l=>l.pick.activity.id===s.id);
       const other=routes.find(r=>r!==route&&r.steps.every((step,j)=>(step.place.id!==route.steps[j].place.id)===(i===j)));
       const title=btn("",()=>select(i+1),"trip-title");
       title.append(h("small",{},stamp(arrival)+" – "+stamp(clock)+" · "+s.duration_min+"분"),
@@ -141,22 +171,25 @@ export function dateBoard(d,cards) {
       const row=h("article",{class:"trip-stop"},
         h("div",{class:"trip-move"},(i?"이전 장소":"출발점")+" → "+route.distance_m[i]+"m · 약 "+move+"분  ",external("길찾기",route.walk_links[i])),
         title,h("div",{class:"trip-meta"},p.category," · 2인 예상 ",won(s.cost_per_person_krw*2)),
-        h("p",{},p.address),pick?h("p",{class:"trip-reason"},pick.card_name_ko," · ",pick.reason):null,
-        h("p",{},s.mission||s.description),h("div",{class:"trip-links"},external("카카오맵 상세",p.url),
-          other?btn(other===routes[0]?"기존 코스 복원":"장소 교체 · "+other.steps[i].place.name,()=>show(other)):null));
+        h("p",{},p.address),related.map(({card,pick})=>h("p",{class:"trip-reason"},h("strong",{},card.name_ko)," · ",pick.reason)),
+        h("p",{},s.mission?h("strong",{},"함께 해보기 · "):null,s.mission||s.description),h("div",{class:"trip-links"},external("카카오맵 상세",p.url),
+          other?btn(other===routes[0]?"기존 코스 복원":"장소 교체 · "+other.steps[i].place.name,()=>show(other,i+1,current===i+1?active:null)):null));
       row.onclick=e=>{if(!e.target.closest("button,a")) select(i+1);};
       list.append(row);
     });
     const stats=(text,value)=>h("div",{},h("small",{},text),h("strong",{},value));
     wrap.replaceChildren(h("h2",{},d.theme||"오늘의 데이트"),
       h("p",{},[o.day,d.stage,d.goal,d.anchor.name+" 출발",o.start?o.start+" – "+time(clock):null].filter(Boolean).join(" · ")),
-      h("div",{class:"trip-cards"},cards.map(c=>h("span",{},h("img",{src:c.image_url,alt:""}),c.name_ko))),
+      rail.childElementCount?h("section",{class:"trip-story"},
+        h("h3",{},"세 장의 카드로 그린 하루"),
+        h("p",{class:"trip-meta"},o.order?.length?"직접 고른 방문 순서에 맞춰 카드마다 함께 해 볼 일을 제안해요.":"예산과 시간에 맞는 활동 중 카드의 주제와 두 분의 취향을 함께 고려했어요."),
+        reading.connection?h("p",{},reading.connection):null,rail,insight):null,
       h("div",{class:"trip-stats"},stats("두 사람 예상",won(route.total_pair_krw)),stats("일정 · 이동 포함",route.total_duration_min+"분"),
         stats(paths.length?"도보 경로":"직선거리 합계",route.distance_m.reduce((a,b)=>a+b,0)+"m · "+route.travel_min_total+"분"),stats("여유",d.time_min-route.total_duration_min+"분")),
       h("p",{class:"trip-meta"},"장소 출처 · 카카오맵 | ",paths.length?"카카오 도보 경로 기준":"직선거리와 분당 55m 기준 추정 · 실제 경로와 다를 수 있어요."),
       h("div",{class:"trip-split"},h("div",{class:"trip-map-side"},host,info),list),
       h("p",{class:"trip-meta"},"비용은 활동별 추정치입니다. 영업일, 메뉴와 가격, 전시 일정은 방문 전에 확인하세요. 교통비는 제외했어요."));
-    select(1);
+    select(initial,false,position);
     const open=()=>drawMap(host,places,paths,select).then(fn=>{
       mark=fn;
       if(host.isConnected) mark?.(current);

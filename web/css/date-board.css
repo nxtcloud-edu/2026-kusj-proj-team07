@@ -5,7 +5,7 @@
 .trip-main .field {margin:0}
 .trip-main summary,.trip-board summary {cursor:pointer;color:var(--c-accent)}
 .trip-main small,.trip-meta,.trip-stop p,.trip-focus p {font-size:14px;color:var(--c-text-muted)}
-.trip-chips,.trip-links,.trip-cards,.trip-cards span {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.trip-chips,.trip-links {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .trip-chips {margin:10px 0}
 .trip-action,.trip-title,.trip-marker {font:inherit;cursor:pointer;color:var(--c-accent);background:none;border:0;padding:0}
 .trip-chips .trip-action {padding:7px 14px;border-radius:22px;border:1px solid var(--c-line)}
@@ -15,8 +15,26 @@
 .trip-board {margin-bottom:30px}
 .trip-stats {grid-template-columns:repeat(4,1fr);border-block:1px solid var(--c-line);padding:16px 0;margin:18px 0}
 .trip-stats strong,.trip-title strong {display:block;font-size:19px;color:var(--c-text)}
-.trip-cards img {width:32px;border-radius:5px}
-.trip-cards span {margin-right:10px;font-size:14px}
+.sheet .trip-board {
+  --c-text:var(--c-paper-ink); --c-text-muted:var(--c-paper-muted);
+  --c-accent:#624075; --c-accent-soft:#eee7f3; --c-line:#d8cfdf; --c-surface-2:#eeeae3;
+  color:var(--c-text);
+}
+.trip-arc {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+.trip-tile {
+  display:flex;align-items:center;gap:14px;padding:14px;text-align:left;
+  font:inherit;font-size:14px;line-height:1.5;color:var(--c-text-muted);cursor:pointer;
+  background:transparent;border:1px solid var(--c-line);border-radius:12px;overflow-wrap:anywhere;
+}
+.trip-tile:hover,.trip-tile[aria-pressed=true] {border-color:var(--c-accent);background:var(--c-accent-soft)}
+.trip-tile img {width:68px;border-radius:6px;box-shadow:0 3px 8px #31253824}
+.trip-reversed {transform:rotate(180deg)}
+.trip-tile strong {display:block;font-size:19px;color:var(--c-text)}
+.trip-tile b {display:block;margin-top:6px;color:var(--c-accent)}
+.trip-insight {margin:16px 0;padding:6px 18px;border-left:3px solid var(--c-accent)}
+.trip-insight p {margin:6px 0}
+.trip-art {font:inherit;color:var(--c-accent);font-size:14px;text-decoration:underline;text-underline-offset:4px;background:none;border:0;padding:4px 0;cursor:pointer}
+.trip-insight .trip-reason {color:var(--c-accent)}
 .trip-split {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px;align-items:start}
 .trip-map-side {position:sticky;top:78px}
 .trip-map {height:clamp(300px,49vh,540px);border-radius:16px;overflow:hidden;background:var(--c-surface-2)}

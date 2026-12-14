@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from typing import Any
-from math import ceil
+from service.planning import card_slots
 
 from service import reading_texts as T
 from service.content import _clip, content
@@ -397,14 +397,10 @@ def pick_date(payload: dict) -> dict[str, Any]:
         course = cand["courses"][0]
     pool = course["steps"] if course else []
     picks = []
-    for index, c in enumerate(cards):
-        # 2개 활동에는 0,1,1로 관점을 연결한다. 이미 끝난 활동을 일정 뒤에 추가하지 않는다.
-        step_index = ceil(index * (len(pool) - 1) / max(1, len(cards) - 1)) if pool else 0
-        match = pool[step_index] if pool else None
-        if not match:
-            continue
+    for c, step_index in zip(cards, card_slots(len(cards), len(pool))):
+        match = pool[step_index]
         picks.append({"position": c["position"], "activity_id": match["id"],
-                      "reason": _clip(f"{c['position_name']} · {card_name(c)}: {card_symbol(c)}에서 떠올린 {_theme_label(c['theme'])}을 {match['name_ko']}에 연결해 보세요. {match.get('mission', '')}", 200)})
+                      "reason": _clip(f"‘{c['meaning']}’에 비춰 볼까요? 활동을 마치고 잠깐 쉬면서 {T.TOPIC.get(c['theme'], '오늘 기분이 어떤지')} 이야기해 보세요.", 200)})
     topics = [f"{T.TOPIC[t]} 이야기해 보기" for t in dict.fromkeys(card_themes) if t in T.TOPIC][:3]
     prefs = payload.get("preferences",{})
     theme = T.DATE_THEME.get(cards[0]["theme"], "함께하는 하루")

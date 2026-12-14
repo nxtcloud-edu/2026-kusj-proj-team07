@@ -100,6 +100,12 @@ def details(step, req):
                 min_cost_krw=step["cost_per_person_krw"], max_cost_krw=r.upper, indoor=r.indoor, mission=r.mission)
 
 
+def card_slots(count, steps):
+    """세 자리(분위기·경험·마무리)를 방문 순서에 맞춰 배치한다."""
+    from math import ceil
+    return [ceil(i * (steps - 1) / max(1, count - 1)) for i in range(count)] if steps else []
+
+
 def plans(repo, q, req):
     """모든 후보를 조건으로 거른 뒤 현재 요청 → 카드·성향 → 여유 시간 순으로 비교."""
     acts = sorted(repo.list_activities(), key=lambda a: (rule(a.id).order, a.id))
@@ -147,7 +153,7 @@ def plans(repo, q, req):
             def fit(theme):
                 return int(any(theme in a.theme_tags for a in group))
             score = (-6*sum(a.id in ("act_night_view","act_free_exhibition") for a in group) + 6*p["D"] + 13*p["C1"] + p["C2"]/3
-                     + sum(3 for a,t in zip(group,q.card_themes) if t in a.theme_tags)
+                     + sum(3 for i,t in zip(card_slots(len(q.card_themes), size), q.card_themes) if t in group[i].theme_tags)
                      - abs(c.duration_min - q.time_min*.83)/12 - 6*abs(size-(1 if q.time_min<=75 else 2 if q.time_min<210 else 3)))
             explicit = (p["A"],p["B"],int(q.prefer_meal and "food" in kinds))
             rank = (*explicit,fit(GOALS.get(req.get("goal"))),fit(STAGES.get(req.get("stage"))),int(p["C1"]>0),score)

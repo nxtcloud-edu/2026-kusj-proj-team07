@@ -753,7 +753,7 @@ function showResult(body) {
   } else {
     const boundary = body.kind === "love" && body.ai_source === "rules";
     if (body.kind === "date" && body.date?.map_status==="matched" && body.date.outing) {
-      parts.push(dateBoard(body.date,body.cards),h("details",{},h("summary",{},"오늘의 카드와 해석"),readingCards(body)));
+      parts.push(dateBoard(body.date,body.cards,rd,inspect));
     } else if (body.kind === "date") parts.push(readingCards(body));
     if (body.kind === "love" && !boundary && !body.listening)
       parts.push(section("종합 리딩", h("p",{},rd.synthesis)));
@@ -772,7 +772,7 @@ function showResult(body) {
     if (!body.listening && rd.reflection_questions?.length) parts.push(section("스스로에게 묻기", list(rd.reflection_questions)));
     if (body.kind !== "love" || boundary) parts.push(section("종합 리딩", h("p", {}, rd.synthesis)));
     if (!body.listening) parts.push(section("다른 시각으로 보기", h("p", {}, rd.perspective)));
-    if (!body.listening && rd.connection) parts.push(section("카드 사이의 흐름", h("p", {}, rd.connection)));
+    if (!body.listening && rd.connection && !(body.date?.outing && body.date.map_status==="matched")) parts.push(section("카드 사이의 흐름", h("p", {}, rd.connection)));
   }
   closeReader();
   if (body.conversation_token && body.ai_source !== "rules" && !body.daily) {

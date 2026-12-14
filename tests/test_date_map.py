@@ -14,6 +14,12 @@ def request():
                             order=["전시","카페","식사"],note="",mobility="walk"))
 
 
+@pytest.mark.parametrize("stops,expected",[(1,[0,0,0]),(2,[0,1,1]),(3,[0,1,2])])
+def test_card_slots(stops,expected):
+    from service.planning import card_slots
+    assert card_slots(3,stops)==expected
+
+
 def test_hard_constraints():
     for change in [dict(total_budget=123),dict(start="21:00"),dict(order=["카페","카페"]),
                    dict(day="2026-02-30"),dict(mobility="flight")]:
