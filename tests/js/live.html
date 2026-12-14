@@ -90,8 +90,8 @@ try {
   await click("바로 타로 보기");
   await click("사랑과 관계");
   await wait(()=>q("#topic_id"),"입력");
-  set("relationship_status","썸");set("emotion","불안");
-  await click("다음: 배열법 보기");
+  set("worry","답장은 오는데 매번 저만 먼저 연락해요.");
+  await click("카드 고르러 가기");
   await wait(()=>q("#guided-reading"),"상담 선택");
   q("#guided-reading").click();
   await click("바로 섞고 고르기");

@@ -78,9 +78,9 @@
 
     await click("사랑과 관계");
     await waitFor(() => doc().getElementById("relationship_status"), "사랑 입력 폼");
-    setSelect("relationship_status", "연애 중");
-    setSelect("emotion", "서운함");
-    await click("다음: 배열법 보기");
+    if (!!doc().querySelector(".story-personal") !== enabled) fail(label + " 개인화 안내 불일치");
+    setValue("worry", "요즘 대화가 줄었어요.");
+    await click("카드 고르러 가기");
     await drawAndReveal(3);
     await waitFor(() => doc().querySelector(".result[data-kind=love]"), label + " 사랑 결과", 20000);
     check(label + " 사랑", "love", enabled);

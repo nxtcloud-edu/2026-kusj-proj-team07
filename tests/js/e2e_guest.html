@@ -33,11 +33,27 @@ function noOverflow(label) { assert(doc().documentElement.scrollWidth <= frame.c
 async function loveForm(topic, boundary = "") {
   await click("사랑과 관계");
   await wait(() => doc().getElementById("topic_id"), "주제 입력");
-  assert(doc().querySelectorAll("#topic_id option[value]:not([value=''])").length === 6, "여섯 주제");
+  assert(doc().querySelectorAll("#topic_id option").length === 6, "자유 주제를 포함한 여섯 주제");
+  assert(!doc().querySelector(".story-details").open && !doc().querySelector(".story-personal"), "게스트 기본 입력");
+  const draft = "오늘은 먼저 말을 꺼내고 싶어요.";
+  const worry = doc().getElementById("worry");
+  worry.focus();
+  const height = worry.offsetHeight;
+  set("worry", draft);
+  doc().querySelector('[data-goal="message"]').focus();
+  assert(worry.offsetHeight === height, "입력 뒤 선택 버튼 위치 유지");
+  await click("무슨 말을 할지");
+  await click("카드 고르러 가기");
+  await click("바로 섞고 고르기");
+  await click("고민 수정하기");
+  await wait(() => doc().getElementById("worry"), "입력 복원");
+  assert(doc().getElementById("worry").value === draft && doc().querySelector('[data-goal="message"]').getAttribute("aria-pressed") === "true", "덱에서 고민과 도움 선택 유지");
+  await click("무슨 말을 할지");
+  doc().querySelector(".story-details summary").click();
   set("topic_id", topic); set("relationship_status", "연애 중"); set("emotion", "불안");
   set("contact_boundary", boundary);
   set("worry", "<img src=x onerror=alert(1)>실제 개인정보 없는 테스트 고민");
-  await click("다음: 배열법 보기");
+  await click("카드 고르러 가기");
   await click("바로 섞고 고르기");
   await wait(() => doc().querySelectorAll(".track .pick").length === 78, "78장");
   noOverflow("모바일 덱");
@@ -75,6 +91,7 @@ try {
   const req = requests.at(-1);
   assert(req.url === "/api/reading/guest/love" && !("profile" in req.body), "게스트 API와 프로필 없음");
   assert(req.body.topic_id === "breakup", "주제 전달");
+  assert(!("help_goal" in req.body.situation) && !("question" in req.body.situation), "선택 해제와 예시 미전송");
   assert(req.body.situation.contact_boundary === "no_contact", "연락 경계 전달");
   assert(text().includes("보내지 않고 내 마음 정리하기") && text().includes("AI를 호출하지 않아요"), "경계 안내와 출처");
   assert(text().indexOf("해 볼 수 있는 일") < text().indexOf("카드별 해석"), "실천 안내 우선 표시");

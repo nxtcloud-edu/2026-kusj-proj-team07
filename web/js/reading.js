@@ -74,18 +74,89 @@ function privacyNotice(status) {
 const fmtMin = (m) => { const hh = Math.floor(m / 60), mm = m % 60; return hh ? `${hh}시간${mm ? ` ${mm}분` : ""}` : `${mm}분`; };
 const won = (n) => `${Number(n).toLocaleString("ko-KR")}원`;
 
-const QUESTION_IDEAS = [
-  "좋아하는 사람에게 어떻게 마음을 표현하면 좋을까?",
-  "반복되는 갈등에서 내가 돌아볼 부분은 무엇일까?",
-  "관계에서 느끼는 불안을 어떻게 이해하면 좋을까?",
-  "서로에게 부담을 주지 않고 대화를 시작하려면 어떻게 해야 할까?",
+const HELP_GOALS = [
+  ["understand", "상황을 이해하고 싶어요"], ["decide", "어떻게 할지 고민돼요"],
+  ["comfort", "마음을 위로받고 싶어요"], ["message", "무슨 말을 할지 알고 싶어요"],
 ];
+
+function renderLoveIntake(v, profile, opts, status, topics) {
+  const limit = opts.worry_max_length;
+  const story = h("textarea", {
+    id: "worry", name: "worry", rows: 6, required: true, autocomplete: "off",
+    "aria-label": "마음에 걸리는 이야기", "aria-describedby": "story-error story-count",
+    placeholder: "예를 들면,\n답장은 잘 오는데 늘 제가 먼저 연락해요. 계속 다가가도 괜찮을까요?",
+  });
+  story.value = v.worry || "";
+  const count = h("span", { id: "story-count" });
+  const error = h("span", { id: "story-error", role: "alert" });
+  const refresh = () => {
+    const n = Array.from(story.value).length;
+    count.textContent = `${n} / ${limit}자`;
+    error.textContent = n > limit ? `고민은 ${limit}자 이하로 적어 주세요.` : "";
+    story.setAttribute("aria-invalid", String(n > limit));
+    return n;
+  };
+  story.addEventListener("input", refresh);
+  refresh();
+
+  let goal = v.help_goal || "";
+  const choices = HELP_GOALS.map(([id, label]) => h("button", {
+    type: "button", class: "goal", "data-goal": id, "aria-pressed": String(goal === id),
+    onclick: () => {
+      goal = goal === id ? "" : id;
+      choices.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.goal === goal)));
+    },
+  }, label));
+  const details = h("details", { class: "story-details", open: v.expanded },
+    h("summary", {}, "조금 더 알려주기", h("span", {}, "관계 · 감정 · 연락 상황")),
+    h("div", { class: "story-extras" },
+      selectField("relationship_status", "관계 상태", opts.relationship_statuses, v.relationship_status, "선택 안 함", false),
+      selectField("emotion", "지금의 감정", opts.emotions, v.emotion, "선택 안 함", false),
+      selectField("contact_boundary", "연락에 관한 상황", [
+        { id: "unknown", name_ko: "잘 모르겠어요 / 해당 없음" },
+        { id: "open", name_ko: "현재 서로 연락을 주고받아요" },
+        { id: "no_contact", name_ko: "상대가 연락하지 말아 달라고 했어요" },
+      ], v.contact_boundary, "선택 안 함", false),
+      selectField("topic_id", "상담 주제", topics.filter(t => t.id !== "free"), v.topic_id, "자유롭게 이야기하기", false)));
+  const form = h("form", { class: "story-form", novalidate: true, autocomplete: "off" },
+    h("div", { class: "story-box" }, story, h("div", { class: "story-meta" }, error, count)),
+    h("fieldset", { class: "story-goals" },
+      h("legend", {}, "어떤 도움이 필요하세요?", h("span", { class: "opt" }, " 선택")),
+      h("div", { class: "goal-list" }, choices)),
+    details,
+    h("p", { class: "story-privacy" },
+      status?.external_ai ? "카드를 공개하면 이야기가 Gemini에 전달돼요. " : "지금은 외부 AI에 전송하지 않아요. ",
+      "고민은 저장하지 않아요. 이름이나 연락처는 빼 주세요."),
+    h("button", { type: "submit", class: "btn primary" }, "카드 고르러 가기", h("span", { "aria-hidden": "true" }, "→")));
+  form.addEventListener("submit", ev => {
+    ev.preventDefault();
+    if (refresh() > limit || !story.value.trim()) {
+      if (!story.value.trim()) error.textContent = "마음에 걸리는 일을 한 줄만 들려주세요.";
+      story.setAttribute("aria-invalid", "true");
+      story.focus();
+      return;
+    }
+    const topic = topics.find(t => t.id === (form.elements.topic_id.value || "free"));
+    Object.assign(v, { worry: story.value, help_goal: goal, expanded: details.open,
+      topic_id: form.elements.topic_id.value, emotion: form.elements.emotion.value,
+      relationship_status: form.elements.relationship_status.value, contact_boundary: form.elements.contact_boundary.value });
+    R.topic = topic;
+    R.spread = { ...R.spread, name_ko: topic.name_ko, intro: topic.question, positions: topic.positions };
+    spreadIntro();
+  });
+  render(h("section", { class: "page story-intake" },
+    h("div", { class: "eyebrow" }, "✦  사랑과 관계"),
+    h("h1", {}, "지금, 어떤 마음인가요?"),
+    h("p", { class: "muted" }, "정리된 이야기가 아니어도 괜찮아요. 마음에 걸리는 일을 편하게 들려주세요."),
+    profile ? h("p", { class: "story-personal" }, "이번 상담에는 저장한 연애 성향을 참고해요.") : null,
+    form));
+}
+
 const COMFORT_STYLES = [
   { id: "listen", name_ko: "판단 없이 들어 주기" }, { id: "empathy", name_ko: "따뜻한 공감" },
   { id: "solution", name_ko: "현실적인 방법" }, { id: "space", name_ko: "혼자 쉴 시간" },
 ];
 const INTRO = {
-  love: ["사랑과 관계", "지금의 관계와 고민을 알려 주세요. 질문이 분명할수록 카드를 읽기 쉬워져요."],
   comfort: ["마음의 위로", "지금의 감정과, 오늘 받고 싶은 위로의 모양을 알려 주세요."],
   date: ["우리의 데이트", "예산과 시간, 꼭 지키고 싶은 조건을 먼저 알려 주세요. 조건은 카드보다 언제나 우선해요."],
 };
@@ -109,37 +180,8 @@ export async function openReading(kind, errorText) {
   const v = (R.inputs[kind] ||= {});
   const fields = [];
   if (kind === "love") {
-    const topic = topics.topics.find(t => t.id === (v.topic_id || "free"));
-    R.topic = topic;
-    R.spread = { ...R.spread, name_ko: topic.name_ko, intro: topic.question, positions: topic.positions };
-    const topicHelp = h("p", { class: "hint" }, topic.question);
-    const suggestions = h("div", { class: "suggestions", "aria-label": "질문 예시" });
-    const updateSuggestions = t => suggestions.replaceChildren(...[t.question, ...QUESTION_IDEAS.slice(0, 2)].map(idea => h("button", { class: "suggestion", type: "button", onclick: () => { q.value = idea; q.focus(); } }, idea)));
-    const choose = selectField("topic_id", "어떤 이야기가 궁금한가요?", topics.topics, topic.id, "주제 선택", true);
-    choose.querySelector('option[value=""]').remove();
-    choose.querySelector("select").addEventListener("change", ev => {
-      const t = topics.topics.find(t => t.id === ev.target.value);
-      if (!t) return;
-      v.topic_id = t.id; R.topic = t;
-      R.spread = { ...spreads.spreads.love, name_ko: t.name_ko, intro: t.question, positions: t.positions };
-      topicHelp.textContent = t.question; q.placeholder = t.question; updateSuggestions(t);
-    });
-    fields.push(choose, topicHelp);
-    const q = h("input", { id: "question", type: "text", maxlength: "200", placeholder: "예: 서운한 마음을 어떻게 꺼내면 좋을까?" });
-    q.value = v.question || "";
-    q.placeholder = topic.question;
-    updateSuggestions(topic);
-    fields.push(selectField("relationship_status", "관계 상태", opts.relationship_statuses, v.relationship_status, "선택해 주세요", true),
-      selectField("emotion", "지금의 감정", opts.emotions, v.emotion, "선택해 주세요", true),
-      selectField("contact_boundary", "현재 연락에 관한 상황", [
-        { id: "unknown", name_ko: "잘 모르겠어요 / 해당 없음" },
-        { id: "open", name_ko: "현재 서로 연락을 주고받아요" },
-        { id: "no_contact", name_ko: "상대가 연락하지 말아 달라고 했어요" },
-      ], v.contact_boundary, "선택하지 않음", false),
-      h("div", { class: "field" }, h("label", { class: "field-label", for: "question" }, "카드에게 묻고 싶은 질문", h("span", { class: "opt" }, "선택")), q,
-        suggestions,
-        h("span", { class: "hint" }, "'그 사람이 나를 좋아할까?'처럼 상대의 마음을 맞히는 질문보다, 내가 할 수 있는 것에 대한 질문이 리딩에 더 잘 맞아요.")),
-      textArea("worry", "실제로 있었던 일과 원하는 도움", v.worry, opts.worry_max_length, "① 실제 말이나 행동 ② 내 마음 ③ 원하는 도움을 적어 주세요. 예: 약속이 두 번 취소돼 서운해요. 비난하지 않고 다음 약속을 정할 말을 찾고 싶어요."));
+    renderLoveIntake(v, profile, opts, status, topics.topics);
+    return;
   } else if (kind === "comfort") {
     fields.push(selectField("emotion", "지금의 감정", opts.emotions, v.emotion, "선택해 주세요", true),
       h("fieldset", { class: "field", style: { border: "0", padding: "0", margin: "0" } },
@@ -184,11 +226,7 @@ async function submitIntake(kind, form, opts) {
   const val = (id) => form.querySelector("#" + id)?.value ?? "";
   const v = R.inputs[kind];
   const problems = [];
-  if (kind === "love") {
-    Object.assign(v, { topic_id: val("topic_id") || "free", relationship_status: val("relationship_status"), emotion: val("emotion"), question: val("question").trim(), worry: val("worry"), contact_boundary: val("contact_boundary") });
-    if (!v.relationship_status) problems.push("관계 상태");
-    if (!v.emotion) problems.push("지금의 감정");
-  } else if (kind === "comfort") {
+  if (kind === "comfort") {
     Object.assign(v, { emotion: val("emotion"), worry: val("worry"), comfort_style: form.querySelector('input[name="comfort_style"]:checked')?.value || "" });
     if (!v.emotion) problems.push("지금의 감정");
   } else {
@@ -232,6 +270,13 @@ async function submitIntake(kind, form, opts) {
     }
   }
   spreadIntro();
+}
+
+function editStoryButton() {
+  if (R.kind !== "love") return null;
+  return h("button", { class: "btn ghost", type: "button", onclick: () => {
+    if (!R.picked.length || window.confirm("카드는 다시 고르게 돼요. 고민을 수정할까요?")) openReading("love");
+  } }, "고민 수정하기");
 }
 
 function spreadIntro() {
@@ -328,7 +373,7 @@ function shuffleStage(message) {
     h("div", { class: "row center" },
       mix,
       cutBtn,
-      spreadBtn)));
+      spreadBtn, editStoryButton())));
 }
 
 function pickStage() {
@@ -410,7 +455,7 @@ function pickStage() {
     h("div",{class:"row center rail"},h("button",{class:"btn ghost",onclick:()=>move(-1),"aria-label":"앞쪽 카드"},"←"),range,
       h("button",{class:"btn ghost",onclick:()=>move(1),"aria-label":"뒤쪽 카드"},"→")),
     status, slots,
-    h("div", { class: "row center" }, revealBtn, R.guided ? null : one,
+    h("div", { class: "row center" }, revealBtn, R.guided ? null : one, editStoryButton(),
       h("button", { class: "btn ghost", onclick: () => { if (window.confirm("다시 섞으면 지금 고른 카드는 사라지고 새로운 리딩으로 시작해요. 다시 섞을까요?")) { R.picked = []; R.shuffles = 0; R.cut = false; shuffleStage("새로운 리딩으로 다시 섞어요."); } } }, "다시 섞기"))));
   update();
 }
@@ -483,10 +528,10 @@ function buildPayload(profile) {
   const v = R.inputs[R.kind];
   const situation = {};
   if (R.kind === "love") {
-    situation.relationship_status = v.relationship_status;
+    if (v.relationship_status) situation.relationship_status = v.relationship_status;
+    if (v.help_goal) situation.help_goal = v.help_goal;
     if (v.contact_boundary) situation.contact_boundary = v.contact_boundary;
-    situation.emotion = v.emotion;
-    if (v.question) situation.question = v.question;
+    if (v.emotion) situation.emotion = v.emotion;
   } else if (R.kind === "comfort") {
     situation.emotion = v.emotion;
     if (v.comfort_style) situation.comfort_style = v.comfort_style;

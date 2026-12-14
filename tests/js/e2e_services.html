@@ -80,20 +80,18 @@
     if (text().includes("준비 중")) fail("홈에 준비 중 표시가 남아 있음");
     await click("사랑과 관계");
     await waitFor(() => doc().getElementById("relationship_status"), "사랑 입력 폼");
-    if (!text().includes("누군지 알 수 있는 정보는 적지 말아 주세요")) fail("개인정보 안내 없음");
-    await click("다음: 배열법 보기");
-    await waitFor(() => text().includes("다음 항목을 확인해 주세요: 관계 상태, 지금의 감정"), "필수 항목 안내");
+    if (!text().includes("이름이나 연락처는 빼 주세요")) fail("개인정보 안내 없음");
+    await click("카드 고르러 가기");
+    await waitFor(() => text().includes("마음에 걸리는 일을 한 줄만"), "필수 항목 안내");
+    doc().querySelector(".story-details summary").click();
     setSelect("relationship_status", "연애 중");
     setSelect("emotion", "서운함");
     setValue("worry", "가".repeat(501));
-    await click("다음: 배열법 보기");
+    await click("카드 고르러 가기");
     await waitFor(() => text().includes("고민은 500자 이하로"), "500자 안내");
     if (doc().getElementById("relationship_status").value !== "연애 중") fail("오류 뒤 입력값이 유지되지 않음");
-    setValue("worry", "요즘 연락이 줄어서 서운해요");
-    await click("반복되는 갈등에서");
-    await waitFor(() => doc().getElementById("question").value.length > 0, "질문 예시 채우기");
-    setValue("question", "서운한 마음을 어떻게 꺼내면 좋을까?");
-    await click("다음: 배열법 보기");
+    setValue("worry", "요즘 연락이 줄어서 서운해요. 서운한 마음을 어떻게 꺼내면 좋을까?");
+    await click("카드 고르러 가기");
     await waitFor(() => text().includes("현재의 마음") && text().includes("돌아볼 지점") && text().includes("선택할 방향"), "사랑 배열법 위치");
 
     // 선택 취소와 다시 섞기
@@ -133,7 +131,7 @@
     await waitFor(() => doc().querySelector(".result[data-kind=love]"), "사랑 리딩 결과", 20000);
     checkSameCards(loveShown, "사랑");    const lr = lastRequest();
     if (lr.url !== "/api/reading/love" || lr.body.spread_id !== "love_three") fail("사랑 요청 경로·배열이 다름: " + lr.url);
-    if (lr.body.situation.question !== "서운한 마음을 어떻게 꺼내면 좋을까?") fail("질문이 요청에 없음");
+    if (lr.body.situation.worry !== "요즘 연락이 줄어서 서운해요. 서운한 마음을 어떻게 꺼내면 좋을까?") fail("질문이 요청에 없음");
     for (const t of ["카드별 해석", "카드 사이의 흐름", "종합 리딩", "다른 시각으로 보기", "스스로에게 묻기"]) if (!text().includes(t)) fail("사랑 결과에 없음: " + t);
     if (!text().includes("실제 AI가 생성한 결과가 아니에요")) fail("Stub 결과 표시 없음");
     if (!text().includes("상대의 실제 마음")) fail("리딩 면책 문구 없음");
@@ -280,9 +278,11 @@
     await waitFor(() => text().includes("나의 연애 타로 홈"), "홈");
     await click("사랑과 관계");
     await waitFor(() => doc().getElementById("relationship_status"), "사랑 입력 폼");
+    doc().querySelector(".story-details summary").click();
     setSelect("relationship_status", "연애 중");
     setSelect("emotion", "서운함");
-    await click("다음: 배열법 보기");
+    setValue("worry", "어떻게 대화를 시작할까요?");
+    await click("카드 고르러 가기");
     await drawAndReveal(3);
     await waitFor(() => doc().querySelector(".result[data-kind=love]"), "심화 프로필 반영 사랑 결과", 20000);
     if (!text().includes("이렇게 말을 꺼내 볼 수 있어요")) fail("갈등 대응 답이 대화 예시에 반영되지 않음");

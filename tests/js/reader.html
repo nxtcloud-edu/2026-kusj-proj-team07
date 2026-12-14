@@ -54,8 +54,9 @@ try {
   await click("바로 타로 보기");
   await click("사랑과 관계");
   await wait(()=>q("#topic_id"),"입력");
-  set("relationship_status","썸");set("emotion","불안");
-  await click("다음: 배열법 보기");
+  set("worry","답장은 오는데 매번 저만 먼저 연락해요.");
+  q('[data-goal="understand"]').click();
+  await click("카드 고르러 가기");
   await wait(()=>q("#guided-reading"),"상담 선택");
   q("#guided-reading").click();
   await click("바로 섞고 고르기");
@@ -65,6 +66,7 @@ try {
   await wait(()=>q(".pin"),"마커");
   const pin=()=>q('.pin[aria-pressed="true"]')?.dataset.symbol;
   assert(pin()==="light" && !q(".reading-card") && !calls,"첫 해설과 미공개");
+  assert(requests[0].body.situation.help_goal==="understand","도움 선택 전달");
   noOverflow("첫 화면");
   await click("해설 듣기");
   assert(spoken.text.includes(q(".reader-line").textContent),"음성 자막");

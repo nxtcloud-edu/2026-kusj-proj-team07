@@ -52,12 +52,27 @@ def parse_situation(kind: str, raw: Any) -> dict[str, Any]:
     raw = {} if raw is None else raw
     if not isinstance(raw, dict):
         raise ServiceError("INVALID_REQUEST", "상황 입력 형식이 올바르지 않아요.", {"fields": ["situation"]})
-    check_keys(raw, {"relationship_status", "emotion", "worry", "question", "comfort_style", "contact_boundary"}, "situation")
+    check_keys(raw, {"relationship_status", "emotion", "worry", "question", "comfort_style", "contact_boundary", "help_goal"}, "situation")
     opts = service_options()
     sit = {"relationship_status": _text(raw, "relationship_status", 30), "emotion": _text(raw, "emotion", 30),
            "worry": _text(raw, "worry", opts["worry_max_length"]), "question": _text(raw, "question", 200),
            "comfort_style": _text(raw, "comfort_style", 20), "contact_boundary": _text(raw, "contact_boundary", 20)}
-    required = {"love": ("relationship_status", "emotion"), "comfort": ("emotion",), "date": ()}[kind]
+    if "help_goal" in raw:
+        goal = _text(raw, "help_goal", 20)
+        if kind != "love" or goal not in ("comfort", "understand", "decide", "message"):
+            raise ServiceError("INVALID_REQUEST", "원하는 도움을 확인해 주세요.", {"fields": ["help_goal"]})
+        sit["help_goal"] = goal
+    # 자유 입력과 종전의 관계·감정 쌍을 모두 지원한다. 비워 둔 선택지는 전송하지 않는다.
+    if kind == "love":
+        if not (sit["worry"] or sit["question"] or (sit["relationship_status"] and sit["emotion"])):
+            raise ServiceError("MISSING_FIELD", "마음에 걸리는 일을 한 줄만 들려주세요.", {"fields": ["worry"]})
+        # 명시적으로 위로를 요청한 경우에만 적용한다. 감정이나 이별 여부로 추론하지 않는다.
+        if not sit.get("help_goal") and any(
+            "".join((sit[k] or "").split()).rstrip(".!…").endswith(("위로받고싶어요", "위로만받고싶어요", "위로해주세요"))
+            for k in ("worry", "question")
+        ):
+            sit["help_goal"] = "comfort"
+    required = ("emotion",) if kind == "comfort" else ()
     missing = [k for k in required if not sit[k]]
     if missing:
         raise ServiceError("MISSING_FIELD", "필수 항목을 입력해 주세요.", {"fields": missing})
@@ -399,6 +414,15 @@ def handle(kind: str, raw: Any, *, guest: bool = False) -> tuple[int, dict]:
             source, error = "fallback", error_payload("AI_CALL_ERROR", ai_flow.FALLBACK_MESSAGE, e.details())
         body["date"].update(place_search.search_info(req))
         body["date"].update(place_search.enrich(req,body["date"]["course"]))
+    if not daily and source != "rules":
+        from service.reading_content import comfort_style
+        listening = ((kind == "love" and sit.get("help_goal") == "comfort") or
+                     (kind == "comfort" and comfort_style(ai_payload) in ("listen", "empathy")))
+        if listening:
+            body["listening"] = True
+            data.update(reflection_questions=[], conversation_examples=[])
+            if kind == "love":
+                data["actions"] = []
     reading = {k: v for k, v in data.items() if k not in ("plan", "course_id", "activity_picks", "date_theme", "conversation_topics")}
     body.update(ai_source=source, source_label=SOURCE_LABELS[source], fallback_used=source == "fallback", reading=reading, error=error)
     if daily:
