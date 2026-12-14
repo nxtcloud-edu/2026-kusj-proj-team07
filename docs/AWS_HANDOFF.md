@@ -1,6 +1,6 @@
 # LOVE ARCANA AWS 연동 인계
 
-`main`의 통합 실행 진입점은 `service.main:app`이다. 루트의 `ai_tarot_team_07.html`과 `웹 소개글.txt`는 팀원이 올린 기존 산출물로 보존한다. 레거시 데모와 데이트 추천 Lambda의 위치 및 계약은 [팀 통합 문서](TEAM_INTEGRATION.md)를 참고한다.
+`main`의 통합 실행 진입점은 `service.main:app`이다. 루트의 `ai_tarot_team_07.html`과 `웹 소개.txt`는 팀원이 올린 기존 산출물로 보존한다. 레거시 데모와 데이트 추천 Lambda의 위치 및 계약은 [팀 통합 문서](TEAM_INTEGRATION.md)를 참고한다.
 
 ## 로컬 기준
 
