@@ -65,3 +65,51 @@ def test_property_2_invalid_answers_rejected(answers, data):
 def test_malformed_inputs_raise_instead_of_crashing(bad):
     with pytest.raises(InvalidAnswersError):
         analyze(bad, "tt-1.0.0")
+
+
+# Feature: love-profile-phase2, Property 1: 성향 분석의 결정성
+# **Validates: Requirements 3.4**
+QN2 = questionnaire_for("tt-2.0.0")
+
+
+@settings(max_examples=100, deadline=None)
+@given(
+    st.lists(st.sampled_from(["a", "b"]), min_size=len(QN2.questions), max_size=len(QN2.questions)),
+    st.randoms(use_true_random=False),
+)
+def test_phase2_property_1_determinism_tt_2_0_0(opts, rnd):
+    assert len(QN2.questions) == 21
+    answers = [{"question_id": q.id, "option": o} for q, o in zip(QN2.questions, opts)]
+    first = analyze(answers, "tt-2.0.0")
+    shuffled = list(answers)
+    rnd.shuffle(shuffled)
+    for candidate in (answers, list(answers), shuffled):
+        again = analyze(candidate, "tt-2.0.0")
+        assert again.type_code == first.type_code
+        assert again.character_id == first.character_id
+        assert again.tendency_scores == first.tendency_scores
+
+
+# Feature: love-profile-phase2, Property 2: 축 점수 합계와 승자 임계값 불변식
+# Validates: Requirements 3.7
+@settings(max_examples=100, deadline=None)
+@given(
+    st.lists(st.sampled_from(["a", "b"]), min_size=len(QN2.questions), max_size=len(QN2.questions))
+)
+def test_phase2_property_2_axis_sum_and_winner_threshold_tt_2_0_0(opts):
+    answers = [{"question_id": q.id, "option": o} for q, o in zip(QN2.questions, opts)]
+    r = analyze(answers, "tt-2.0.0")
+    by_id = QN2.by_id()
+    expected = {a: {d: 0 for d in AXES[a]} for a in AXIS_ORDER}
+    for item in answers:
+        q = by_id[item["question_id"]]
+        expected[q.axis][q.directions[item["option"]]] += 1
+    assert r.tendency_scores == expected
+    assert len(r.type_code) == len(AXIS_ORDER)
+    for pos, axis in enumerate(AXIS_ORDER):
+        first, second = AXES[axis]
+        scores = r.tendency_scores[axis]
+        assert scores[first] + scores[second] == 7
+        winners = [d for d in (first, second) if scores[d] >= 4]
+        assert len(winners) == 1
+        assert r.type_code[pos] == winners[0]

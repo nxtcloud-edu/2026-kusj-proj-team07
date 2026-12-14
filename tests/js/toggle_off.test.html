@@ -1,0 +1,123 @@
+<!doctype html><meta charset="utf-8"><title>toggle off requests</title>
+<iframe id="f" src="about:blank" style="width:420px;height:900px"></iframe>
+<pre id="result">running</pre>
+<script type="module">
+  // 개인화 토글이 꺼진 프로필은 게스트 경로로, 요청 본문에 프로필 정보 없이 전송되는지 점검한다.
+  // 켜진 프로필과 필드가 없는 프로필은 /api/reading/<kind>에 profile을 포함해야 한다.
+  const failures = [];
+  const fail = (m) => failures.push(m);
+  const frame = document.getElementById("f");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const doc = () => frame.contentDocument;
+  const text = () => doc().body.innerText;
+  async function waitFor(fn, label, ms = 15000) {
+    const end = Date.now() + ms;
+    while (Date.now() < end) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(50); }
+    let snap = ""; try { snap = text().replace(/\s+/g, " ").slice(0, 200); } catch (e) {}
+    throw new Error("시간 초과: " + label + " | 화면: " + snap);
+  }
+  const button = (label) => [...doc().querySelectorAll("button")].find((b) => b.textContent.includes(label));
+  const click = async (label) => { const b = await waitFor(() => { const x = button(label); return x && !x.disabled ? x : null; }, "버튼 " + label); b.click(); };
+  const setSelect = (id, value) => { const el = doc().getElementById(id); el.value = value; el.dispatchEvent(new Event("change", { bubbles: true })); };
+  const setValue = (id, value) => { const el = doc().getElementById(id); el.value = value; el.dispatchEvent(new Event("input", { bubbles: true })); };
+  let requests = [];
+  async function load() {
+    await new Promise((r) => { frame.onload = r; frame.src = "/?t=" + Date.now(); });
+    const w = frame.contentWindow;
+    w.confirm = () => true;
+    const realFetch = w.fetch.bind(w);
+    w.fetch = (url, opts) => {
+      if (opts?.method === "POST" && String(url).startsWith("/api/")) requests.push({ url: String(url), raw: opts.body, body: JSON.parse(opts.body) });
+      return realFetch(url, opts);
+    };
+  }
+  const BASE = {
+    type_code: "DTN", character_id: "character:sun",
+    tendency_scores: { E: { D: 7, G: 0 }, R: { T: 5, I: 2 }, X: { N: 6, C: 1 } },
+    test_version: "tt-2.0.0",
+    activity_preferences: ["home"],
+    relationship_profile: { version: "rp-1.0.0", answers: { d1: "cool_down", d3: "space" } },
+  };
+  // 요청 본문에 있으면 안 되는 프로필 흔적
+  const TRACES = ['"DTN"', "character:sun", "tendency_scores", "relationship_profile", "activity_preferences", '"cool_down"', '"space"', '"home"', "rp-1.0.0"];
+
+  async function drawAndReveal(n) {
+    await click("바로 섞고 고르기");
+    await waitFor(() => doc().querySelectorAll(".track .pick").length === 78, "78장 펼치기");
+    const picks = [...doc().querySelectorAll(".track .pick")];
+    [5, 33, 61].slice(0, n).forEach((i) => picks[i].click());
+    await waitFor(() => text().includes(`남은 카드 ${78 - n}장`), "남은 카드 수");
+    await click("카드 공개하기");
+    await waitFor(() => doc().querySelectorAll(".flip-card.flipped").length === n, "카드 공개", 20000);
+  }
+  const lastReading = () => [...requests].reverse().find((r) => r.url.startsWith("/api/reading/"));
+
+  function check(label, kind, enabled) {
+    const r = lastReading();
+    if (!r) return fail(label + ": 리딩 요청 없음");
+    const want = enabled ? `/api/reading/${kind}` : `/api/reading/guest/${kind}`;
+    if (r.url !== want) fail(`${label}: 경로 ${r.url} (기대 ${want})`);
+    if (enabled) {
+      if (!r.body.profile || r.body.profile.type_code !== "DTN") fail(label + ": 요청에 profile 없음");
+    } else {
+      if ("profile" in r.body) fail(label + ": 꺼짐인데 profile 키가 있음");
+      for (const t of TRACES) if (r.raw.includes(t)) fail(`${label}: 요청 본문에 프로필 흔적 ${t}`);
+    }
+    // 데이트 미리보기는 항상 프로필 없이 간다.
+    for (const p of requests.filter((x) => x.url === "/api/date/preview"))
+      for (const t of TRACES) if (p.raw.includes(t)) fail(`${label}: 미리보기 본문에 프로필 흔적 ${t}`);
+  }
+
+  async function runMode(label, mutate, enabled) {
+    requests = [];
+    const profile = structuredClone(BASE);
+    mutate(profile);
+    localStorage.setItem("tarot.profile.v1", JSON.stringify(profile));
+    await load();
+    await waitFor(() => text().includes("나의 연애 타로 홈"), label + " 홈");
+
+    await click("사랑과 관계");
+    await waitFor(() => doc().getElementById("relationship_status"), "사랑 입력 폼");
+    setSelect("relationship_status", "연애 중");
+    setSelect("emotion", "서운함");
+    await click("다음: 배열법 보기");
+    await drawAndReveal(3);
+    await waitFor(() => doc().querySelector(".result[data-kind=love]"), label + " 사랑 결과", 20000);
+    check(label + " 사랑", "love", enabled);
+    await click("다른 상담 고르기");
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "홈");
+
+    await click("마음의 위로");
+    await waitFor(() => doc().getElementById("emotion"), "위로 입력 폼");
+    setSelect("emotion", "지침");
+    doc().querySelector('input[name=comfort_style][value="listen"]').click();
+    await click("다음: 배열법 보기");
+    await drawAndReveal(1);
+    await waitFor(() => doc().querySelector(".result[data-kind=comfort]"), label + " 위로 결과", 20000);
+    check(label + " 위로", "comfort", enabled);
+    await click("다른 상담 고르기");
+    await waitFor(() => text().includes("나의 연애 타로 홈"), "홈");
+
+    await click("우리의 데이트");
+    await waitFor(() => doc().getElementById("budget_krw"), "데이트 입력 폼");
+    setValue("region", "서울 성수동");
+    setSelect("food", "한식");
+    setValue("budget_krw", "30000");
+    setSelect("time_min", "240");
+    await click("다음: 배열법 보기");
+    await drawAndReveal(3);
+    await waitFor(() => doc().querySelector(".result[data-kind=date]"), label + " 데이트 결과", 20000);
+    check(label + " 데이트", "date", enabled);
+  }
+
+  try {
+    await runMode("꺼짐", (p) => { p.personalization_enabled = false; }, false);
+    await runMode("켜짐", (p) => { p.personalization_enabled = true; }, true);
+    await runMode("필드 없음", () => {}, true);
+  } catch (e) {
+    fail("예외: " + e.message);
+  }
+  const report = { name: "toggle_off", ok: failures.length === 0, failures };
+  document.getElementById("result").textContent = JSON.stringify(report);
+  await fetch("/__report__/toggle_off", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) });
+</script>
